@@ -1,9 +1,11 @@
 import { db } from "@/lib/db";
+import { assertAreaInOrg, getViewerGroups, resolveGroups } from "@/lib/modules/access/service";
 import { can, type Role } from "@/lib/modules/permissions";
 import { CHOICE_FIELD_TYPES, validateAnswers } from "./constants";
 import type {
   CreateFormTemplateInput,
   ReplaceFieldsInput,
+  SetTemplateAccessInput,
   SubmitFormInput,
   UpdateFormTemplateInput,
 } from "./schemas";
@@ -11,7 +13,7 @@ import type {
 export class FormError extends Error {
   constructor(
     message: string,
-    public readonly code: "NOT_FOUND" | "INVALID_ANSWERS" | "HAS_SUBMISSIONS" | "TEMPLATE_INACTIVE",
+    public readonly code: "NOT_FOUND" | "INVALID_ANSWERS" | "HAS_SUBMISSIONS" | "TEMPLATE_INACTIVE" | "AREA_MISMATCH",
   ) {
     super(message);
     this.name = "FormError";
@@ -33,9 +35,49 @@ const FIELD_SELECT = {
 
 // ── Template ─────────────────────────────────────────────────────────
 
-export function listTemplates(organizationId: string, opts?: { onlyActive?: boolean }) {
+export type Viewer = { userId: string; role: Role };
+
+/**
+ * Formulários que o usuário pode ver. `null` = sem restrição (quem gerencia
+ * formulários). Para os demais: o formulário precisa ter sido liberado a um
+ * grupo do usuário, e esse grupo precisa ser da mesma área do formulário —
+ * a não ser que o formulário seja Corporativo.
+ */
+export async function visibleTemplateIds(organizationId: string, viewer: Viewer): Promise<string[] | null> {
+  if (can(viewer.role, "form:manage")) return null;
+  const groups = await getViewerGroups(organizationId, viewer.userId);
+  if (groups.length === 0) return [];
+  const candidates = await db.formTemplate.findMany({
+    where: { organizationId, groupAccess: { some: { groupId: { in: groups.map((g) => g.id) } } } },
+    select: { id: true, areaId: true, isCorporate: true, groupAccess: { select: { groupId: true } } },
+  });
+  return candidates
+    .filter((t) =>
+      t.groupAccess.some((a) => {
+        const group = groups.find((g) => g.id === a.groupId);
+        return !!group && (t.isCorporate || group.areaId === t.areaId);
+      }),
+    )
+    .map((t) => t.id);
+}
+
+export async function assertTemplateVisible(organizationId: string, viewer: Viewer, templateId: string) {
+  const ids = await visibleTemplateIds(organizationId, viewer);
+  if (ids && !ids.includes(templateId)) notFound("Formulário");
+}
+
+export async function listTemplates(
+  organizationId: string,
+  viewer: Viewer,
+  opts?: { onlyActive?: boolean },
+) {
+  const ids = await visibleTemplateIds(organizationId, viewer);
   return db.formTemplate.findMany({
-    where: { organizationId, ...(opts?.onlyActive ? { isActive: true } : {}) },
+    where: {
+      organizationId,
+      ...(ids ? { id: { in: ids } } : {}),
+      ...(opts?.onlyActive ? { isActive: true } : {}),
+    },
     orderBy: { createdAt: "desc" },
     include: {
       createdBy: { select: { id: true, name: true, email: true } },
@@ -47,10 +89,54 @@ export function listTemplates(organizationId: string, opts?: { onlyActive?: bool
 export async function getTemplateWithFields(organizationId: string, id: string) {
   const template = await db.formTemplate.findFirst({
     where: { id, organizationId },
-    include: { fields: { orderBy: { order: "asc" }, select: FIELD_SELECT } },
+    include: {
+      fields: { orderBy: { order: "asc" }, select: FIELD_SELECT },
+      area: { select: { id: true, name: true } },
+      groupAccess: { select: { groupId: true } },
+    },
   });
   if (!template) notFound("Formulário");
   return template;
+}
+
+export async function getVisibleTemplateWithFields(organizationId: string, viewer: Viewer, id: string) {
+  await assertTemplateVisible(organizationId, viewer, id);
+  return getTemplateWithFields(organizationId, id);
+}
+
+/**
+ * Substitui a área, o marcador Corporativo e os grupos com acesso de uma vez.
+ * Validado no conjunto inteiro: grupos de outra área só entram se o
+ * formulário for Corporativo.
+ */
+export async function setTemplateAccess(organizationId: string, input: SetTemplateAccessInput) {
+  const template = await db.formTemplate.findFirst({
+    where: { id: input.templateId, organizationId },
+    select: { id: true },
+  });
+  if (!template) notFound("Formulário");
+  if (input.areaId) await assertAreaInOrg(organizationId, input.areaId);
+
+  const groupIds = [...new Set(input.groupIds)];
+  const groups = groupIds.length ? await resolveGroups(organizationId, groupIds) : [];
+  if (!input.isCorporate && groups.some((g) => g.areaId !== input.areaId)) {
+    throw new FormError(
+      "Grupos de outra área só podem ter acesso se o formulário for Corporativo.",
+      "AREA_MISMATCH",
+    );
+  }
+
+  await db.$transaction([
+    db.formTemplate.update({
+      where: { id: input.templateId },
+      data: { areaId: input.areaId, isCorporate: input.isCorporate },
+    }),
+    db.formGroupAccess.deleteMany({ where: { templateId: input.templateId } }),
+    db.formGroupAccess.createMany({
+      data: groupIds.map((groupId) => ({ organizationId, templateId: input.templateId, groupId })),
+    }),
+  ]);
+  return getTemplateWithFields(organizationId, input.templateId);
 }
 
 export async function createTemplate(

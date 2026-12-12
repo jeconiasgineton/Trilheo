@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/modules/auth";
-import { getTemplateWithFields, FormError } from "@/lib/modules/forms/service";
+import { getVisibleTemplateWithFields, FormError } from "@/lib/modules/forms/service";
 import { FillFormClient } from "./fill-form-client";
 
 export default async function FillFormPage({
@@ -14,7 +14,11 @@ export default async function FillFormPage({
 
   let template;
   try {
-    template = await getTemplateWithFields(session.user.organizationId, params.templateId);
+    template = await getVisibleTemplateWithFields(
+      session.user.organizationId,
+      { userId: session.user.id, role: session.user.role },
+      params.templateId,
+    );
   } catch (err) {
     if (err instanceof FormError && err.code === "NOT_FOUND") notFound();
     throw err;

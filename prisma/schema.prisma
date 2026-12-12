@@ -78,6 +78,10 @@ model Organization {
   formTemplates      FormTemplate[]
   formFields         FormField[]
   formSubmissions    FormSubmission[]
+  areas              Area[]
+  groups             Group[]
+  groupMembers       GroupMember[]
+  formGroupAccess    FormGroupAccess[]
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -111,6 +115,9 @@ model User {
   // Fase 7 (coleta mobile)
   createdFormTemplates  FormTemplate[]
   submittedForms        FormSubmission[]
+
+  // Áreas e grupos de acesso a formulários
+  groupMemberships      GroupMember[]
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -594,16 +601,22 @@ model FormTemplate {
   title          String
   description    String?
   isActive       Boolean  @default(true)
+  // Área exata do formulário. `isCorporate` libera o formulário para grupos de qualquer área.
+  areaId         String?
+  isCorporate    Boolean  @default(false)
   createdById    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy    User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  area         Area?            @relation(fields: [areaId], references: [id], onDelete: Restrict)
   fields       FormField[]
   submissions  FormSubmission[]
+  groupAccess  FormGroupAccess[]
 
   @@index([organizationId])
+  @@index([areaId])
 }
 
 model FormField {
@@ -652,4 +665,70 @@ model FormSubmission {
 
   @@index([organizationId])
   @@index([templateId])
+}
+// Áreas (ex.: Matriz e filiais). Árvore via parentId. Um grupo pertence a
+// uma área; um formulário pertence a uma área e só é visível para grupos
+// dessa mesma área, a menos que seja isCorporate.
+model Area {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  parentId       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parent       Area?            @relation("AreaTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Area[]           @relation("AreaTree")
+  groups       Group[]
+  templates    FormTemplate[]
+
+  @@index([organizationId])
+}
+
+model Group {
+  id             String   @id @default(cuid())
+  organizationId String
+  areaId         String
+  name           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  area         Area              @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  members      GroupMember[]
+  formAccess   FormGroupAccess[]
+
+  @@index([organizationId])
+  @@index([areaId])
+}
+
+model GroupMember {
+  id             String   @id @default(cuid())
+  organizationId String
+  groupId        String
+  userId         String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  group        Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([organizationId, userId])
+}
+
+model FormGroupAccess {
+  organizationId String
+  templateId     String
+  groupId        String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template     FormTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  group        Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([templateId, groupId])
+  @@index([organizationId])
+  @@index([groupId])
 }

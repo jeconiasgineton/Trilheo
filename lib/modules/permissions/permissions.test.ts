@@ -56,6 +56,15 @@ describe("can", () => {
     expect(can("OWNER", "billing:manage")).toBe(true);
   });
 
+  it("áreas e grupos de acesso: GESTOR e acima; LIDER não", () => {
+    expect(can("LIDER", "group:manage")).toBe(false);
+    expect(can("ADMIN", "area:manage")).toBe(true);
+    expect(can("ADMIN", "group:manage")).toBe(true);
+    expect(can("GESTOR", "area:manage")).toBe(true);
+    expect(can("GESTOR", "group:manage")).toBe(true);
+    expect(can("LIDER", "area:manage")).toBe(false);
+  });
+
   it("hierarquia é monotônica: se um papel pode, todo papel acima também pode", () => {
     const ordered = [
       "CONVIDADO",

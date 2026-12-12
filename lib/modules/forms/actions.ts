@@ -8,6 +8,7 @@ import { FormError } from "./service";
 import {
   createFormTemplateSchema,
   replaceFieldsSchema,
+  setTemplateAccessSchema,
   submitFormSchema,
   updateFormTemplateSchema,
 } from "./schemas";
@@ -38,11 +39,26 @@ async function withSession<T>(
 }
 
 export async function listTemplatesAction(onlyActive?: boolean) {
-  return withSession(({ organizationId }) => service.listTemplates(organizationId, { onlyActive }));
+  return withSession(({ organizationId, role, id }) =>
+    service.listTemplates(organizationId, { userId: id, role }, { onlyActive }),
+  );
 }
 
 export async function getTemplateAction(id: string) {
-  return withSession(({ organizationId }) => service.getTemplateWithFields(organizationId, id));
+  return withSession(({ organizationId, role, id: userId }) =>
+    service.getVisibleTemplateWithFields(organizationId, { userId, role }, id),
+  );
+}
+
+export async function setTemplateAccessAction(formData: unknown) {
+  const parsed = setTemplateAccessSchema.safeParse(formData);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  }
+  return withSession(({ organizationId, role }) => {
+    requirePermission(role, "form:manage");
+    return service.setTemplateAccess(organizationId, parsed.data);
+  });
 }
 
 export async function createTemplateAction(formData: unknown) {
@@ -107,8 +123,9 @@ export async function submitFormAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role, id: userId }) => {
+  return withSession(async ({ organizationId, role, id: userId }) => {
     requirePermission(role, "form:submit");
+    await service.assertTemplateVisible(organizationId, { userId, role }, parsed.data.templateId);
     return service.submitForm(organizationId, userId, parsed.data);
   });
 }

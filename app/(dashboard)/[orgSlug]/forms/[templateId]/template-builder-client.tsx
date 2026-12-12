@@ -18,6 +18,7 @@ import {
 import {
   deleteTemplateAction,
   replaceFieldsAction,
+  setTemplateAccessAction,
   updateTemplateAction,
 } from "@/lib/modules/forms/actions";
 
@@ -34,8 +35,13 @@ type TemplateFull = {
   title: string;
   description: string | null;
   isActive: boolean;
+  areaId: string | null;
+  isCorporate: boolean;
+  groupAccess: { groupId: string }[];
   fields: FieldItem[];
 };
+type AreaOption = { id: string; name: string };
+type GroupOption = { id: string; name: string; areaId: string; areaName: string };
 type SubmissionItem = {
   id: string;
   createdAt: string | Date;
@@ -95,11 +101,15 @@ export function TemplateBuilderClient({
   template,
   submissions,
   canManage,
+  areas,
+  groups,
 }: {
   orgSlug: string;
   template: TemplateFull;
   submissions: SubmissionItem[];
   canManage: boolean;
+  areas: AreaOption[];
+  groups: GroupOption[];
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(template.title);
@@ -108,6 +118,11 @@ export function TemplateBuilderClient({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [accessArea, setAccessArea] = useState(template.areaId ?? "");
+  const [accessCorporate, setAccessCorporate] = useState(template.isCorporate);
+  const [accessGroups, setAccessGroups] = useState<string[]>(template.groupAccess.map((g) => g.groupId));
+  const [accessSaving, setAccessSaving] = useState(false);
+  const [accessError, setAccessError] = useState<string | null>(null);
 
   function updateField(key: string, patch: Partial<EditableField>) {
     setFields((prev) => prev.map((f) => (f._key === key ? { ...f, ...patch } : f)));
@@ -133,6 +148,30 @@ export function TemplateBuilderClient({
       return next;
     });
     setDirty(true);
+  }
+
+  function changeAccessArea(areaId: string) {
+    setAccessArea(areaId);
+    if (!accessCorporate) {
+      setAccessGroups((prev) => prev.filter((id) => groups.find((g) => g.id === id)?.areaId === areaId));
+    }
+  }
+
+  async function handleSaveAccess() {
+    setAccessSaving(true);
+    setAccessError(null);
+    const result = await setTemplateAccessAction({
+      templateId: template.id,
+      areaId: accessArea || null,
+      isCorporate: accessCorporate,
+      groupIds: accessGroups,
+    });
+    setAccessSaving(false);
+    if (!result.ok) {
+      setAccessError(result.error);
+      return;
+    }
+    router.refresh();
   }
 
   async function handleSaveMeta() {
@@ -240,6 +279,76 @@ export function TemplateBuilderClient({
             </div>
             <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={handleDelete}>
               Excluir formulário
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {canManage && (
+        <section className="space-y-3 rounded-md border border-border p-3">
+          <h2 className="font-semibold">Acesso</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="tpl-area">Área</Label>
+              <Select id="tpl-area" value={accessArea} onChange={(e) => changeAccessArea(e.target.value)}>
+                <option value="">Sem área</option>
+                {areas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <label className="flex items-end gap-2 pb-2 text-sm">
+              <input
+                type="checkbox"
+                checked={accessCorporate}
+                onChange={(e) => setAccessCorporate(e.target.checked)}
+              />
+              Corporativo (grupos de qualquer área podem ter acesso)
+            </label>
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Grupos com acesso</p>
+            {groups.length === 0 && (
+              <p className="text-xs text-muted-foreground">Nenhum grupo criado. Crie em Áreas e grupos.</p>
+            )}
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {groups.map((g) => {
+                const otherArea = !accessCorporate && g.areaId !== accessArea;
+                return (
+                  <li key={g.id}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        disabled={otherArea}
+                        checked={accessGroups.includes(g.id)}
+                        onChange={(e) =>
+                          setAccessGroups((prev) =>
+                            e.target.checked ? [...prev, g.id] : prev.filter((id) => id !== g.id),
+                          )
+                        }
+                      />
+                      {g.name}
+                      <span className="text-xs text-muted-foreground">({g.areaName})</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            {accessError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {accessError}
+              </p>
+            ) : (
+              <span />
+            )}
+            <Button type="button" size="sm" disabled={accessSaving} onClick={handleSaveAccess}>
+              {accessSaving ? "Salvando..." : "Salvar acesso"}
             </Button>
           </div>
         </section>

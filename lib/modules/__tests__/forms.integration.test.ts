@@ -186,7 +186,7 @@ describe("Formulários e coleta mobile (Fase 7)", () => {
       forms.replaceFields(orgA.organization.id, { templateId: templateB.id, fields: [] }),
     ).rejects.toThrow(FormError);
 
-    const listA = await forms.listTemplates(orgA.organization.id);
+    const listA = await forms.listTemplates(orgA.organization.id, { userId: orgA.user.id, role: "OWNER" });
     expect(listA.map((t) => t.id)).not.toContain(templateB.id);
   });
 });

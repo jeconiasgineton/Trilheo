@@ -9,7 +9,10 @@ export default async function FormsPage({ params }: { params: { orgSlug: string 
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
 
-  const templates = await listTemplates(session.user.organizationId);
+  const templates = await listTemplates(session.user.organizationId, {
+    userId: session.user.id,
+    role: session.user.role,
+  });
 
   return (
     <FormsListClient

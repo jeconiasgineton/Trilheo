@@ -104,6 +104,12 @@ export const ACTIONS = {
   "form:manage": "GESTOR",
   "form:submit": "MEMBRO",
 
+  // Áreas (Matriz/filiais) e grupos de acesso a formulários. GESTOR cria
+  // a estrutura e decide quem está em cada grupo; ADMIN continua dono
+  // dos membros da organização (convite, papel, remoção).
+  "area:manage": "GESTOR",
+  "group:manage": "GESTOR",
+
   // Fase 7 (Escala — billing) — só OWNER assina/cancela/troca de
   // plano. Acima de ADMIN de propósito: envolve dinheiro de verdade
   // da organização, diferente de qualquer outra ação do sistema.

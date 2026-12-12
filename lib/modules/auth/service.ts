@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import type { Role } from "@/lib/modules/permissions";
+import { removeUserFromGroups } from "@/lib/modules/access/service";
 import type { InviteMemberInput, SignupInput } from "./schemas";
 
 export class AuthError extends Error {
@@ -205,4 +206,5 @@ export async function removeMember(organizationId: string, memberId: string) {
     }
   }
   await db.organizationMember.delete({ where: { id: memberId } });
+  await removeUserFromGroups(organizationId, member.userId);
 }

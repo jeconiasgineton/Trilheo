@@ -40,3 +40,11 @@ export const submitFormSchema = z.object({
   clientSubmittedAt: z.string().datetime().optional(),
 });
 export type SubmitFormInput = z.infer<typeof submitFormSchema>;
+
+export const setTemplateAccessSchema = z.object({
+  templateId: idSchema,
+  areaId: idSchema.nullable(),
+  isCorporate: z.boolean(),
+  groupIds: z.array(idSchema).max(200),
+});
+export type SetTemplateAccessInput = z.infer<typeof setTemplateAccessSchema>;

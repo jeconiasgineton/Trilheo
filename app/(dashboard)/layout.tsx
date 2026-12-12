@@ -51,6 +51,11 @@ export default async function DashboardLayout({
             <Link href={`/${orgSlug}/settings/members`} className="hover:text-foreground">
               {t("nav.members")}
             </Link>
+            {can(session.user.role, "group:manage") && (
+              <Link href={`/${orgSlug}/settings/access`} className="hover:text-foreground">
+                Áreas e grupos
+              </Link>
+            )}
             {can(session.user.role, "billing:manage") && (
               <Link href={`/${orgSlug}/settings/billing`} className="hover:text-foreground">
                 Billing
