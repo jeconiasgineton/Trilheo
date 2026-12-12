@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { can, type Role } from "@/lib/modules/permissions";
 import { CHOICE_FIELD_TYPES, validateAnswers } from "./constants";
 import type {
   CreateFormTemplateInput,
@@ -152,17 +153,24 @@ export async function deleteTemplate(organizationId: string, id: string) {
 
 // ── Submissão (coleta) ───────────────────────────────────────────────
 
-export function listSubmissions(organizationId: string, templateId: string) {
+export type SubmissionScope = { submittedById: string } | undefined;
+
+/** Quem gerencia formulários vê todas as coletas; os demais só as que enviaram. */
+export function submissionScopeFor(role: Role, userId: string): SubmissionScope {
+  return can(role, "form:manage") ? undefined : { submittedById: userId };
+}
+
+export function listSubmissions(organizationId: string, templateId: string, scope?: SubmissionScope) {
   return db.formSubmission.findMany({
-    where: { organizationId, templateId },
+    where: { organizationId, templateId, ...scope },
     orderBy: { createdAt: "desc" },
     include: { submittedBy: { select: { id: true, name: true, email: true } } },
   });
 }
 
-export async function getSubmission(organizationId: string, id: string) {
+export async function getSubmission(organizationId: string, id: string, scope?: SubmissionScope) {
   const submission = await db.formSubmission.findFirst({
-    where: { id, organizationId },
+    where: { id, organizationId, ...scope },
     include: {
       submittedBy: { select: { id: true, name: true, email: true } },
       template: { select: { id: true, title: true } },

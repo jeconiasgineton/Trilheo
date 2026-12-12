@@ -129,6 +129,45 @@ describe("Formulários e coleta mobile (Fase 7)", () => {
     expect(v2.fields[0].type).toBe("NUMBER");
   });
 
+  it("MEMBRO só lê as próprias coletas; quem gerencia lê todas (sem vazar as respostas de outros)", async () => {
+    const template = await forms.createTemplate(orgA.organization.id, orgA.user.id, { title: "Coleta por membro" });
+    const membro = await db.user.create({
+      data: { email: `forms-membro-${suffix}@test.local`, passwordHash: "x", name: "Membro" },
+    });
+    const outro = await db.user.create({
+      data: { email: `forms-outro-${suffix}@test.local`, passwordHash: "x", name: "Outro" },
+    });
+    await db.organizationMember.createMany({
+      data: [
+        { organizationId: orgA.organization.id, userId: membro.id, role: "MEMBRO" },
+        { organizationId: orgA.organization.id, userId: outro.id, role: "MEMBRO" },
+      ],
+    });
+    await forms.replaceFields(orgA.organization.id, {
+      templateId: template.id,
+      fields: [{ type: "TEXT", label: "Obs", required: false }],
+    });
+    const minha = await forms.submitForm(orgA.organization.id, membro.id, {
+      templateId: template.id,
+      answers: {},
+    });
+    const deOutro = await forms.submitForm(orgA.organization.id, outro.id, {
+      templateId: template.id,
+      answers: {},
+    });
+
+    const scopeMembro = forms.submissionScopeFor("MEMBRO", membro.id);
+    const visiveis = await forms.listSubmissions(orgA.organization.id, template.id, scopeMembro);
+    expect(visiveis.map((s) => s.id)).toEqual([minha.id]);
+
+    await expect(forms.getSubmission(orgA.organization.id, deOutro.id, scopeMembro)).rejects.toBeInstanceOf(FormError);
+    await expect(forms.getSubmission(orgA.organization.id, minha.id, scopeMembro)).resolves.toBeTruthy();
+
+    const scopeGestor = forms.submissionScopeFor("GESTOR", membro.id);
+    const todas = await forms.listSubmissions(orgA.organization.id, template.id, scopeGestor);
+    expect(todas.map((s) => s.id).sort()).toEqual([minha.id, deOutro.id].sort());
+  });
+
   it("Org A não lê, edita nem coleta em formulário da Org B (isolamento cross-tenant)", async () => {
     const templateB = await forms.createTemplate(orgB.organization.id, orgB.user.id, { title: "Template B" });
     await forms.replaceFields(orgB.organization.id, {

@@ -86,11 +86,15 @@ export async function deleteTemplateAction(id: string) {
 }
 
 export async function listSubmissionsAction(templateId: string) {
-  return withSession(({ organizationId }) => service.listSubmissions(organizationId, templateId));
+  return withSession(({ organizationId, role, id }) =>
+    service.listSubmissions(organizationId, templateId, service.submissionScopeFor(role, id)),
+  );
 }
 
 export async function getSubmissionAction(id: string) {
-  return withSession(({ organizationId }) => service.getSubmission(organizationId, id));
+  return withSession(({ organizationId, role, id: userId }) =>
+    service.getSubmission(organizationId, id, service.submissionScopeFor(role, userId)),
+  );
 }
 
 /**

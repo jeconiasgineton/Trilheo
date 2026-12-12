@@ -1,7 +1,12 @@
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/modules/auth";
-import { getTemplateWithFields, listSubmissions, FormError } from "@/lib/modules/forms/service";
+import {
+  getTemplateWithFields,
+  listSubmissions,
+  submissionScopeFor,
+  FormError,
+} from "@/lib/modules/forms/service";
 import { can } from "@/lib/modules/permissions";
 import { TemplateBuilderClient } from "./template-builder-client";
 
@@ -22,7 +27,11 @@ export default async function FormTemplatePage({
     throw err;
   }
 
-  const submissions = await listSubmissions(organizationId, params.templateId);
+  const submissions = await listSubmissions(
+    organizationId,
+    params.templateId,
+    submissionScopeFor(session.user.role, session.user.id),
+  );
 
   return (
     <TemplateBuilderClient
