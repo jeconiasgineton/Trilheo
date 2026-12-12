@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,22 +58,31 @@ export function FillFormClient({ orgSlug, template }: { orgSlug: string; templat
   const [isOnline, setIsOnline] = useState(true);
   const [formVersion, setFormVersion] = useState(0);
 
-  const flushQueue = useCallback(async () => {
-    for (const item of getQueue()) {
-      try {
-        const result = await submitFormAction({
-          templateId: item.templateId,
-          answers: item.answers,
-          clientSubmittedAt: item.clientSubmittedAt,
-        });
-        if (result.ok) {
-          removeFromQueue(item.queueId);
+  const flushingRef = useRef<Promise<void> | null>(null);
+
+  const flushQueue = useCallback(() => {
+    if (!flushingRef.current) {
+      flushingRef.current = (async () => {
+        for (const item of getQueue()) {
+          try {
+            const result = await submitFormAction({
+              templateId: item.templateId,
+              answers: item.answers,
+              clientSubmittedAt: item.clientSubmittedAt,
+            });
+            if (result.ok) {
+              removeFromQueue(item.queueId);
+            }
+          } catch {
+            break; // ainda sem rede — para e tenta de novo na próxima oportunidade
+          }
         }
-      } catch {
-        break; // ainda sem rede — para e tenta de novo na próxima oportunidade
-      }
+        setPendingCount(getQueueCount());
+      })().finally(() => {
+        flushingRef.current = null;
+      });
     }
-    setPendingCount(getQueueCount());
+    return flushingRef.current;
   }, []);
 
   useEffect(() => {
