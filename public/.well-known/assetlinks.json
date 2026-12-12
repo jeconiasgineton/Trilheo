@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.trilheo.app",
+      "sha256_cert_fingerprints": [
+        "C8:0F:23:C5:A6:2D:7A:52:D9:10:C7:B2:1B:EF:0D:39:57:89:45:90:DB:CC:55:D7:EE:3B:0D:93:4A:93:02:5A"
+      ]
+    }
+  }
+]
