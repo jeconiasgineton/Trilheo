@@ -8,6 +8,7 @@ import { ServiceWorkerRegister } from "@/components/shared/service-worker-regist
 export const metadata: Metadata = {
   title: "Trilheo",
   description: "Plataforma de gerenciamento de projetos e fluxos de inovação.",
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
