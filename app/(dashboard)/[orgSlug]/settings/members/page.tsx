@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/modules/auth";
 import { listOrganizationMembers } from "@/lib/modules/auth/service";
+import { listGroups } from "@/lib/modules/access/service";
 import { can } from "@/lib/modules/permissions";
 import { MembersClient } from "./members-client";
 
@@ -13,7 +14,10 @@ export default async function MembersPage({
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
 
-  const members = await listOrganizationMembers(session.user.organizationId);
+  const [members, groups] = await Promise.all([
+    listOrganizationMembers(session.user.organizationId),
+    listGroups(session.user.organizationId),
+  ]);
 
   return (
     <MembersClient
@@ -23,6 +27,13 @@ export default async function MembersPage({
       canInvite={can(session.user.role, "member:invite")}
       canChangeRole={can(session.user.role, "member:changeRole")}
       canRemove={can(session.user.role, "member:remove")}
+      groups={groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        areaName: g.area.name,
+        memberIds: g.members.map((m) => m.userId),
+      }))}
+      canManageGroups={can(session.user.role, "group:manage")}
     />
   );
 }

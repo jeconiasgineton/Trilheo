@@ -12,6 +12,10 @@ import {
   inviteMemberAction,
   removeMemberAction,
 } from "@/lib/modules/auth/actions";
+import {
+  addGroupMemberAction,
+  removeGroupMemberAction,
+} from "@/lib/modules/access/actions";
 
 const INVITE_ROLES: Role[] = ["ADMIN", "GESTOR", "LIDER", "MEMBRO", "CONVIDADO"];
 const ALL_ROLES: Role[] = ["OWNER", "ADMIN", "GESTOR", "LIDER", "MEMBRO", "CONVIDADO"];
@@ -21,6 +25,7 @@ type MemberRow = {
   role: Role;
   user: { id: string; name: string | null; email: string };
 };
+type GroupOption = { id: string; name: string; areaName: string; memberIds: string[] };
 
 export function MembersClient({
   members,
@@ -29,6 +34,8 @@ export function MembersClient({
   canInvite,
   canChangeRole: canChangeRoleAtAll,
   canRemove,
+  groups,
+  canManageGroups,
 }: {
   members: MemberRow[];
   currentUserRole: Role;
@@ -36,6 +43,8 @@ export function MembersClient({
   canInvite: boolean;
   canChangeRole: boolean;
   canRemove: boolean;
+  groups: GroupOption[];
+  canManageGroups: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +87,14 @@ export function MembersClient({
     report(await removeMemberAction(memberId));
   }
 
+  async function handleAddGroup(groupId: string, userId: string) {
+    report(await addGroupMemberAction({ groupId, userId }));
+  }
+
+  async function handleRemoveGroup(groupId: string, userId: string) {
+    report(await removeGroupMemberAction({ groupId, userId }));
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-xl font-semibold">Membros da organização</h1>
@@ -97,6 +114,7 @@ export function MembersClient({
             <tr>
               <th className="px-3 py-2">Membro</th>
               <th className="px-3 py-2">Papel</th>
+              <th className="px-3 py-2">Áreas e grupos</th>
               <th className="px-3 py-2"></th>
             </tr>
           </thead>
@@ -106,6 +124,8 @@ export function MembersClient({
               const allowedTargetRoles = ALL_ROLES.filter((r) =>
                 canChangeRole(currentUserRole, m.role, r),
               );
+              const memberGroups = groups.filter((g) => g.memberIds.includes(m.user.id));
+              const availableGroups = groups.filter((g) => !g.memberIds.includes(m.user.id));
               return (
                 <tr key={m.id} className="border-b border-border last:border-0">
                   <td className="px-3 py-2">
@@ -131,6 +151,54 @@ export function MembersClient({
                     ) : (
                       m.role
                     )}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {memberGroups.length === 0 && (
+                        <span className="text-xs text-muted-foreground">Sem grupo</span>
+                      )}
+                      {memberGroups.map((g) => (
+                        <span
+                          key={g.id}
+                          className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs"
+                        >
+                          {g.name}
+                          <span className="text-muted-foreground">· {g.areaName}</span>
+                          {canManageGroups && (
+                            <button
+                              type="button"
+                              aria-label={`Remover de ${g.name}`}
+                              className="text-muted-foreground hover:text-destructive"
+                              onClick={() => handleRemoveGroup(g.id, m.user.id)}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                      {canManageGroups && availableGroups.length > 0 && (
+                        <Select
+                          aria-label={`Adicionar ${m.user.name ?? m.user.email} a um grupo`}
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) handleAddGroup(e.target.value, m.user.id);
+                          }}
+                          className="h-7 w-auto text-xs"
+                        >
+                          <option value="">+ grupo</option>
+                          {availableGroups.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.name} ({g.areaName})
+                            </option>
+                          ))}
+                        </Select>
+                      )}
+                      {canManageGroups && groups.length === 0 && (
+                        <span className="text-xs text-muted-foreground">
+                          Crie grupos em Áreas e grupos
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-3 py-2 text-right">
                     {canRemove && !isSelf && (
