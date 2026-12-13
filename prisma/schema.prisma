@@ -414,6 +414,12 @@ model PipelinePhase {
   pipeline     Pipeline     @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   tasks        Task[]
   ideas        Idea[]
+  // Workflows (a fase de um workflow fica no pipeline de mesmo id do Workflow).
+  forms           WorkflowStageForm[]
+  cases           WorkflowCase[]           @relation("CurrentStage")
+  submissions     FormSubmission[]
+  transitionsFrom WorkflowCaseTransition[] @relation("TransitionFrom")
+  transitionsTo   WorkflowCaseTransition[] @relation("TransitionTo")
 
   @@index([organizationId])
   @@index([pipelineId, order])
@@ -766,7 +772,7 @@ model FormSubmission {
   template     FormTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   submittedBy  User?        @relation(fields: [submittedById], references: [id], onDelete: SetNull)
   case         WorkflowCase?  @relation(fields: [caseId], references: [id], onDelete: SetNull)
-  stage        WorkflowStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  stage        PipelinePhase? @relation(fields: [stageId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
   @@index([templateId])
@@ -873,6 +879,7 @@ model Workflow {
   @@index([organizationId])
 }
 
+// Legado: os dados foram copiados para PipelinePhase (mesmos ids). Removido na F7.
 model WorkflowStage {
   id             String   @id @default(cuid())
   organizationId String
@@ -885,11 +892,6 @@ model WorkflowStage {
 
   organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   workflow        Workflow                 @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  forms           WorkflowStageForm[]
-  cases           WorkflowCase[]           @relation("CurrentStage")
-  submissions     FormSubmission[]
-  transitionsFrom WorkflowCaseTransition[] @relation("TransitionFrom")
-  transitionsTo   WorkflowCaseTransition[] @relation("TransitionTo")
 
   @@index([organizationId])
   @@index([workflowId, order])
@@ -905,7 +907,7 @@ model WorkflowStageForm {
   createdAt      DateTime @default(now())
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  stage        WorkflowStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  stage        PipelinePhase @relation(fields: [stageId], references: [id], onDelete: Cascade)
   template     FormTemplate  @relation(fields: [templateId], references: [id], onDelete: Cascade)
 
   @@unique([stageId, templateId])
@@ -929,7 +931,7 @@ model WorkflowCase {
 
   organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   workflow     Workflow                 @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  currentStage WorkflowStage            @relation("CurrentStage", fields: [currentStageId], references: [id], onDelete: Restrict)
+  currentStage PipelinePhase            @relation("CurrentStage", fields: [currentStageId], references: [id], onDelete: Restrict)
   createdBy    User?                    @relation(fields: [createdById], references: [id], onDelete: SetNull)
   submissions  FormSubmission[]
   transitions  WorkflowCaseTransition[]
@@ -955,8 +957,8 @@ model WorkflowCaseTransition {
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   case         WorkflowCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  fromStage    WorkflowStage? @relation("TransitionFrom", fields: [fromStageId], references: [id], onDelete: Restrict)
-  toStage      WorkflowStage @relation("TransitionTo", fields: [toStageId], references: [id], onDelete: Restrict)
+  fromStage    PipelinePhase? @relation("TransitionFrom", fields: [fromStageId], references: [id], onDelete: Restrict)
+  toStage      PipelinePhase @relation("TransitionTo", fields: [toStageId], references: [id], onDelete: Restrict)
   automation   WorkflowAutomation? @relation(fields: [automationId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])

@@ -141,36 +141,33 @@ export async function listWorkflows(organizationId: string, viewer: Viewer) {
 /** Tela de configuração (só gestor). Inclui formulários de cada etapa e campos da primeira. */
 export async function getWorkflowConfig(organizationId: string, viewer: Viewer, workflowId: string) {
   requireCan(viewer.role, "workflow:manage");
-  const workflow = await db.workflow.findFirst({
-    where: { id: workflowId, organizationId },
+  const workflow = await db.workflow.findFirst({ where: { id: workflowId, organizationId } });
+  if (!workflow) notFound("Workflow");
+  const stages = await db.pipelinePhase.findMany({
+    where: { pipelineId: workflowId, organizationId },
+    orderBy: { order: "asc" },
     include: {
-      stages: {
+      forms: {
         orderBy: { order: "asc" },
-        include: {
-          forms: {
-            orderBy: { order: "asc" },
-            select: { id: true, templateId: true, required: true, order: true },
-          },
-        },
+        select: { id: true, templateId: true, required: true, order: true },
       },
     },
   });
-  if (!workflow) notFound("Workflow");
 
-  const templateIds = [...new Set(workflow.stages.flatMap((s) => s.forms.map((f) => f.templateId)))];
+  const templateIds = [...new Set(stages.flatMap((s) => s.forms.map((f) => f.templateId)))];
   const templates = await listTemplateSummaries(organizationId, templateIds);
   const automations = await db.workflowAutomation.findMany({
     where: { workflowId, organizationId },
     orderBy: { order: "asc" },
   });
-  return { workflow, templates, automations };
+  return { workflow: { ...workflow, stages }, templates, automations };
 }
 
 /** Quadro do workflow: etapas com casos abertos e contagem de concluídos. */
 export async function getBoard(organizationId: string, viewer: Viewer, workflowId: string) {
   const workflow = await loadVisibleWorkflow(organizationId, viewer, workflowId);
-  const stages = await db.workflowStage.findMany({
-    where: { workflowId, organizationId },
+  const stages = await db.pipelinePhase.findMany({
+    where: { pipelineId: workflowId, organizationId },
     orderBy: { order: "asc" },
     select: {
       id: true,
@@ -261,17 +258,24 @@ export async function markNotificationsRead(organizationId: string, viewer: View
 export async function createWorkflow(organizationId: string, viewer: Viewer, input: CreateWorkflowInput) {
   requireCan(viewer.role, "workflow:manage");
   if (input.areaId) await assertAreaInOrg(organizationId, input.areaId);
-  return db.workflow.create({
-    data: {
-      organizationId,
-      name: input.name,
-      description: input.description ?? null,
-      areaId: input.areaId ?? null,
-      identifierUnique: input.identifierUnique,
-      allowBackward: input.allowBackward,
-      allowSkipStages: input.allowSkipStages,
-      allowReopen: input.allowReopen,
-    },
+  // Cada workflow tem um pipeline WORKFLOW de mesmo id; as etapas são as fases dele.
+  return db.$transaction(async (tx) => {
+    const workflow = await tx.workflow.create({
+      data: {
+        organizationId,
+        name: input.name,
+        description: input.description ?? null,
+        areaId: input.areaId ?? null,
+        identifierUnique: input.identifierUnique,
+        allowBackward: input.allowBackward,
+        allowSkipStages: input.allowSkipStages,
+        allowReopen: input.allowReopen,
+      },
+    });
+    await tx.pipeline.create({
+      data: { id: workflow.id, organizationId, kind: "WORKFLOW", name: workflow.name },
+    });
+    return workflow;
   });
 }
 
@@ -304,8 +308,8 @@ async function assertIdentifierFields(
 }
 
 async function firstStage(workflowId: string, organizationId: string) {
-  return db.workflowStage.findFirst({
-    where: { workflowId, organizationId },
+  return db.pipelinePhase.findFirst({
+    where: { pipelineId: workflowId, organizationId },
     orderBy: { order: "asc" },
     select: { id: true, order: true },
   });
@@ -339,9 +343,15 @@ export async function updateWorkflow(organizationId: string, viewer: Viewer, inp
               ? Prisma.DbNull
               : identifierFieldIds,
         };
-  return db.workflow.update({
-    where: { id },
-    data: { ...rest, ...identifierData },
+  return db.$transaction(async (tx) => {
+    const updated = await tx.workflow.update({
+      where: { id },
+      data: { ...rest, ...identifierData },
+    });
+    if (rest.name !== undefined) {
+      await tx.pipeline.updateMany({ where: { id, organizationId }, data: { name: rest.name } });
+    }
+    return updated;
   });
 }
 
@@ -353,7 +363,11 @@ export async function deleteWorkflow(organizationId: string, viewer: Viewer, wor
   if (casesCount > 0) {
     throw new WorkflowError("Este workflow já tem casos. Desative-o em vez de excluir.", "HAS_CASES");
   }
-  await db.workflow.delete({ where: { id: workflowId } });
+  // Sem casos, não há transições nem itens presos às fases: o pipeline sai junto com as fases.
+  await db.$transaction(async (tx) => {
+    await tx.workflow.delete({ where: { id: workflowId } });
+    await tx.pipeline.deleteMany({ where: { id: workflowId, organizationId, kind: "WORKFLOW" } });
+  });
 }
 
 // ── Etapas ───────────────────────────────────────────────────────────
@@ -362,15 +376,15 @@ export async function createStage(organizationId: string, viewer: Viewer, input:
   requireCan(viewer.role, "workflow:manage");
   const workflow = await db.workflow.findFirst({ where: { id: input.workflowId, organizationId } });
   if (!workflow) notFound("Workflow");
-  const last = await db.workflowStage.findFirst({
-    where: { workflowId: input.workflowId, organizationId },
+  const last = await db.pipelinePhase.findFirst({
+    where: { pipelineId: input.workflowId, organizationId },
     orderBy: { order: "desc" },
     select: { order: true },
   });
-  return db.workflowStage.create({
+  return db.pipelinePhase.create({
     data: {
       organizationId,
-      workflowId: input.workflowId,
+      pipelineId: input.workflowId,
       name: input.name,
       color: input.color ?? null,
       order: (last?.order ?? -1) + 1,
@@ -380,16 +394,16 @@ export async function createStage(organizationId: string, viewer: Viewer, input:
 
 export async function updateStage(organizationId: string, viewer: Viewer, input: UpdateStageInput) {
   requireCan(viewer.role, "workflow:manage");
-  const stage = await db.workflowStage.findFirst({ where: { id: input.id, organizationId } });
+  const stage = await db.pipelinePhase.findFirst({ where: { id: input.id, organizationId, ...WORKFLOW_PHASE } });
   if (!stage) notFound("Etapa");
   const { id, ...data } = input;
-  return db.workflowStage.update({ where: { id }, data });
+  return db.pipelinePhase.update({ where: { id }, data });
 }
 
 export async function reorderStages(organizationId: string, viewer: Viewer, input: ReorderStagesInput) {
   requireCan(viewer.role, "workflow:manage");
-  const stages = await db.workflowStage.findMany({
-    where: { workflowId: input.workflowId, organizationId },
+  const stages = await db.pipelinePhase.findMany({
+    where: { pipelineId: input.workflowId, organizationId },
     select: { id: true },
   });
   const current = new Set(stages.map((s) => s.id));
@@ -400,14 +414,14 @@ export async function reorderStages(organizationId: string, viewer: Viewer, inpu
   if (!sameSet) throw new WorkflowError("A nova ordem precisa listar todas as etapas do workflow.", "INVALID");
 
   await db.$transaction(
-    input.orderedIds.map((id, index) => db.workflowStage.update({ where: { id }, data: { order: index } })),
+    input.orderedIds.map((id, index) => db.pipelinePhase.update({ where: { id }, data: { order: index } })),
   );
 }
 
 /** Motivo que impede excluir a etapa (null quando pode excluir). Usado pela exclusão e pelo resumo. */
 async function findStageDeleteBlocker(
   organizationId: string,
-  stage: { id: string; workflowId: string },
+  stage: { id: string; pipelineId: string },
 ): Promise<{ reason: string; code: "HAS_CASES" | "INVALID"; casesHere: number } | null> {
   const [casesHere, transitions] = await Promise.all([
     db.workflowCase.count({ where: { currentStageId: stage.id, organizationId } }),
@@ -419,7 +433,7 @@ async function findStageDeleteBlocker(
     return { reason: "Esta etapa já tem casos ou histórico. Não pode ser excluída.", code: "HAS_CASES", casesHere };
   }
   const automations = await db.workflowAutomation.findMany({
-    where: { workflowId: stage.workflowId, organizationId },
+    where: { workflowId: stage.pipelineId, organizationId },
     select: { triggerConfig: true, actionConfig: true },
   });
   const referenced = automations.some(
@@ -439,9 +453,9 @@ export async function getStageDeleteSummary(
   stageId: string,
 ): Promise<PhaseDeleteSummary> {
   requireCan(viewer.role, "workflow:manage");
-  const stage = await db.workflowStage.findFirst({
-    where: { id: stageId, organizationId },
-    select: { id: true, name: true, workflowId: true },
+  const stage = await db.pipelinePhase.findFirst({
+    where: { id: stageId, organizationId, ...WORKFLOW_PHASE },
+    select: { id: true, name: true, pipelineId: true },
   });
   if (!stage) notFound("Etapa");
   const [blocker, forms] = await Promise.all([
@@ -466,21 +480,21 @@ export async function getStageDeleteSummary(
 
 export async function deleteStage(organizationId: string, viewer: Viewer, stageId: string) {
   requireCan(viewer.role, "workflow:manage");
-  const stage = await db.workflowStage.findFirst({ where: { id: stageId, organizationId } });
+  const stage = await db.pipelinePhase.findFirst({ where: { id: stageId, organizationId, ...WORKFLOW_PHASE } });
   if (!stage) notFound("Etapa");
   const blocker = await findStageDeleteBlocker(organizationId, stage);
   if (blocker) {
     throw new WorkflowError(blocker.reason, blocker.code);
   }
-  await db.workflowStage.delete({ where: { id: stageId } });
+  await db.pipelinePhase.delete({ where: { id: stageId } });
 }
 
 /** Substitui a lista de formulários da etapa (ordem e obrigatoriedade). */
 export async function setStageForms(organizationId: string, viewer: Viewer, input: SetStageFormsInput) {
   requireCan(viewer.role, "workflow:manage");
-  const stage = await db.workflowStage.findFirst({
-    where: { id: input.stageId, organizationId },
-    select: { id: true, workflowId: true },
+  const stage = await db.pipelinePhase.findFirst({
+    where: { id: input.stageId, organizationId, ...WORKFLOW_PHASE },
+    select: { id: true, pipelineId: true },
   });
   if (!stage) notFound("Etapa");
 
@@ -493,9 +507,9 @@ export async function setStageForms(organizationId: string, viewer: Viewer, inpu
   }
 
   // Se esta for a primeira etapa, a chave do caso não pode ficar órfã.
-  const first = await firstStage(stage.workflowId, organizationId);
+  const first = await firstStage(stage.pipelineId, organizationId);
   if (first?.id === stage.id) {
-    const workflow = await db.workflow.findUnique({ where: { id: stage.workflowId } });
+    const workflow = await db.workflow.findUnique({ where: { id: stage.pipelineId } });
     const ids = (workflow?.identifierFieldIds as string[] | null) ?? [];
     if (ids.length > 0) {
       const templates = await listTemplateSummaries(organizationId, input.forms.map((f) => f.templateId));
@@ -546,6 +560,9 @@ function enteredAtFor(
 }
 
 /** Formulários obrigatórios de uma etapa que ainda não foram preenchidos desde a última entrada. */
+/** Fases de workflow: o id é o do pipeline de tipo WORKFLOW (não tarefas nem ideias). */
+const WORKFLOW_PHASE = { pipeline: { kind: "WORKFLOW" } } as const;
+
 type StageWithForms = {
   id: string;
   forms: { templateId: string; required: boolean; template: { title: string } }[];
@@ -590,8 +607,8 @@ async function loadCaseContext(organizationId: string, caseId: string) {
     },
   });
   if (!row) notFound("Caso");
-  const stages = await db.workflowStage.findMany({
-    where: { workflowId: row.workflowId, organizationId },
+  const stages = await db.pipelinePhase.findMany({
+    where: { pipelineId: row.workflowId, organizationId },
     orderBy: { order: "asc" },
     select: {
       id: true,
@@ -611,8 +628,8 @@ export async function startCase(organizationId: string, viewer: Viewer, input: S
   const workflow = await loadVisibleWorkflow(organizationId, viewer, input.workflowId);
   if (!workflow.isActive) throw new WorkflowError("Este workflow está desativado.", "INVALID");
 
-  const first = await db.workflowStage.findFirst({
-    where: { workflowId: workflow.id, organizationId },
+  const first = await db.pipelinePhase.findFirst({
+    where: { pipelineId: workflow.id, organizationId },
     orderBy: { order: "asc" },
     select: { id: true, forms: { select: { templateId: true } } },
   });
@@ -1022,8 +1039,8 @@ async function assertAutomationRefs(
   trigger: CreateAutomationInput["trigger"],
   action: CreateAutomationInput["action"],
 ) {
-  const stages = await db.workflowStage.findMany({
-    where: { workflowId, organizationId },
+  const stages = await db.pipelinePhase.findMany({
+    where: { pipelineId: workflowId, organizationId },
     select: { id: true, order: true, forms: { select: { templateId: true } } },
   });
   const byId = new Map(stages.map((s) => [s.id, s]));
@@ -1239,7 +1256,7 @@ async function runAction(
   if (action.actionType === "NOTIFY") {
     const group = await tx.group.findFirst({ where: { id: action.groupId, organizationId }, select: { id: true, name: true } });
     if (!group) return { result: "error", detail: "O grupo não existe mais." };
-    const stage = await tx.workflowStage.findFirst({ where: { id: row.currentStageId }, select: { name: true } });
+    const stage = await tx.pipelinePhase.findFirst({ where: { id: row.currentStageId }, select: { name: true } });
     await tx.workflowNotification.create({
       data: {
         organizationId,
@@ -1306,8 +1323,8 @@ async function decideMove(
     return { kind: "stop", result: "skipped", detail: "O caso já está nesta etapa." };
   }
 
-  const stages = await db.workflowStage.findMany({
-    where: { workflowId: row.workflowId, organizationId },
+  const stages = await db.pipelinePhase.findMany({
+    where: { pipelineId: row.workflowId, organizationId },
     orderBy: { order: "asc" },
     select: {
       id: true,
@@ -1361,8 +1378,8 @@ export type ReorderAutomationsInput = { workflowId: string; stageId: string; ord
 export async function reorderAutomations(organizationId: string, viewer: Viewer, input: ReorderAutomationsInput) {
   requireCan(viewer.role, "workflow:manage");
   await loadManagedWorkflow(organizationId, input.workflowId);
-  const stage = await db.workflowStage.findFirst({
-    where: { id: input.stageId, workflowId: input.workflowId, organizationId },
+  const stage = await db.pipelinePhase.findFirst({
+    where: { id: input.stageId, pipelineId: input.workflowId, organizationId, ...WORKFLOW_PHASE },
     select: { id: true },
   });
   if (!stage) notFound("Etapa");
