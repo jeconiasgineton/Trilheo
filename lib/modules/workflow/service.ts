@@ -33,6 +33,7 @@ import {
   type MoveErrorCode,
   type MoveRules,
 } from "./rules";
+import { daysSince } from "./stalled";
 import type {
   CreateAutomationInput,
   UpdateAutomationInput,
@@ -188,9 +189,24 @@ export async function getBoard(organizationId: string, viewer: Viewer, workflowI
   });
   // Só mostra os formulários que este usuário consegue preencher.
   const visible = await visibleTemplateIds(organizationId, viewer);
+  // Dias parado = desde a última movimentação (ou a criação, se nunca foi movido).
+  const caseIds = stages.flatMap((s) => s.cases.map((c) => c.id));
+  const lastMoves = caseIds.length
+    ? await db.workflowCaseTransition.groupBy({
+        by: ["caseId"],
+        where: { organizationId, caseId: { in: caseIds } },
+        _max: { createdAt: true },
+      })
+    : [];
+  const lastMoveOf = new Map(lastMoves.map((m) => [m.caseId, m._max.createdAt]));
+  const now = Date.now();
   const stagesOut = stages.map((stage) => ({
     ...stage,
     forms: visible ? stage.forms.filter((f) => visible.includes(f.templateId)) : stage.forms,
+    cases: stage.cases.map((c) => ({
+      ...c,
+      stalledDays: daysSince(lastMoveOf.get(c.id) ?? c.createdAt, now),
+    })),
   }));
   const completed = await db.workflowCase.count({
     where: { workflowId, organizationId, completedAt: { not: null } },

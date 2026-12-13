@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
@@ -9,6 +9,7 @@ import {
   removeDependencyAction,
 } from "@/lib/modules/task/actions";
 import { TASK_STATUS_LABELS, type TaskStatus } from "@/lib/modules/task";
+import { criticalPath } from "@/lib/modules/task/critical-path";
 import { TaskDialog, type MemberOption, type TaskDetail } from "./task-dialog";
 
 type GanttTask = {
@@ -23,16 +24,37 @@ type GanttTask = {
   successorOf: { id: string; predecessorId: string }[];
 };
 
-const DAY_WIDTH = 28;
-const ROW_HEIGHT = 40;
+const SCALES = {
+  dia: { label: "Dia", dayWidth: 28 },
+  semana: { label: "Semana", dayWidth: 12 },
+  mes: { label: "Mês", dayWidth: 4 },
+} as const;
+type Scale = keyof typeof SCALES;
+type GroupBy = "responsavel" | "status" | "nenhum";
 
+const LABEL_COL = 220;
+const ROW_HEIGHT = 40;
+const BAR_HEIGHT = 22;
+const HEADER_HEIGHT = 48;
+const CRITICAL_COLOR = "#ea580c";
+const ARROW_COLOR = "#94a3b8";
+const MILESTONE_COLOR = "#7c3aed";
+
+// Cores de status: paleta de contraste alto; o texto escuro só no cinza claro.
 const STATUS_COLORS: Record<string, string> = {
-  backlog: "#94a3b8",
+  backlog: "#cbd5e1",
   todo: "#64748b",
-  in_progress: "#0ea5e9",
-  review: "#d97706",
-  done: "#16a34a",
+  in_progress: "#0284c7",
+  review: "#b45309",
+  done: "#15803d",
 };
+const STATUS_TEXT: Record<string, string> = { backlog: "#0f172a" };
+
+type Scheduled = { task: GanttTask; startDay: number; endDay: number };
+
+type Row =
+  | { kind: "group"; key: string; label: string; count: number; startDay: number; endDay: number; collapsed: boolean }
+  | { kind: "task"; task: GanttTask; startDay: number; endDay: number; critical: boolean };
 
 function toDate(value: string | Date | null): Date | null {
   if (!value) return null;
@@ -56,6 +78,41 @@ function formatShort(d: Date) {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function statusLabel(status: string) {
+  return TASK_STATUS_LABELS[status as TaskStatus] ?? status;
+}
+
+function groupBuckets(bars: Scheduled[], groupBy: Exclude<GroupBy, "nenhum">) {
+  const map = new Map<string, { key: string; label: string; items: Scheduled[] }>();
+  for (const b of bars) {
+    const key = groupBy === "responsavel" ? b.task.assignee?.id ?? "_sem" : b.task.status;
+    const label =
+      groupBy === "responsavel"
+        ? b.task.assignee
+          ? b.task.assignee.name ?? b.task.assignee.email
+          : "Sem responsável"
+        : statusLabel(b.task.status);
+    if (!map.has(key)) map.set(key, { key, label, items: [] });
+    map.get(key)!.items.push(b);
+  }
+  const groups = [...map.values()];
+  if (groupBy === "status") {
+    const order = Object.keys(STATUS_COLORS);
+    groups.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  } else {
+    groups.sort((a, b) => {
+      if (a.key === "_sem") return 1;
+      if (b.key === "_sem") return -1;
+      return a.label.localeCompare(b.label, "pt-BR");
+    });
+  }
+  return groups;
+}
+
 export function GanttChart({
   orgSlug,
   spaceId,
@@ -76,6 +133,13 @@ export function GanttChart({
   const [editing, setEditing] = useState<TaskDetail | null>(null);
   const [newPredecessor, setNewPredecessor] = useState("");
   const [newSuccessor, setNewSuccessor] = useState("");
+  const [scale, setScale] = useState<Scale>("dia");
+  const [groupBy, setGroupBy] = useState<GroupBy>("responsavel");
+  const [showCritical, setShowCritical] = useState(true);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const didInitialScroll = useRef(false);
 
   async function load() {
     const result = await getTasksForGanttAction(listId);
@@ -103,28 +167,109 @@ export function GanttChart({
 
   const { minDate, totalDays, bars } = useMemo(() => {
     if (scheduled.length === 0) {
-      return { minDate: new Date(), totalDays: 14, bars: [] as { task: GanttTask; startDay: number; endDay: number }[] };
+      return { minDate: new Date(), totalDays: 14, bars: [] as Scheduled[] };
     }
     const dates = scheduled.flatMap((t) => [toDate(t.startDate), toDate(t.dueDate)].filter(Boolean) as Date[]);
     const min = addDays(new Date(Math.min(...dates.map((d) => d.getTime()))), -1);
     const max = addDays(new Date(Math.max(...dates.map((d) => d.getTime()))), 2);
     const total = Math.max(daysBetween(max, min), 7);
-    const computedBars = scheduled.map((t) => {
+    const computed = scheduled.map((t) => {
       const start = toDate(t.startDate) ?? toDate(t.dueDate)!;
       const end = toDate(t.dueDate) ?? toDate(t.startDate)!;
       return { task: t, startDay: daysBetween(start, min), endDay: daysBetween(end, min) + 1 };
     });
-    return { minDate: min, totalDays: total, bars: computedBars };
+    return { minDate: min, totalDays: total, bars: computed };
   }, [scheduled]);
 
-  const chartWidth = totalDays * DAY_WIDTH;
-  const chartHeight = bars.length * ROW_HEIGHT;
+  const { critical, criticalEdges } = useMemo(
+    () =>
+      criticalPath(
+        bars.map((b) => ({ id: b.task.id, startDay: b.startDay, endDay: b.endDay })),
+        bars.flatMap((b) => b.task.predecessorOf.map((d) => ({ from: b.task.id, to: d.successorId }))),
+      ),
+    [bars],
+  );
 
-  const rowIndexById = useMemo(() => {
-    const map = new Map<string, number>();
-    bars.forEach((b, i) => map.set(b.task.id, i));
-    return map;
-  }, [bars]);
+  const dayWidth = SCALES[scale].dayWidth;
+  const chartWidth = totalDays * dayWidth;
+  const todayDay = daysBetween(new Date(), minDate);
+  const showToday = bars.length > 0 && todayDay >= 0 && todayDay < totalDays;
+
+  // Vai até hoje só na primeira vez que o gráfico aparece com dados.
+  useEffect(() => {
+    if (didInitialScroll.current || !showToday || !scrollRef.current) return;
+    didInitialScroll.current = true;
+    scrollRef.current.scrollLeft = Math.max(0, LABEL_COL + todayDay * dayWidth - 240);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showToday, todayDay]);
+
+  function scrollToToday() {
+    if (!scrollRef.current || !showToday) return;
+    scrollRef.current.scrollTo({ left: Math.max(0, LABEL_COL + todayDay * dayWidth - 240), behavior: "smooth" });
+  }
+
+  // Meses e rótulos de dias/semanas para o cabeçalho.
+  const months = useMemo(() => {
+    const out: { label: string; start: number; len: number }[] = [];
+    for (let i = 0; i < totalDays; i++) {
+      const d = addDays(minDate, i);
+      const label = capitalize(d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }));
+      const last = out[out.length - 1];
+      if (last && last.label === label) last.len++;
+      else out.push({ label, start: i, len: 1 });
+    }
+    return out;
+  }, [minDate, totalDays]);
+
+  const rows: Row[] = useMemo(() => {
+    const out: Row[] = [];
+    const groups =
+      groupBy === "nenhum"
+        ? [{ key: "all", label: "", items: bars }]
+        : groupBuckets(bars, groupBy).map((g) => ({ ...g, key: `${groupBy}:${g.key}` }));
+    for (const g of groups) {
+      if (groupBy !== "nenhum") {
+        const isCollapsed = collapsed.has(g.key);
+        out.push({
+          kind: "group",
+          key: g.key,
+          label: g.label,
+          count: g.items.length,
+          startDay: Math.min(...g.items.map((i) => i.startDay)),
+          endDay: Math.max(...g.items.map((i) => i.endDay)),
+          collapsed: isCollapsed,
+        });
+        if (isCollapsed) continue;
+      }
+      for (const b of g.items) {
+        out.push({
+          kind: "task",
+          task: b.task,
+          startDay: b.startDay,
+          endDay: b.endDay,
+          critical: showCritical && critical.has(b.task.id),
+        });
+      }
+    }
+    return out;
+  }, [bars, groupBy, collapsed, critical, showCritical]);
+
+  const bodyHeight = rows.length * ROW_HEIGHT;
+  const taskRowIndex = new Map<string, number>();
+  const barById = new Map<string, Scheduled>();
+  rows.forEach((r, i) => {
+    if (r.kind === "task") taskRowIndex.set(r.task.id, i);
+  });
+  for (const b of bars) barById.set(b.task.id, b);
+
+  function toggleGroup(key: string) {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   async function handleAddDependency() {
     if (!newPredecessor || !newSuccessor || newPredecessor === newSuccessor) return;
@@ -169,12 +314,24 @@ export function GanttChart({
 
   const dependencyEdges = tasks.flatMap((t) =>
     t.predecessorOf
-      .filter((d) => rowIndexById.has(t.id) && rowIndexById.has(d.successorId))
+      .filter((d) => taskRowIndex.has(t.id) && taskRowIndex.has(d.successorId))
       .map((d) => ({ id: d.id, from: t.id, to: d.successorId })),
   );
 
+  // Cabeçalho de dias: rótulo em cada dia (escala Dia), na segunda-feira (Semana), ou nenhum (Mês).
+  const dayLabels: { key: number; left: number; width: number; text: string; weekend: boolean }[] = [];
+  for (let i = 0; i < totalDays; i++) {
+    const d = addDays(minDate, i);
+    const weekend = d.getDay() === 0 || d.getDay() === 6;
+    if (scale === "dia") {
+      dayLabels.push({ key: i, left: i * dayWidth, width: dayWidth, text: String(d.getDate()), weekend });
+    } else if (scale === "semana" && d.getDay() === 1) {
+      dayLabels.push({ key: i, left: i * dayWidth, width: dayWidth * 7, text: formatShort(d), weekend });
+    }
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
@@ -186,88 +343,269 @@ export function GanttChart({
           Nenhuma task com data de início ou fim ainda. Defina datas no editar da task para vê-las aqui.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border">
-          <div style={{ width: chartWidth + 200 }}>
-            {/* Cabeçalho de datas */}
-            <div className="flex border-b border-border bg-muted/50 text-[10px] text-muted-foreground">
-              <div className="w-[200px] shrink-0 px-2 py-1.5 font-medium">Task</div>
-              <div className="relative" style={{ width: chartWidth, height: 28 }}>
-                {Array.from({ length: totalDays }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="absolute top-0 flex h-full items-center border-l border-border/50 pl-0.5"
-                    style={{ left: i * DAY_WIDTH, width: DAY_WIDTH }}
+        <div className="overflow-hidden rounded-lg border border-border bg-background">
+          {/* Barra de ferramentas */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div role="group" aria-label="Escala do tempo" className="inline-flex overflow-hidden rounded-md border border-input text-xs">
+                {(Object.keys(SCALES) as Scale[]).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={scale === s}
+                    onClick={() => setScale(s)}
+                    className={`px-2.5 py-1 ${scale === s ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
                   >
-                    {i % (totalDays > 45 ? 7 : 1) === 0 ? formatShort(addDays(minDate, i)) : ""}
-                  </div>
+                    {SCALES[s].label}
+                  </button>
                 ))}
               </div>
+              <Button type="button" size="sm" variant="outline" onClick={scrollToToday} disabled={!showToday}>
+                Hoje
+              </Button>
             </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <label className="flex items-center gap-2">
+                <span className="text-muted-foreground">Agrupar por</span>
+                <Select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="w-auto text-xs">
+                  <option value="responsavel">Responsável</option>
+                  <option value="status">Status</option>
+                  <option value="nenhum">Nenhum</option>
+                </Select>
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={showCritical} onChange={(e) => setShowCritical(e.target.checked)} />
+                Caminho crítico
+              </label>
+            </div>
+          </div>
 
-            {/* Linhas */}
-            <div className="relative">
-              {bars.map(({ task: t, startDay, endDay }, i) => (
-                <div key={t.id} className="flex items-center border-b border-border/60 last:border-0">
-                  <div className="w-[200px] shrink-0 truncate px-2 py-2 text-xs">{t.title}</div>
-                  <div className="relative" style={{ width: chartWidth, height: ROW_HEIGHT }}>
-                    {t.isMilestone ? (
-                      <div
-                        className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 cursor-pointer border border-background"
-                        style={{ left: startDay * DAY_WIDTH - 6, backgroundColor: "#7c3aed" }}
-                        title={t.title}
-                        onClick={() => openEdit(t)}
-                      />
-                    ) : (
-                      <div
-                        className="absolute top-1/2 h-5 -translate-y-1/2 cursor-pointer rounded text-[10px] leading-5 text-white"
-                        style={{
-                          left: startDay * DAY_WIDTH,
-                          width: Math.max((endDay - startDay) * DAY_WIDTH, 6),
-                          backgroundColor: STATUS_COLORS[t.status] ?? "#94a3b8",
-                        }}
-                        title={t.title}
-                        onClick={() => openEdit(t)}
-                      >
-                        <span className="ml-1 truncate">
-                          {TASK_STATUS_LABELS[t.status as TaskStatus] ?? t.status}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+          {/* Área rolável: a coluna de tarefas fica fixa ao rolar na horizontal */}
+          <div ref={scrollRef} className="overflow-x-auto">
+            <div className="relative" style={{ width: LABEL_COL + chartWidth }}>
+              {/* Cabeçalho: meses em cima, dias ou semanas embaixo */}
+              <div className="flex border-b border-border text-[11px] text-muted-foreground" style={{ height: HEADER_HEIGHT }}>
+                <div className="sticky left-0 z-20 flex w-[220px] shrink-0 items-end bg-background px-3 pb-1.5 text-xs font-medium text-foreground">
+                  Tarefa
                 </div>
-              ))}
+                <div className="relative" style={{ width: chartWidth, height: HEADER_HEIGHT }}>
+                  {months.map((m) => (
+                    <div
+                      key={`${m.label}-${m.start}`}
+                      className="absolute top-0 flex h-5 items-center border-l border-border px-1.5 font-medium text-foreground"
+                      style={{ left: m.start * dayWidth, width: m.len * dayWidth }}
+                    >
+                      <span className="truncate">{m.label}</span>
+                    </div>
+                  ))}
+                  {dayLabels.map((l) => (
+                    <div
+                      key={l.key}
+                      className={`absolute top-6 flex h-4 items-center justify-center text-[10px] ${l.weekend ? "text-muted-foreground/70" : ""}`}
+                      style={{ left: l.left, width: l.width }}
+                    >
+                      {l.text}
+                    </div>
+                  ))}
+                  {showToday && (
+                    <div
+                      className="absolute top-0 z-10 rounded-b bg-primary px-1 text-[10px] font-medium leading-5 text-primary-foreground"
+                      style={{ left: todayDay * dayWidth, transform: "translateX(-50%)" }}
+                    >
+                      Hoje
+                    </div>
+                  )}
+                </div>
+              </div>
 
-              {/* Setas de dependência */}
-              <svg
-                className="pointer-events-none absolute left-[200px] top-0"
-                width={chartWidth}
-                height={chartHeight}
-              >
-                <defs>
-                  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                    <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
-                  </marker>
-                </defs>
-                {dependencyEdges.map((edge) => {
-                  const fromBar = bars[rowIndexById.get(edge.from)!];
-                  const toBar = bars[rowIndexById.get(edge.to)!];
-                  const x1 = fromBar.endDay * DAY_WIDTH;
-                  const y1 = rowIndexById.get(edge.from)! * ROW_HEIGHT + ROW_HEIGHT / 2;
-                  const x2 = toBar.startDay * DAY_WIDTH;
-                  const y2 = rowIndexById.get(edge.to)! * ROW_HEIGHT + ROW_HEIGHT / 2;
-                  return (
-                    <path
-                      key={edge.id}
-                      d={`M ${x1} ${y1} C ${x1 + 16} ${y1}, ${x2 - 16} ${y2}, ${x2} ${y2}`}
-                      fill="none"
-                      stroke="#94a3b8"
-                      strokeWidth={1.5}
-                      markerEnd="url(#arrow)"
-                    />
-                  );
-                })}
-              </svg>
+              {/* Corpo: fundo (fins de semana, meses, hoje) atrás das linhas */}
+              <div className="relative" style={{ height: bodyHeight }}>
+                <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: LABEL_COL }} aria-hidden>
+                  {scale === "dia" &&
+                    dayLabels
+                      .filter((l) => l.weekend)
+                      .map((l) => (
+                        <div key={`we-${l.key}`} className="absolute inset-y-0 bg-muted/50" style={{ left: l.left, width: dayWidth }} />
+                      ))}
+                  {months.slice(1).map((m) => (
+                    <div key={`mo-${m.start}`} className="absolute inset-y-0 border-l border-border" style={{ left: m.start * dayWidth }} />
+                  ))}
+                  {showToday && (
+                    <div className="absolute inset-y-0 w-px bg-primary" style={{ left: todayDay * dayWidth }} />
+                  )}
+                </div>
+
+                {/* Linhas */}
+                {rows.map((row) =>
+                  row.kind === "group" ? (
+                    <div key={row.key} className="flex border-b border-border" style={{ height: ROW_HEIGHT }}>
+                      <div className="sticky left-0 z-10 flex w-[220px] shrink-0 items-center bg-muted px-2">
+                        <button
+                          type="button"
+                          aria-expanded={!row.collapsed}
+                          onClick={() => toggleGroup(row.key)}
+                          className="flex min-w-0 items-center gap-1.5 text-left text-xs font-semibold hover:text-primary"
+                        >
+                          <span aria-hidden className={`inline-block transition-transform ${row.collapsed ? "-rotate-90" : ""}`}>
+                            ▾
+                          </span>
+                          <span className="truncate">{row.label}</span>
+                          <span className="shrink-0 font-normal text-muted-foreground">{row.count}</span>
+                        </button>
+                      </div>
+                      <div className="relative bg-muted/40" style={{ width: chartWidth }}>
+                        <div
+                          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-muted-foreground/40"
+                          style={{ left: row.startDay * dayWidth, width: Math.max((row.endDay - row.startDay) * dayWidth, 6) }}
+                          title="Período do grupo"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={row.task.id} className="flex border-b border-border/60 last:border-0" style={{ height: ROW_HEIGHT }}>
+                      <div className="sticky left-0 z-10 flex w-[220px] shrink-0 items-center gap-2 bg-background px-3 text-xs">
+                        {row.task.isMilestone && (
+                          <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rotate-45 rounded-[2px]" style={{ backgroundColor: MILESTONE_COLOR }} />
+                        )}
+                        <span className="truncate">{row.task.title}</span>
+                      </div>
+                      <div className="relative" style={{ width: chartWidth, height: ROW_HEIGHT }}>
+                        {row.task.isMilestone ? (
+                          <button
+                            type="button"
+                            aria-label={`Marco: ${row.task.title}`}
+                            onClick={() => openEdit(row.task)}
+                            onMouseEnter={() => setHoveredId(row.task.id)}
+                            onMouseLeave={() => setHoveredId(null)}
+                            onFocus={() => setHoveredId(row.task.id)}
+                            onBlur={() => setHoveredId(null)}
+                            className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 rounded-[2px] shadow-sm transition-transform hover:scale-110"
+                            style={{
+                              left: row.startDay * dayWidth - 7,
+                              backgroundColor: MILESTONE_COLOR,
+                              boxShadow: row.critical ? `0 0 0 2px ${CRITICAL_COLOR}` : undefined,
+                            }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`${row.task.title}: ${statusLabel(row.task.status)}`}
+                            onClick={() => openEdit(row.task)}
+                            onMouseEnter={() => setHoveredId(row.task.id)}
+                            onMouseLeave={() => setHoveredId(null)}
+                            onFocus={() => setHoveredId(row.task.id)}
+                            onBlur={() => setHoveredId(null)}
+                            className="absolute top-1/2 flex -translate-y-1/2 items-center overflow-hidden rounded-md px-1.5 text-[10px] font-medium leading-none shadow-sm transition-shadow hover:shadow-md"
+                            style={{
+                              left: row.startDay * dayWidth,
+                              width: Math.max((row.endDay - row.startDay) * dayWidth, 6),
+                              height: BAR_HEIGHT,
+                              backgroundColor: STATUS_COLORS[row.task.status] ?? "#94a3b8",
+                              color: STATUS_TEXT[row.task.status] ?? "#ffffff",
+                              boxShadow: row.critical ? `0 0 0 2px ${CRITICAL_COLOR}` : undefined,
+                            }}
+                          >
+                            <span className="truncate">
+                              {Math.max((row.endDay - row.startDay) * dayWidth, 6) > 70 ? statusLabel(row.task.status) : ""}
+                            </span>
+                          </button>
+                        )}
+
+                        {hoveredId === row.task.id && (
+                          <div
+                            role="tooltip"
+                            className="pointer-events-none absolute z-30 w-56 rounded-md border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
+                            style={{ left: Math.min(row.startDay * dayWidth, Math.max(0, chartWidth - 230)), top: ROW_HEIGHT - 4 }}
+                          >
+                            <p className="font-semibold">{row.task.title}</p>
+                            <p className="mt-1 text-muted-foreground">
+                              {toDate(row.task.startDate) ? formatShort(toDate(row.task.startDate)!) : "—"}
+                              {" → "}
+                              {toDate(row.task.dueDate) ? formatShort(toDate(row.task.dueDate)!) : "—"}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {statusLabel(row.task.status)}
+                              {row.task.assignee ? ` · ${row.task.assignee.name ?? row.task.assignee.email}` : " · Sem responsável"}
+                            </p>
+                            {row.critical && (
+                              <p className="mt-1 font-medium" style={{ color: CRITICAL_COLOR }}>
+                                No caminho crítico
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ),
+                )}
+
+                {/* Setas de dependência: ortogonais, pelo espaço entre as barras */}
+                <svg
+                  className="pointer-events-none absolute top-0"
+                  style={{ left: LABEL_COL }}
+                  width={chartWidth}
+                  height={bodyHeight}
+                  aria-hidden
+                >
+                  <defs>
+                    <marker id="gantt-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill={ARROW_COLOR} />
+                    </marker>
+                    <marker id="gantt-arrow-critical" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill={CRITICAL_COLOR} />
+                    </marker>
+                  </defs>
+                  {dependencyEdges.map((edge) => {
+                    const from = barById.get(edge.from);
+                    const to = barById.get(edge.to);
+                    const fromIdx = taskRowIndex.get(edge.from);
+                    const toIdx = taskRowIndex.get(edge.to);
+                    if (!from || !to || fromIdx === undefined || toIdx === undefined) return null;
+                    const isCritical = showCritical && criticalEdges.has(`${edge.from}->${edge.to}`);
+                    const x1 = from.endDay * dayWidth;
+                    const y1 = fromIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+                    // A ponta para na borda da barra seguinte (sem cobrir o rótulo).
+                    const x2 = to.startDay * dayWidth - 5;
+                    const y2 = toIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+                    const xm = x2 - x1 >= 16 ? (x1 + x2) / 2 : x1 + 8;
+                    return (
+                      <path
+                        key={edge.id}
+                        d={`M ${x1} ${y1} H ${xm} V ${y2} H ${x2}`}
+                        fill="none"
+                        stroke={isCritical ? CRITICAL_COLOR : ARROW_COLOR}
+                        strokeWidth={isCritical ? 2 : 1.5}
+                        markerEnd={isCritical ? "url(#gantt-arrow-critical)" : "url(#gantt-arrow)"}
+                      />
+                    );
+                  })}
+                </svg>
+              </div>
             </div>
+          </div>
+
+          {/* Legenda */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+            {Object.entries(STATUS_COLORS).map(([k, c]) => (
+              <span key={k} className="flex items-center gap-1.5">
+                <span className="h-2.5 w-4 rounded-sm" style={{ backgroundColor: c }} />
+                {statusLabel(k)}
+              </span>
+            ))}
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rotate-45 rounded-[2px]" style={{ backgroundColor: MILESTONE_COLOR }} />
+              Marco
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-4 rounded-sm" style={{ boxShadow: `0 0 0 2px ${CRITICAL_COLOR}` }} />
+              Caminho crítico
+            </span>
+            {showToday && (
+              <span className="flex items-center gap-1.5">
+                <span className="h-3 w-px bg-primary" />
+                Hoje
+              </span>
+            )}
           </div>
         </div>
       )}
