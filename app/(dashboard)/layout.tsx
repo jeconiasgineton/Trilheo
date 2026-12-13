@@ -80,6 +80,19 @@ export default async function DashboardLayout({
           </nav>
         </div>
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
+          <form action={`/${orgSlug}/busca`} method="GET" role="search">
+            <label htmlFor="busca-header" className="sr-only">
+              Buscar no Trilheo
+            </label>
+            <input
+              id="busca-header"
+              name="q"
+              type="search"
+              placeholder="Buscar"
+              maxLength={100}
+              className="w-28 rounded-md border border-input bg-background px-2 py-1 text-sm sm:w-40 lg:w-56"
+            />
+          </form>
           <LocaleSwitcher />
           <span>{session.user.name ?? session.user.email}</span>
           <SignOutButton />

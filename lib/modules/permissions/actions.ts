@@ -95,6 +95,13 @@ export const ACTIONS = {
   "project:close": "GESTOR", // encerra projeto e registra lições aprendidas
   "export:data": "MEMBRO", // exporta CSV do que a tela já mostra; CONVIDADO fica de fora
 
+  // Fase 8 (busca global). CONVIDADO vê estes tipos hoje, pelas telas
+  // existentes; a busca só repete essa regra, tipo por tipo.
+  "search:task": "CONVIDADO",
+  "search:idea": "CONVIDADO",
+  "search:businessCase": "CONVIDADO",
+  "search:retrospective": "CONVIDADO",
+
   // Fase 6 (IA / Innovation Copilot) — mesma faixa de acesso de
   // quem já pode ler o objeto (comentar/anexar), não uma ação
   // destrutiva. GESTOR/LIDER/ADMIN/OWNER herdam por hierarquia.
