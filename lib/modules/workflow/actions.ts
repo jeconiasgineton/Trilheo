@@ -8,6 +8,8 @@ import * as service from "./service";
 import { WorkflowError } from "./service";
 import {
   createAutomationSchema,
+  reorderAutomationsSchema,
+  simulateAutomationSchema,
   updateAutomationSchema,
   completeCaseSchema,
   createStageSchema,
@@ -199,5 +201,21 @@ export async function updateAutomationAction(formData: unknown) {
 export async function deleteAutomationAction(automationId: string) {
   return withSession(({ organizationId, role, userId }) =>
     service.deleteAutomation(organizationId, { userId, role }, automationId),
+  );
+}
+
+export async function reorderAutomationsAction(formData: unknown) {
+  const p = parse(reorderAutomationsSchema, formData);
+  if (!p.ok) return { ok: false as const, error: p.error };
+  return withSession(({ organizationId, role, userId }) =>
+    service.reorderAutomations(organizationId, { userId, role }, p.value),
+  );
+}
+
+export async function simulateAutomationAction(formData: unknown) {
+  const p = parse(simulateAutomationSchema, formData);
+  if (!p.ok) return { ok: false as const, error: p.error };
+  return withSession(({ organizationId, role, userId }) =>
+    service.simulateAutomation(organizationId, { userId, role }, p.value),
   );
 }

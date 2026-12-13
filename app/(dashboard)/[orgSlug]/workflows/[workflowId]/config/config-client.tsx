@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AutomationsEditor, type AutomationView } from "./automations-editor";
+import type { MapCase } from "./automations-map";
 import {
   createStageAction,
   deleteStageAction,
@@ -42,13 +43,14 @@ type Props = {
   availableTemplates: { id: string; title: string }[];
   groups: { id: string; name: string }[];
   automations: AutomationView[];
+  cases: MapCase[];
 };
 
 /**
  * Configuração do workflow (somente gestores). Cada ação salva no servidor e
  * recarrega a página; erros aparecem no topo.
  */
-export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, availableTemplates, groups, automations }: Props) {
+export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, availableTemplates, groups, automations, cases }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -218,6 +220,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
           templates={templates}
           groups={groups}
           automations={automations}
+          cases={cases}
         />
       </div>
 

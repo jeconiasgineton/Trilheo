@@ -98,3 +98,21 @@ export function isIdleFor(enteredAt: Date, now: Date, days: number): boolean {
 export function idleTriggerKey(enteredAt: Date): string {
   return `tempo:${enteredAt.toISOString()}`;
 }
+
+/** Etapa onde o gatilho é avaliado (todos os tipos guardam `stageId`). */
+export function originStageIdOf(triggerConfig: unknown): string | undefined {
+  const stageId = (triggerConfig as { stageId?: unknown } | null)?.stageId;
+  return typeof stageId === "string" ? stageId : undefined;
+}
+
+/**
+ * A nova ordem tem exatamente os mesmos ids que a lista atual: sem faltar, sem sobrar
+ * e sem repetir. Usado ao reordenar as regras de uma etapa.
+ */
+export function isPermutationOf(current: readonly string[], ordered: readonly string[]): boolean {
+  if (current.length !== ordered.length) return false;
+  const currentSet = new Set(current);
+  const orderedSet = new Set(ordered);
+  if (orderedSet.size !== ordered.length) return false;
+  return ordered.every((id) => currentSet.has(id));
+}

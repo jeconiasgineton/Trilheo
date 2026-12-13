@@ -132,3 +132,14 @@ export const updateAutomationSchema = z.object({
   action: actionSchema.optional(),
 });
 export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;
+
+export const reorderAutomationsSchema = z.object({
+  workflowId: idSchema,
+  stageId: idSchema,
+  orderedIds: z.array(idSchema).min(1).max(100),
+});
+
+export const simulateAutomationSchema = z.object({
+  automationId: idSchema,
+  caseId: idSchema,
+});

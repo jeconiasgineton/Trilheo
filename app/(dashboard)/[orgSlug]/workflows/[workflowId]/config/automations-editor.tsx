@@ -8,6 +8,7 @@ import {
   updateAutomationAction,
 } from "@/lib/modules/workflow/actions";
 import { isCompareOp, OPS_BY_FIELD_TYPE, type FieldOp } from "@/lib/modules/workflow/automations";
+import { AutomationsMap, type MapCase } from "./automations-map";
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
 
@@ -28,6 +29,7 @@ type Props = {
   templates: { id: string; title: string; fields: Field[] }[];
   groups: { id: string; name: string }[];
   automations: AutomationView[];
+  cases: MapCase[];
 };
 
 const OP_LABEL: Record<FieldOp, string> = {
@@ -49,7 +51,7 @@ function optionsOf(options: unknown): string[] {
 }
 
 /** Lista e cria automações do workflow (somente gestores). */
-export function AutomationsEditor({ workflowId, stages, templates, groups, automations }: Props) {
+export function AutomationsEditor({ workflowId, stages, templates, groups, automations, cases }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,6 +99,16 @@ export function AutomationsEditor({ workflowId, stages, templates, groups, autom
         Regras que rodam sozinhas quando um envio ou uma entrada em etapa acontece. Uma automação nunca volta casos
         nem pula etapas sem a permissão do workflow, e não move um caso sem os formulários obrigatórios da etapa.
       </p>
+
+      <AutomationsMap
+        workflowId={workflowId}
+        stages={stages}
+        automations={automations}
+        cases={cases}
+        describe={describe}
+        busy={busy}
+        onRun={run}
+      />
 
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">

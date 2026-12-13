@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldMatches, idleTriggerKey, isIdleFor } from "./automations";
+import { fieldMatches, idleTriggerKey, isIdleFor, isPermutationOf, originStageIdOf } from "./automations";
 
 describe("fieldMatches: comparação com valor", () => {
   it("igual, diferente, maior e menor com números", () => {
@@ -70,5 +70,25 @@ describe("caso parado", () => {
   it("a chave de execução muda a cada entrada na etapa", () => {
     expect(idleTriggerKey(entered)).toBe("tempo:2026-12-10T09:00:00.000Z");
     expect(idleTriggerKey(new Date("2026-12-11T00:00:00.000Z"))).not.toBe(idleTriggerKey(entered));
+  });
+});
+
+describe("ordem das regras de uma etapa", () => {
+  it("aceita só a mesma lista de ids, em qualquer ordem", () => {
+    expect(isPermutationOf(["a", "b", "c"], ["c", "a", "b"])).toBe(true);
+    expect(isPermutationOf([], [])).toBe(true);
+  });
+
+  it("recusa id faltando, sobrando, repetido ou de outra etapa", () => {
+    expect(isPermutationOf(["a", "b"], ["a"])).toBe(false);
+    expect(isPermutationOf(["a", "b"], ["a", "b", "c"])).toBe(false);
+    expect(isPermutationOf(["a", "b"], ["a", "a"])).toBe(false);
+    expect(isPermutationOf(["a", "b"], ["a", "x"])).toBe(false);
+  });
+
+  it("lê a etapa de origem do gatilho", () => {
+    expect(originStageIdOf({ stageId: "s1", days: 3 })).toBe("s1");
+    expect(originStageIdOf({})).toBeUndefined();
+    expect(originStageIdOf(null)).toBeUndefined();
   });
 });

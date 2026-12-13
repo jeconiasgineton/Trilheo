@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/modules/auth";
 import { listTemplates } from "@/lib/modules/forms/service";
 import { listGroups } from "@/lib/modules/access/service";
-import { getWorkflowConfig, WorkflowError } from "@/lib/modules/workflow/service";
+import { getBoard, getWorkflowConfig, WorkflowError } from "@/lib/modules/workflow/service";
 import { WorkflowConfigClient } from "./config-client";
 
 export default async function WorkflowConfigPage({
@@ -24,6 +24,11 @@ export default async function WorkflowConfigPage({
   }
 
   const allTemplates = await listTemplates(session.user.organizationId, viewer, { onlyActive: true });
+  // Casos abertos para testar regras no mapa (simulação não grava nada).
+  const board = await getBoard(session.user.organizationId, viewer, params.workflowId);
+  const cases = board.stages.flatMap((s) =>
+    s.cases.map((c) => ({ id: c.id, identifier: c.identifier ?? null, stageName: s.name })),
+  );
 
   return (
     <WorkflowConfigClient
@@ -61,6 +66,7 @@ export default async function WorkflowConfigPage({
         actionType: a.actionType as "MOVE_CASE" | "NOTIFY" | "FLAG",
         actionConfig: a.actionConfig as Record<string, unknown>,
       }))}
+      cases={cases}
     />
   );
 }
