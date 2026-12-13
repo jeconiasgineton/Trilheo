@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { recordActivity } from "../activity/service";
+import { enqueueWebhookEvent } from "@/lib/modules/webhook/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import {
   listBenefitRecordsForPainel,
@@ -607,6 +608,12 @@ export async function moveIdea(
           to: target.name,
           stageType: target.stageType,
         },
+      });
+      await enqueueWebhookEvent(tx, organizationId, "idea.stage_changed", {
+        ideaId: id,
+        fromStageId: idea.pipelineStage.id,
+        toStageId: target.id,
+        toStageName: target.name,
       });
     }
 

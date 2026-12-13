@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { computeFinancials } from "./constants";
 import { recordActivity } from "../activity/service";
+import { enqueueWebhookEvent } from "@/lib/modules/webhook/service";
 import type {
   ApproveAdminInput,
   ApproveGestorInput,
@@ -324,6 +325,10 @@ export async function approveAsAdmin(
       action: "APPROVED_ADMIN",
       payload: { comment: input.comment ?? null, listId: list.id },
     });
+    await enqueueWebhookEvent(tx, organizationId, "business_case.approved", {
+      businessCaseId: id,
+      listId: list.id,
+    });
     return { businessCase, list };
   });
 }
@@ -471,6 +476,12 @@ export async function recordBenefit(organizationId: string, recordedById: string
         planned: record.plannedAmount,
         actual: record.actualAmount,
       },
+    });
+    await enqueueWebhookEvent(tx, organizationId, "benefit.recorded", {
+      businessCaseId: input.businessCaseId,
+      period: period.toISOString().slice(0, 7),
+      plannedAmount: String(record.plannedAmount),
+      actualAmount: String(record.actualAmount),
     });
     return record;
   });

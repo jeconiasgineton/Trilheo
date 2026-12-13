@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/modules/auth";
 import { requirePermission, roleAtLeast, type Role } from "@/lib/modules/permissions";
 import * as service from "./service";
+import { dispatchAfter } from "@/lib/modules/webhook/service";
 import { BusinessCaseError } from "./service";
 import {
   approveAdminSchema,
@@ -103,7 +104,7 @@ export async function approveAsAdminAction(formData: unknown) {
   }
   return withSession(({ organizationId, role, id: userId }) => {
     requirePermission(role, "businesscase:approve_admin");
-    return service.approveAsAdmin(organizationId, parsed.data.id, userId, parsed.data);
+    return dispatchAfter(organizationId, service.approveAsAdmin(organizationId, parsed.data.id, userId, parsed.data));
   });
 }
 
@@ -138,6 +139,6 @@ export async function recordBenefitAction(formData: unknown) {
   }
   return withSession(({ organizationId, role, id: userId }) => {
     requirePermission(role, "businesscase:record_benefit");
-    return service.recordBenefit(organizationId, userId, parsed.data);
+    return dispatchAfter(organizationId, service.recordBenefit(organizationId, userId, parsed.data));
   });
 }

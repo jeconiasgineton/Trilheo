@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/modules/notification/service";
+import { enqueueWebhookEvent } from "@/lib/modules/webhook/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import { DEFAULT_TASK_STATUS } from "./constants";
 import {
@@ -114,24 +115,33 @@ export async function createTask(organizationId: string, input: CreateTaskInput)
     select: { order: true },
   });
 
-  return db.task.create({
-    data: {
-      organizationId,
-      listId: input.listId,
-      parentTaskId: input.parentTaskId ?? null,
-      title: input.title,
-      description: input.description ?? null,
-      status: input.status ?? DEFAULT_TASK_STATUS,
-      priority: input.priority ?? null,
-      assigneeId: input.assigneeId ?? null,
-      dueDate: input.dueDate ? new Date(input.dueDate) : null,
-      startDate: input.startDate ? new Date(input.startDate) : null,
-      isMilestone: input.isMilestone ?? false,
-      recurrence: toRecurrenceJson(input.recurrence),
-      order: (last?.order ?? -1) + 1,
-    },
-    include: { assignee: { select: ASSIGNEE_SELECT } },
+  return db.$transaction(async (tx) => {
+    const task = await tx.task.create({
+      data: {
+        organizationId,
+        listId: input.listId,
+        parentTaskId: input.parentTaskId ?? null,
+        title: input.title,
+        description: input.description ?? null,
+        status: input.status ?? DEFAULT_TASK_STATUS,
+        priority: input.priority ?? null,
+        assigneeId: input.assigneeId ?? null,
+        dueDate: input.dueDate ? new Date(input.dueDate) : null,
+        startDate: input.startDate ? new Date(input.startDate) : null,
+        isMilestone: input.isMilestone ?? false,
+        recurrence: toRecurrenceJson(input.recurrence),
+        order: (last?.order ?? -1) + 1,
+      },
+      include: { assignee: { select: ASSIGNEE_SELECT } },
+    });
+    await enqueueWebhookEvent(tx, organizationId, "task.created", taskEventData(task));
+    return task;
   });
+}
+
+/** Campos enviados em eventos de webhook sobre uma tarefa. */
+function taskEventData(task: { id: string; listId: string; title: string; status: string }) {
+  return { taskId: task.id, listId: task.listId, title: task.title, status: task.status };
 }
 
 export async function updateTask(
@@ -155,6 +165,7 @@ export async function updateTask(
     // Fase 7: concluir uma tarefa recorrente cria a próxima ocorrência.
     if (input.status === "done" && existing.status !== "done") {
       await spawnNextOccurrence(tx, organizationId, updated);
+      await enqueueWebhookEvent(tx, organizationId, "task.completed", taskEventData(updated));
     }
     // Atribuição nova avisa o novo responsável (ninguém avisa a si mesmo).
     if (input.assigneeId && input.assigneeId !== existing.assigneeId) {
@@ -241,6 +252,7 @@ export async function moveTask(organizationId: string, id: string, status: strin
     if (status === "done" && previous.status !== "done") {
       const row = await tx.task.findUniqueOrThrow({ where: { id } });
       await spawnNextOccurrence(tx, organizationId, row);
+      await enqueueWebhookEvent(tx, organizationId, "task.completed", taskEventData(row));
     }
     return tx.task.findUniqueOrThrow({
       where: { id },

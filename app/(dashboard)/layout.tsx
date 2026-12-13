@@ -72,6 +72,11 @@ export default async function DashboardLayout({
                 Áreas e grupos
               </Link>
             )}
+            {can(session.user.role, "apikey:manage") && (
+              <Link href={`/${orgSlug}/settings/integracoes`} className="hover:text-foreground">
+                Integrações
+              </Link>
+            )}
             {can(session.user.role, "billing:manage") && (
               <Link href={`/${orgSlug}/settings/billing`} className="hover:text-foreground">
                 Billing

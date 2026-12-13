@@ -3,6 +3,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/modules/auth";
 import { requirePermission, type Role } from "@/lib/modules/permissions";
+import { dispatchAfter } from "@/lib/modules/webhook/service";
 import * as service from "./service";
 import { TaskError, TaskDependencyError } from "./service";
 import {
@@ -54,7 +55,7 @@ export async function createTaskAction(formData: unknown) {
   return withSession(({ organizationId, role }) => {
     requirePermission(role, "task:create");
     if (parsed.data.assigneeId) requirePermission(role, "task:assign");
-    return service.createTask(organizationId, parsed.data);
+    return dispatchAfter(organizationId, service.createTask(organizationId, parsed.data));
   });
 }
 
@@ -66,7 +67,7 @@ export async function updateTaskAction(formData: unknown) {
   return withSession(({ organizationId, role, id: userId }) => {
     requirePermission(role, "task:update");
     if (parsed.data.assigneeId !== undefined) requirePermission(role, "task:assign");
-    return service.updateTask(organizationId, parsed.data.id, parsed.data, userId);
+    return dispatchAfter(organizationId, service.updateTask(organizationId, parsed.data.id, parsed.data, userId));
   });
 }
 
@@ -88,7 +89,7 @@ export async function moveTaskAction(formData: unknown) {
   }
   return withSession(({ organizationId, role }) => {
     requirePermission(role, "task:update");
-    return service.moveTask(organizationId, parsed.data.id, parsed.data.status);
+    return dispatchAfter(organizationId, service.moveTask(organizationId, parsed.data.id, parsed.data.status));
   });
 }
 

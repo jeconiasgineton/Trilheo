@@ -31,6 +31,9 @@ import type { Role } from "./roles";
 export const ACTIONS = {
   "organization:update": "GESTOR",
 
+  "apikey:manage": "ADMIN",
+  "webhook:manage": "ADMIN",
+
   "member:invite": "ADMIN",
   "member:changeRole": "ADMIN",
   "member:remove": "ADMIN",

@@ -79,6 +79,9 @@ model Organization {
   activityEvents     ActivityEvent[]
   notifications      Notification[]
   projectRetrospectives ProjectRetrospective[]
+  apiKeys               ApiKey[]
+  webhookEndpoints      WebhookEndpoint[]
+  webhookDeliveries     WebhookDelivery[]
   formTemplates      FormTemplate[]
   formFields         FormField[]
   formSubmissions    FormSubmission[]
@@ -1021,6 +1024,67 @@ model Notification {
 // Encerramento de projeto com lições aprendidas (fase 6 do plano de melhorias).
 // Um por projeto (listId único). Projeto = lista gerada por business case.
 // outcome: "ATINGIDO" | "PARCIAL" | "NAO_ATINGIDO". Aditiva.
+// Fase 11: chaves de API. A chave em texto nunca é guardada: só o hash e um prefixo.
+model ApiKey {
+  id              String    @id @default(cuid())
+  organizationId  String
+  name            String
+  prefix          String
+  keyHash         String    @unique
+  scope           String // READ | WRITE
+  createdById     String?
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  // Janela fixa de limite de requisições (contador atômico no banco).
+  rateWindowStart DateTime?
+  rateCount       Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+// Fase 11: endpoints de webhook. O segredo assina cada envio (HMAC-SHA256).
+model WebhookEndpoint {
+  id             String   @id @default(cuid())
+  organizationId String
+  url            String
+  events         String[]
+  secret         String
+  active         Boolean  @default(true)
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deliveries   WebhookDelivery[]
+
+  @@index([organizationId])
+}
+
+// Fase 11: log de cada entrega. O reenvio manual reaproveita a mesma linha.
+model WebhookDelivery {
+  id             String    @id @default(cuid())
+  organizationId String
+  endpointId     String
+  event          String
+  payload        Json
+  status         String    @default("PENDING") // PENDING | SUCCESS | FAILED
+  attempts       Int       @default(0)
+  responseCode   Int?
+  error          String?
+  lastAttemptAt  DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  endpoint     WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([endpointId])
+  @@index([status])
+}
+
 model ProjectRetrospective {
   id             String   @id @default(cuid())
   organizationId String

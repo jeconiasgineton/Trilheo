@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/modules/auth";
 import { requirePermission, type Action, type Role } from "@/lib/modules/permissions";
 import { checkRateLimit, getClientIp, logSecurityEvent } from "@/lib/rate-limit";
 import * as service from "./service";
+import { dispatchAfter } from "@/lib/modules/webhook/service";
 import { InnovationError } from "./service";
 import {
   createIdeaBoardSchema,
@@ -206,7 +207,7 @@ export async function moveIdeaAction(formData: unknown) {
     // approve=true exige idea:approve (LIDER+); senão idea:move (MEMBRO+).
     // Um MEMBRO que envie approve=true é barrado aqui (defesa em profundidade).
     assertCan(role, parsed.data.approve ? "idea:approve" : "idea:move");
-    return service.moveIdea(organizationId, parsed.data.ideaId, parsed.data, userId);
+    return dispatchAfter(organizationId, service.moveIdea(organizationId, parsed.data.ideaId, parsed.data, userId));
   });
 }
 
