@@ -10,16 +10,19 @@ export function StartCaseClient({
   orgSlug,
   workflowId,
   template,
+  queueOwner,
 }: {
   orgSlug: string;
   workflowId: string;
   template: Template;
+  queueOwner: string;
 }) {
   const router = useRouter();
   return (
     <FillFormClient
       orgSlug={orgSlug}
       template={template}
+      queueOwner={queueOwner}
       caseMode={{
         kind: "start",
         workflowId,

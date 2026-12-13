@@ -24,5 +24,12 @@ export default async function StartCasePage({
     throw err;
   }
 
-  return <StartCaseClient orgSlug={params.orgSlug} workflowId={params.workflowId} template={template} />;
+  return (
+    <StartCaseClient
+      orgSlug={params.orgSlug}
+      workflowId={params.workflowId}
+      template={template}
+      queueOwner={`${session.user.organizationId}:${session.user.id}`}
+    />
+  );
 }

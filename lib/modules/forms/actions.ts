@@ -15,14 +15,14 @@ import {
 
 export type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string };
+  | { ok: false; error: string; retryable?: boolean };
 
 async function withSession<T>(
   run: (session: { organizationId: string; role: Role; id: string }) => Promise<T>,
 ): Promise<ActionResult<T>> {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
-    return { ok: false, error: "Sessão expirada. Faça login novamente." };
+    return { ok: false, error: "Sessão expirada. Faça login novamente.", retryable: true };
   }
   try {
     const data = await run(session.user);

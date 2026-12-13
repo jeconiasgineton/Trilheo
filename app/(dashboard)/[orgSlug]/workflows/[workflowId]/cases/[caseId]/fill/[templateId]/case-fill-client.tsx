@@ -11,11 +11,13 @@ export function CaseFillClient({
   workflowId,
   caseId,
   template,
+  queueOwner,
 }: {
   orgSlug: string;
   workflowId: string;
   caseId: string;
   template: Template;
+  queueOwner: string;
 }) {
   const router = useRouter();
   const caseHref = `/${orgSlug}/workflows/${workflowId}/cases/${caseId}`;
@@ -23,6 +25,7 @@ export function CaseFillClient({
     <FillFormClient
       orgSlug={orgSlug}
       template={template}
+      queueOwner={queueOwner}
       caseMode={{
         kind: "stage",
         caseId,

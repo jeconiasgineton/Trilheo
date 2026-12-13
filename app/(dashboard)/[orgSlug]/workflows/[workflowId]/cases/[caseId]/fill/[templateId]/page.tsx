@@ -30,6 +30,7 @@ export default async function CaseFillPage({
       workflowId={params.workflowId}
       caseId={params.caseId}
       template={template}
+      queueOwner={`${session.user.organizationId}:${session.user.id}`}
     />
   );
 }

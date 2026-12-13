@@ -24,5 +24,11 @@ export default async function FillFormPage({
     throw err;
   }
 
-  return <FillFormClient orgSlug={params.orgSlug} template={template} />;
+  return (
+    <FillFormClient
+      orgSlug={params.orgSlug}
+      template={template}
+      queueOwner={`${session.user.organizationId}:${session.user.id}`}
+    />
+  );
 }

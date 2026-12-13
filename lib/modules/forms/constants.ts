@@ -105,3 +105,9 @@ export function validateAnswers(
   }
   return null;
 }
+
+/**
+ * Tamanho máximo de uma coleta (JSON com fotos/assinaturas em base64).
+ * Precisa ficar abaixo de `experimental.serverActions.bodySizeLimit` (next.config.mjs).
+ */
+export const SUBMISSION_MAX_BYTES = 7 * 1024 * 1024;

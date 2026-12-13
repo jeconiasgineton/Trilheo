@@ -9,13 +9,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { SignaturePad } from "@/components/shared/signature-pad";
 import { submitFormAction } from "@/lib/modules/forms/actions";
 import { startCaseAction, submitCaseFormAction } from "@/lib/modules/workflow/actions";
-import { FIELD_TYPE_LABELS, type FieldType } from "@/lib/modules/forms/constants";
+import { FIELD_TYPE_LABELS, SUBMISSION_MAX_BYTES, type FieldType } from "@/lib/modules/forms/constants";
+import { compressImageToDataUrl } from "@/lib/image-compress";
 import {
   enqueueSubmission,
-  getQueue,
-  getQueueCount,
+  listQueue,
+  putQueued,
   removeFromQueue,
+  type QueuedSubmission,
 } from "@/lib/offline-form-queue";
+import { flushPendingQueue, type SendOutcome } from "@/lib/offline-form-queue-flush";
 
 type FieldItem = {
   id: string;
@@ -33,13 +36,20 @@ type TemplateFull = {
   fields: FieldItem[];
 };
 
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+/** Envia um item da fila. Só "rejected" é definitivo; sessão expirada e falta de rede são transitórios. */
+async function sendQueued(item: QueuedSubmission): Promise<SendOutcome> {
+  try {
+    const result = await submitFormAction({
+      templateId: item.templateId,
+      answers: item.answers,
+      clientSubmittedAt: item.clientSubmittedAt,
+    });
+    if (result.ok) return { kind: "sent" };
+    if ("retryable" in result && result.retryable) return { kind: "retry", countsAsFailure: false };
+    return { kind: "rejected", reason: result.error };
+  } catch {
+    return { kind: "retry", countsAsFailure: typeof navigator !== "undefined" && navigator.onLine };
+  }
 }
 
 /**
@@ -63,49 +73,55 @@ export function FillFormClient({
   orgSlug,
   template,
   caseMode,
+  queueOwner,
 }: {
   orgSlug: string;
   template: TemplateFull;
   caseMode?: CaseMode;
+  /** Dono das coletas offline (organização + usuário). Evita enviar coletas de outra pessoa. */
+  queueOwner: string;
 }) {
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [pendingCount, setPendingCount] = useState(0);
+  const [queue, setQueue] = useState<QueuedSubmission[]>([]);
   const [isOnline, setIsOnline] = useState(true);
   const [formVersion, setFormVersion] = useState(0);
 
+  const pending = queue.filter((q) => q.status === "pending");
+  const rejected = queue.filter((q) => q.status === "rejected");
+
   const flushingRef = useRef<Promise<void> | null>(null);
+
+  const refreshQueue = useCallback(async () => {
+    try {
+      setQueue(await listQueue(queueOwner));
+    } catch {
+      setQueue([]); // IndexedDB indisponível: sem lista, mas a tela segue funcionando
+    }
+  }, [queueOwner]);
 
   const flushQueue = useCallback(() => {
     if (!flushingRef.current) {
       flushingRef.current = (async () => {
-        for (const item of getQueue()) {
-          try {
-            const result = await submitFormAction({
-              templateId: item.templateId,
-              answers: item.answers,
-              clientSubmittedAt: item.clientSubmittedAt,
-            });
-            if (result.ok) {
-              removeFromQueue(item.queueId);
-            }
-          } catch {
-            break; // ainda sem rede — para e tenta de novo na próxima oportunidade
-          }
+        try {
+          const items = await listQueue(queueOwner);
+          await flushPendingQueue(items, sendQueued, { remove: removeFromQueue, save: putQueued });
+        } catch {
+          // Sem armazenamento local agora: tenta de novo na próxima oportunidade.
         }
-        setPendingCount(getQueueCount());
+        await refreshQueue();
       })().finally(() => {
         flushingRef.current = null;
       });
     }
     return flushingRef.current;
-  }, []);
+  }, [queueOwner, refreshQueue]);
 
   useEffect(() => {
     setIsOnline(typeof navigator === "undefined" ? true : navigator.onLine);
-    setPendingCount(getQueueCount());
+    refreshQueue();
     flushQueue();
     function goOnline() {
       setIsOnline(true);
@@ -120,7 +136,36 @@ export function FillFormClient({
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
     };
-  }, [flushQueue]);
+  }, [flushQueue, refreshQueue]);
+
+  async function saveOffline(payload: { answers: Record<string, unknown>; clientSubmittedAt: string }) {
+    try {
+      await enqueueSubmission({
+        ownerKey: queueOwner,
+        templateId: template.id,
+        templateTitle: template.title,
+        answers: payload.answers,
+        clientSubmittedAt: payload.clientSubmittedAt,
+      });
+      await refreshQueue();
+      return true;
+    } catch {
+      setError(
+        "Não foi possível salvar a coleta no aparelho (armazenamento cheio ou bloqueado). Os dados continuam na tela: não feche a página.",
+      );
+      return false;
+    }
+  }
+
+  async function discardQueued(queueId: string) {
+    await removeFromQueue(queueId);
+    await refreshQueue();
+  }
+
+  async function retryRejected(item: QueuedSubmission) {
+    await putQueued({ ...item, status: "pending", attempts: 0, reason: undefined });
+    await flushQueue();
+  }
 
   function setValue(fieldId: string, value: unknown) {
     setAnswers((prev) => ({ ...prev, [fieldId]: value }));
@@ -128,8 +173,11 @@ export function FillFormClient({
 
   async function handlePhotoChange(fieldId: string, file: File | undefined) {
     if (!file) return;
-    const dataUrl = await readFileAsDataUrl(file);
-    setValue(fieldId, dataUrl);
+    try {
+      setValue(fieldId, await compressImageToDataUrl(file));
+    } catch {
+      setError("Não foi possível ler esta foto. Tente outra imagem.");
+    }
   }
 
   function resetForm() {
@@ -157,6 +205,15 @@ export function FillFormClient({
     }
 
     const clientSubmittedAt = new Date().toISOString();
+
+    const sizeBytes = new Blob([JSON.stringify(answers)]).size;
+    if (sizeBytes > SUBMISSION_MAX_BYTES) {
+      setError(
+        `A coleta está grande demais (${(sizeBytes / 1048576).toFixed(1)} MB). Use fotos menores ou remova alguma.`,
+      );
+      setSubmitting(false);
+      return;
+    }
 
     if (caseMode) {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -198,10 +255,10 @@ export function FillFormClient({
     }
 
     if (!navigator.onLine) {
-      enqueueSubmission({ templateId: template.id, templateTitle: template.title, answers, clientSubmittedAt });
-      setSuccessMessage("Sem conexão — coleta salva no aparelho e será enviada automaticamente quando a rede voltar.");
-      setPendingCount(getQueueCount());
-      resetForm();
+      if (await saveOffline({ answers, clientSubmittedAt })) {
+        setSuccessMessage("Sem conexão — coleta salva no aparelho e será enviada automaticamente quando a rede voltar.");
+        resetForm();
+      }
       setSubmitting(false);
       return;
     }
@@ -216,10 +273,10 @@ export function FillFormClient({
       setSuccessMessage("Coleta enviada com sucesso.");
       resetForm();
     } catch {
-      enqueueSubmission({ templateId: template.id, templateTitle: template.title, answers, clientSubmittedAt });
-      setSuccessMessage("Falha ao enviar agora — coleta salva no aparelho e será reenviada automaticamente.");
-      setPendingCount(getQueueCount());
-      resetForm();
+      if (await saveOffline({ answers, clientSubmittedAt })) {
+        setSuccessMessage("Falha ao enviar agora — coleta salva no aparelho e será reenviada automaticamente.");
+        resetForm();
+      }
     }
     setSubmitting(false);
   }
@@ -258,10 +315,32 @@ export function FillFormClient({
       <h1 className="text-lg font-semibold">{template.title}</h1>
       {template.description && <p className="text-sm text-muted-foreground">{template.description}</p>}
 
-      {pendingCount > 0 && (
+      {!caseMode && pending.length > 0 && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-          {pendingCount} coleta(s) salva(s) no aparelho aguardando envio.
+          {pending.length} coleta(s) salva(s) no aparelho aguardando envio.
         </p>
+      )}
+      {!caseMode && rejected.length > 0 && (
+        <div className="space-y-3 rounded-md border border-destructive/40 p-3 text-xs">
+          <p className="font-medium text-destructive">
+            {rejected.length} coleta(s) guardadas no aparelho não foram aceitas pelo servidor:
+          </p>
+          {rejected.map((item) => (
+            <div key={item.queueId} className="space-y-1.5">
+              <p>
+                <span className="font-medium">{item.templateTitle}</span> — {item.reason}
+              </p>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => retryRejected(item)}>
+                  Tentar de novo
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => discardQueued(item.queueId)}>
+                  Descartar
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
       {successMessage && (
         <p className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">{successMessage}</p>

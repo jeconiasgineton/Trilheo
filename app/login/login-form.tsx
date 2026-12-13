@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslations } from "@/lib/i18n/client";
+import { clearOfflineCaches } from "@/lib/offline-cache";
 
 export function LoginForm() {
   const router = useRouter();
@@ -15,6 +16,11 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Tela de login = ninguém logado: páginas offline de outra sessão não devem ficar guardadas.
+  useEffect(() => {
+    void clearOfflineCaches();
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
