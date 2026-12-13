@@ -1,3 +1,4 @@
+import { createTaskPipelineForList } from "@/lib/modules/phase/service";
 import { db } from "@/lib/db";
 import { computeOrderUpdates, isCompleteOrderSet } from "./reorder";
 import type {
@@ -254,13 +255,17 @@ export async function createList(organizationId: string, input: CreateListInput)
     orderBy: { order: "desc" },
     select: { order: true },
   });
-  return db.list.create({
-    data: {
-      organizationId,
-      folderId: input.folderId,
-      name: input.name,
-      order: (last?.order ?? -1) + 1,
-    },
+  return db.$transaction(async (tx) => {
+    const list = await tx.list.create({
+      data: {
+        organizationId,
+        folderId: input.folderId,
+        name: input.name,
+        order: (last?.order ?? -1) + 1,
+      },
+    });
+    await createTaskPipelineForList(tx, organizationId, list.id, list.name);
+    return list;
   });
 }
 

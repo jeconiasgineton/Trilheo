@@ -1,3 +1,4 @@
+import { createTaskPipelineForList } from "@/lib/modules/phase/service";
 import { db } from "@/lib/db";
 import { computeFinancials } from "./constants";
 import { recordActivity } from "../activity/service";
@@ -302,6 +303,7 @@ export async function approveAsAdmin(
         order: (last?.order ?? -1) + 1,
       },
     });
+    await createTaskPipelineForList(tx, organizationId, list.id, list.name);
     // Lê de volta pelo mesmo `tx` (não pelo `db` de fora — a
     // transação ainda não commitou, então uma leitura por outra
     // conexão veria o status antigo). Bug real pego pelo teste de
