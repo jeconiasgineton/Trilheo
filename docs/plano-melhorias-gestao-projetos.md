@@ -165,6 +165,8 @@ Origem: recomendações de `docs/analise-mercado-gestao-projetos.md`. A regra qu
 
 ## Fase 10: SSO e 2FA
 
+> **Status:** adiada. Não iniciada; depende das credenciais OAuth do Google e da Microsoft e de decisão sobre o plano de recuperação de conta.
+
 **Objetivo:** atender a clientes que exigem login corporativo e segundo fator.
 
 **Escopo**
