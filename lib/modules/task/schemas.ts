@@ -46,6 +46,21 @@ export const updateTaskSchema = z.object({
 });
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 
+/** Fase 9: mover/redimensionar barras no Gantt em um só lote (uma transação). */
+export const moveTaskDatesSchema = z.object({
+  moves: z
+    .array(
+      z.object({
+        id: idSchema,
+        startDate: z.string().datetime().nullable().optional(),
+        dueDate: z.string().datetime().nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+export type MoveTaskDatesInput = z.infer<typeof moveTaskDatesSchema>;
+
 export const moveTaskSchema = z.object({
   id: idSchema,
   status: statusEnum,

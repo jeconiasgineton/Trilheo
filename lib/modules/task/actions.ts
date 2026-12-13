@@ -9,6 +9,7 @@ import {
   addDependencySchema,
   createTaskSchema,
   moveTaskSchema,
+  moveTaskDatesSchema,
   removeDependencySchema,
   reorderTasksSchema,
   updateTaskSchema,
@@ -66,6 +67,17 @@ export async function updateTaskAction(formData: unknown) {
     requirePermission(role, "task:update");
     if (parsed.data.assigneeId !== undefined) requirePermission(role, "task:assign");
     return service.updateTask(organizationId, parsed.data.id, parsed.data, userId);
+  });
+}
+
+export async function moveTaskDatesAction(formData: unknown) {
+  const parsed = moveTaskDatesSchema.safeParse(formData);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  }
+  return withSession(({ organizationId, role }) => {
+    requirePermission(role, "task:update");
+    return service.moveTaskDates(organizationId, parsed.data.moves);
   });
 }
 

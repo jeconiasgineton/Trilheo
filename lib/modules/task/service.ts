@@ -206,6 +206,29 @@ async function writeTaskUpdate(
   });
 }
 
+/**
+ * Grava datas de várias tarefas numa só transação (Gantt arrastável). Se uma
+ * delas não existir nesta organização, nada é gravado.
+ */
+export async function moveTaskDates(
+  organizationId: string,
+  moves: { id: string; startDate?: string | null; dueDate?: string | null }[],
+) {
+  return db.$transaction(async (tx) => {
+    for (const m of moves) {
+      const { count } = await tx.task.updateMany({
+        where: { id: m.id, organizationId },
+        data: {
+          ...(m.startDate !== undefined && { startDate: m.startDate ? new Date(m.startDate) : null }),
+          ...(m.dueDate !== undefined && { dueDate: m.dueDate ? new Date(m.dueDate) : null }),
+        },
+      });
+      if (count === 0) notFound("Task");
+    }
+    return { updated: moves.length };
+  });
+}
+
 /** Mover card entre colunas do Kanban — só muda `status`. */
 export async function moveTask(organizationId: string, id: string, status: string) {
   return db.$transaction(async (tx) => {

@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
   addDependencyAction,
   getTasksForGanttAction,
+  moveTaskDatesAction,
   removeDependencyAction,
 } from "@/lib/modules/task/actions";
+import { addDays as addKeyDays, utcKeyOf } from "@/lib/modules/task/recurrence";
+import {
+  deltaDaysFromPixels,
+  downstreamOf,
+  resizeRange,
+  shiftRange,
+  type KeyRange,
+} from "@/lib/modules/task/gantt-move";
 import { TASK_STATUS_LABELS, type TaskStatus } from "@/lib/modules/task";
 import { criticalPath } from "@/lib/modules/task/critical-path";
 import { TaskDialog, type MemberOption, type TaskDetail } from "./task-dialog";
@@ -138,6 +147,15 @@ export function GanttChart({
   const [showCritical, setShowCritical] = useState(true);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Fase 9: arrastar barras. Só com ponteiro fino; no celular fica só o diálogo.
+  const [canDrag, setCanDrag] = useState(false);
+  const [drag, setDrag] = useState<{ id: string; mode: "move" | "start" | "end"; startX: number; dx: number } | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ id: string; delta: number; successorIds: string[] } | null>(null);
+  const [savingMove, setSavingMove] = useState(false);
+  const dragSuppressClick = useRef(false);
+  useEffect(() => {
+    setCanDrag(window.matchMedia("(pointer: fine)").matches);
+  }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
   const didInitialScroll = useRef(false);
 
@@ -308,6 +326,95 @@ export function GanttChart({
     });
   }
 
+  // ── Arrastar barras (fase 9) ─────────────────────────────────────────
+  function keysOf(t: GanttTask): KeyRange | null {
+    const s = toDate(t.startDate);
+    const e = toDate(t.dueDate);
+    if (!s && !e) return null;
+    return { startKey: utcKeyOf(s ?? e!), endKey: utcKeyOf(e ?? s!) };
+  }
+
+  function movePayload(t: GanttTask, range: KeyRange) {
+    return {
+      id: t.id,
+      startDate: t.startDate ? `${range.startKey}T00:00:00.000Z` : null,
+      dueDate: t.dueDate ? `${range.endKey}T00:00:00.000Z` : null,
+    };
+  }
+
+  function allEdges() {
+    return (tasks ?? []).flatMap((t) => t.predecessorOf.map((d) => ({ from: t.id, to: d.successorId })));
+  }
+
+  async function commitMoves(moves: ReturnType<typeof movePayload>[]) {
+    setSavingMove(true);
+    const result = await moveTaskDatesAction({ moves });
+    setSavingMove(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    // Recarrega: o caminho crítico é recalculado a partir das datas novas.
+    await load();
+  }
+
+  function startDrag(e: ReactPointerEvent<HTMLButtonElement>, t: GanttTask) {
+    if (!canEdit || !canDrag || e.button !== 0 || !keysOf(t)) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const bothDates = !!t.startDate && !!t.dueDate;
+    let mode: "move" | "start" | "end" = "move";
+    if (!t.isMilestone && bothDates) {
+      if (x <= 6) mode = "start";
+      else if (x >= rect.width - 6) mode = "end";
+    }
+    dragSuppressClick.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ id: t.id, mode, startX: e.clientX, dx: 0 });
+  }
+
+  function moveDrag(e: ReactPointerEvent<HTMLButtonElement>) {
+    setDrag((d) => (d ? { ...d, dx: e.clientX - d.startX } : d));
+  }
+
+  function endDrag(t: GanttTask) {
+    if (!drag || drag.id !== t.id) return;
+    const d = drag;
+    setDrag(null);
+    if (Math.abs(d.dx) >= 3) dragSuppressClick.current = true;
+    const delta = deltaDaysFromPixels(d.dx, dayWidth);
+    if (delta === 0) return;
+    const range = keysOf(t);
+    if (!range) return;
+
+    if (d.mode === "move") {
+      const successorIds = downstreamOf(t.id, allEdges()).filter((id) => {
+        const s = (tasks ?? []).find((x) => x.id === id);
+        return s && keysOf(s);
+      });
+      if (successorIds.length > 0) {
+        // Nunca move sucessoras em silêncio: pergunta antes.
+        setPendingMove({ id: t.id, delta, successorIds });
+        return;
+      }
+      commitMoves([movePayload(t, shiftRange(range, delta))]);
+      return;
+    }
+    commitMoves([movePayload(t, resizeRange(range, d.mode, delta))]);
+  }
+
+  function confirmMove(withSuccessors: boolean) {
+    if (!pendingMove) return;
+    const ids = withSuccessors ? [pendingMove.id, ...pendingMove.successorIds] : [pendingMove.id];
+    const moves = ids.flatMap((id) => {
+      const task = (tasks ?? []).find((x) => x.id === id);
+      const range = task ? keysOf(task) : null;
+      return task && range ? [movePayload(task, shiftRange(range, pendingMove.delta))] : [];
+    });
+    setPendingMove(null);
+    commitMoves(moves);
+  }
+
   if (!tasks) {
     return <p className="text-sm text-muted-foreground">Carregando Gantt...</p>;
   }
@@ -474,14 +581,21 @@ export function GanttChart({
                           <button
                             type="button"
                             aria-label={`Marco: ${row.task.title}`}
-                            onClick={() => openEdit(row.task)}
+                            onClick={() => {
+                              if (dragSuppressClick.current) return;
+                              openEdit(row.task);
+                            }}
+                            onPointerDown={(e) => startDrag(e, row.task)}
+                            onPointerMove={moveDrag}
+                            onPointerUp={() => endDrag(row.task)}
+                            onPointerCancel={() => endDrag(row.task)}
                             onMouseEnter={() => setHoveredId(row.task.id)}
                             onMouseLeave={() => setHoveredId(null)}
                             onFocus={() => setHoveredId(row.task.id)}
                             onBlur={() => setHoveredId(null)}
                             className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 rounded-[2px] shadow-sm transition-transform hover:scale-110"
                             style={{
-                              left: row.startDay * dayWidth - 7,
+                              left: row.startDay * dayWidth - 7 + (drag?.id === row.task.id ? Math.round(drag.dx / dayWidth) * dayWidth : 0),
                               backgroundColor: MILESTONE_COLOR,
                               boxShadow: row.critical ? `0 0 0 2px ${CRITICAL_COLOR}` : undefined,
                             }}
@@ -490,15 +604,32 @@ export function GanttChart({
                           <button
                             type="button"
                             aria-label={`${row.task.title}: ${statusLabel(row.task.status)}`}
-                            onClick={() => openEdit(row.task)}
+                            onClick={() => {
+                              if (dragSuppressClick.current) {
+                                dragSuppressClick.current = false;
+                                return;
+                              }
+                              openEdit(row.task);
+                            }}
+                            onPointerDown={(e) => startDrag(e, row.task)}
+                            onPointerMove={moveDrag}
+                            onPointerUp={() => endDrag(row.task)}
+                            onPointerCancel={() => endDrag(row.task)}
                             onMouseEnter={() => setHoveredId(row.task.id)}
                             onMouseLeave={() => setHoveredId(null)}
                             onFocus={() => setHoveredId(row.task.id)}
                             onBlur={() => setHoveredId(null)}
                             className="absolute top-1/2 flex -translate-y-1/2 items-center overflow-hidden rounded-md px-1.5 text-[10px] font-medium leading-none shadow-sm transition-shadow hover:shadow-md"
                             style={{
-                              left: row.startDay * dayWidth,
-                              width: Math.max((row.endDay - row.startDay) * dayWidth, 6),
+                              ...(() => {
+                                const off = drag?.id === row.task.id ? Math.round(drag.dx / dayWidth) * dayWidth : 0;
+                                const mode = drag?.id === row.task.id ? drag.mode : "move";
+                                const base = Math.max((row.endDay - row.startDay) * dayWidth, 6);
+                                return {
+                                  left: row.startDay * dayWidth + (mode === "end" ? 0 : off),
+                                  width: Math.max(base + (mode === "move" ? 0 : mode === "start" ? -off : off), 6),
+                                };
+                              })(),
                               height: BAR_HEIGHT,
                               backgroundColor: STATUS_COLORS[row.task.status] ?? "#94a3b8",
                               color: STATUS_TEXT[row.task.status] ?? "#ffffff",
@@ -508,6 +639,12 @@ export function GanttChart({
                             <span className="truncate">
                               {Math.max((row.endDay - row.startDay) * dayWidth, 6) > 70 ? statusLabel(row.task.status) : ""}
                             </span>
+                            {canEdit && canDrag && !row.task.isMilestone && row.task.startDate && row.task.dueDate && (
+                              <>
+                                <span aria-hidden className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize rounded-l-md bg-black/15" />
+                                <span aria-hidden className="absolute right-0 top-0 h-full w-1.5 cursor-ew-resize rounded-r-md bg-black/15" />
+                              </>
+                            )}
                           </button>
                         )}
 
@@ -608,6 +745,40 @@ export function GanttChart({
             )}
           </div>
         </div>
+      )}
+
+      {pendingMove && (
+        <div
+          role="alertdialog"
+          aria-labelledby="gantt-move-title"
+          className="space-y-2 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-50"
+        >
+          <p id="gantt-move-title" className="font-medium">
+            Mover &quot;{(tasks ?? []).find((t) => t.id === pendingMove.id)?.title}&quot;{" "}
+            {pendingMove.delta > 0
+              ? `${pendingMove.delta} dia(s) para frente`
+              : `${-pendingMove.delta} dia(s) para trás`}
+            ?
+          </p>
+          <p className="text-xs">
+            Esta tarefa tem {pendingMove.successorIds.length} tarefa(s) sucessora(s). Quer movê-las junto, no mesmo intervalo?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" onClick={() => confirmMove(true)} disabled={savingMove}>
+              Mover com as sucessoras
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => confirmMove(false)} disabled={savingMove}>
+              Mover só esta
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setPendingMove(null)} disabled={savingMove}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {canEdit && !canDrag && (
+        <p className="text-xs text-muted-foreground">No celular, altere as datas pelo diálogo da tarefa.</p>
       )}
 
       {unscheduled.length > 0 && (
