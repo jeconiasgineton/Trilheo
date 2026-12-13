@@ -1,9 +1,18 @@
 import { z } from "zod";
 import { TASK_PRIORITIES, TASK_STATUSES } from "./constants";
+import { RECURRENCE_FREQS } from "./recurrence";
 
 const idSchema = z.string().min(1);
 const statusEnum = z.enum(TASK_STATUSES);
 const priorityEnum = z.enum(TASK_PRIORITIES);
+
+/** Fase 7: regra de recorrência. null = não repete (ou encerra a recorrência). */
+export const recurrenceSchema = z.object({
+  freq: z.enum(RECURRENCE_FREQS),
+  weekday: z.number().int().min(0).max(6).optional(),
+  monthDay: z.number().int().min(1).max(31).optional(),
+  paused: z.boolean().optional(),
+});
 
 export const createTaskSchema = z.object({
   listId: idSchema,
@@ -19,6 +28,7 @@ export const createTaskSchema = z.object({
   dueDate: z.string().datetime().optional(),
   startDate: z.string().datetime().optional(),
   isMilestone: z.boolean().optional(),
+  recurrence: recurrenceSchema.nullable().optional(),
 });
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
@@ -32,6 +42,7 @@ export const updateTaskSchema = z.object({
   dueDate: z.string().datetime().nullable().optional(),
   startDate: z.string().datetime().nullable().optional(),
   isMilestone: z.boolean().optional(),
+  recurrence: recurrenceSchema.nullable().optional(),
 });
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 

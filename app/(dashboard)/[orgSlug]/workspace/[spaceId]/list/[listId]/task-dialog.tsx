@@ -18,6 +18,14 @@ import {
   deleteTaskAction,
   updateTaskAction,
 } from "@/lib/modules/task/actions";
+import {
+  RECURRENCE_FREQ_LABELS,
+  RECURRENCE_FREQS,
+  WEEKDAY_LABELS,
+  parseRecurrenceRule,
+  type RecurrenceFreq,
+  type RecurrenceRule,
+} from "@/lib/modules/task/recurrence";
 
 export type MemberOption = { id: string; name: string | null; email: string };
 
@@ -31,6 +39,7 @@ export type TaskDetail = {
   startDate?: string | Date | null;
   dueDate?: string | Date | null;
   isMilestone?: boolean;
+  recurrence?: unknown;
   subtasks?: { id: string; title: string; status: string }[];
 };
 
@@ -72,9 +81,29 @@ export function TaskDialog({
   const [startDate, setStartDate] = useState(toDateInputValue(task?.startDate));
   const [dueDate, setDueDate] = useState(toDateInputValue(task?.dueDate));
   const [isMilestone, setIsMilestone] = useState(task?.isMilestone ?? false);
+  // Fase 7: recorrência. Dia da semana/mês assume a data de entrega quando não há regra.
+  const initialRule: RecurrenceRule | null = parseRecurrenceRule(task?.recurrence);
+  const initialDue = task?.dueDate ? new Date(task.dueDate) : null;
+  const [recurrenceFreq, setRecurrenceFreq] = useState<RecurrenceFreq | "">(initialRule?.freq ?? "");
+  const [recurrenceWeekday, setRecurrenceWeekday] = useState<number>(
+    initialRule?.weekday ?? initialDue?.getUTCDay() ?? 1,
+  );
+  const [recurrenceMonthDay, setRecurrenceMonthDay] = useState<number>(
+    initialRule?.monthDay ?? initialDue?.getUTCDate() ?? 1,
+  );
+  const [recurrencePaused, setRecurrencePaused] = useState(initialRule?.paused ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newSubtask, setNewSubtask] = useState("");
+
+  function buildRecurrence(): RecurrenceRule | null {
+    if (!recurrenceFreq) return null;
+    const rule: RecurrenceRule = { freq: recurrenceFreq };
+    if (recurrenceFreq === "WEEKLY") rule.weekday = recurrenceWeekday;
+    if (recurrenceFreq === "MONTHLY") rule.monthDay = recurrenceMonthDay;
+    if (isEdit && recurrencePaused) rule.paused = true;
+    return rule;
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -82,6 +111,7 @@ export function TaskDialog({
     setSaving(true);
     setError(null);
 
+    const recurrence = buildRecurrence();
     const result = isEdit
       ? await updateTaskAction({
           id: task!.id,
@@ -92,6 +122,7 @@ export function TaskDialog({
           startDate: startDate ? new Date(startDate).toISOString() : null,
           dueDate: dueDate ? new Date(dueDate).toISOString() : null,
           isMilestone,
+          recurrence,
           ...(canAssign && { assigneeId: assigneeId || null }),
         })
       : await createTaskAction({
@@ -103,6 +134,7 @@ export function TaskDialog({
           startDate: startDate ? new Date(startDate).toISOString() : undefined,
           dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
           isMilestone,
+          ...(recurrence && { recurrence }),
           ...(canAssign && assigneeId && { assigneeId }),
         });
 
@@ -214,6 +246,79 @@ export function TaskDialog({
               <Label htmlFor="task-due">Data fim</Label>
               <Input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
+          </div>
+          <div className="space-y-2 rounded-md border border-dashed border-border p-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="task-repeat">Repetir</Label>
+                <Select
+                  id="task-repeat"
+                  value={recurrenceFreq}
+                  onChange={(e) => {
+                    const freq = e.target.value as RecurrenceFreq | "";
+                    setRecurrenceFreq(freq);
+                    // Ao escolher a frequência, o dia assume a data de entrega (se houver).
+                    const due = dueDate ? new Date(dueDate) : null;
+                    if (due && !Number.isNaN(due.getTime())) {
+                      setRecurrenceWeekday(due.getUTCDay());
+                      setRecurrenceMonthDay(due.getUTCDate());
+                    }
+                  }}
+                >
+                  <option value="">Não repetir</option>
+                  {RECURRENCE_FREQS.map((f) => (
+                    <option key={f} value={f}>
+                      {RECURRENCE_FREQ_LABELS[f]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              {recurrenceFreq === "WEEKLY" && (
+                <div className="space-y-1">
+                  <Label htmlFor="task-weekday">Dia da semana</Label>
+                  <Select
+                    id="task-weekday"
+                    value={String(recurrenceWeekday)}
+                    onChange={(e) => setRecurrenceWeekday(Number(e.target.value))}
+                  >
+                    {WEEKDAY_LABELS.map((label, i) => (
+                      <option key={label} value={i}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+              {recurrenceFreq === "MONTHLY" && (
+                <div className="space-y-1">
+                  <Label htmlFor="task-monthday">Dia do mês</Label>
+                  <Input
+                    id="task-monthday"
+                    type="number"
+                    min={1}
+                    max={31}
+                    value={recurrenceMonthDay}
+                    onChange={(e) => setRecurrenceMonthDay(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+                  />
+                </div>
+              )}
+            </div>
+            {recurrenceFreq && (
+              <p className="text-xs text-muted-foreground">
+                Ao concluir esta tarefa, a próxima ocorrência é criada com a mesma atribuição.
+                {recurrenceFreq === "MONTHLY" && " Em meses mais curtos, usa o último dia do mês."}
+              </p>
+            )}
+            {isEdit && recurrenceFreq && (
+              <label className="flex items-center gap-1.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={recurrencePaused}
+                  onChange={(e) => setRecurrencePaused(e.target.checked)}
+                />
+                Pausar recorrência
+              </label>
+            )}
           </div>
           <label className="flex items-center gap-1.5 text-sm">
             <input

@@ -1,8 +1,17 @@
-import type { Prisma } from "@prisma/client";
+import { randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/modules/notification/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import { DEFAULT_TASK_STATUS } from "./constants";
+import {
+  addDays,
+  daysBetween,
+  nextOccurrenceKey,
+  parseRecurrenceRule,
+  utcKeyOf,
+  type RecurrenceRule,
+} from "./recurrence";
 import type {
   CreateTaskInput,
   UpdateTaskInput,
@@ -118,6 +127,7 @@ export async function createTask(organizationId: string, input: CreateTaskInput)
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
       startDate: input.startDate ? new Date(input.startDate) : null,
       isMilestone: input.isMilestone ?? false,
+      recurrence: toRecurrenceJson(input.recurrence),
       order: (last?.order ?? -1) + 1,
     },
     include: { assignee: { select: ASSIGNEE_SELECT } },
@@ -132,7 +142,7 @@ export async function updateTask(
 ) {
   const existing = await db.task.findFirst({
     where: { id, organizationId },
-    select: { listId: true, title: true, assigneeId: true },
+    select: { listId: true, title: true, assigneeId: true, status: true },
   });
   if (!existing) notFound("Task");
 
@@ -142,6 +152,10 @@ export async function updateTask(
 
   return db.$transaction(async (tx) => {
     const updated = await writeTaskUpdate(tx, organizationId, id, input);
+    // Fase 7: concluir uma tarefa recorrente cria a próxima ocorrência.
+    if (input.status === "done" && existing.status !== "done") {
+      await spawnNextOccurrence(tx, organizationId, updated);
+    }
     // Atribuição nova avisa o novo responsável (ninguém avisa a si mesmo).
     if (input.assigneeId && input.assigneeId !== existing.assigneeId) {
       const actor = actorId
@@ -182,6 +196,7 @@ async function writeTaskUpdate(
         startDate: input.startDate ? new Date(input.startDate) : null,
       }),
       ...(input.isMilestone !== undefined && { isMilestone: input.isMilestone }),
+      ...(input.recurrence !== undefined && { recurrence: toRecurrenceJson(input.recurrence) }),
     },
   });
   if (count === 0) notFound("Task");
@@ -193,15 +208,101 @@ async function writeTaskUpdate(
 
 /** Mover card entre colunas do Kanban — só muda `status`. */
 export async function moveTask(organizationId: string, id: string, status: string) {
-  const { count } = await db.task.updateMany({
-    where: { id, organizationId },
-    data: { status },
+  return db.$transaction(async (tx) => {
+    const previous = await tx.task.findFirst({
+      where: { id, organizationId },
+      select: { status: true },
+    });
+    if (!previous) notFound("Task");
+    await tx.task.updateMany({ where: { id, organizationId }, data: { status } });
+    if (status === "done" && previous.status !== "done") {
+      const row = await tx.task.findUniqueOrThrow({ where: { id } });
+      await spawnNextOccurrence(tx, organizationId, row);
+    }
+    return tx.task.findUniqueOrThrow({
+      where: { id },
+      include: { assignee: { select: ASSIGNEE_SELECT } },
+    });
   });
-  if (count === 0) notFound("Task");
-  return db.task.findUniqueOrThrow({
-    where: { id },
-    include: { assignee: { select: ASSIGNEE_SELECT } },
+}
+
+/** Regra de recorrência para JSON do Prisma. null apaga a regra (encerra). */
+function toRecurrenceJson(
+  value: RecurrenceRule | null | undefined,
+): Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return Prisma.JsonNull;
+  return { ...value } as Prisma.InputJsonObject;
+}
+
+type SpawnSource = {
+  id: string;
+  organizationId: string;
+  listId: string;
+  parentTaskId: string | null;
+  title: string;
+  description: string | null;
+  priority: string | null;
+  assigneeId: string | null;
+  dueDate: Date | null;
+  startDate: Date | null;
+  isMilestone: boolean;
+  recurrence: Prisma.JsonValue;
+};
+
+/**
+ * Cria a próxima ocorrência de uma tarefa recorrente concluída, na mesma
+ * transação. A reivindicação é condicional (recurrenceSpawnedId nulo): se a
+ * tarefa for concluída de novo, ou por outra requisição simultânea, nada é
+ * duplicado. Pausada ou sem regra: não faz nada.
+ */
+async function spawnNextOccurrence(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  task: SpawnSource,
+): Promise<string | null> {
+  const rule = parseRecurrenceRule(task.recurrence);
+  if (!rule || rule.paused) return null;
+
+  // Sem data, a base é o dia da conclusão.
+  const baseKey = task.dueDate ? utcKeyOf(task.dueDate) : utcKeyOf(new Date());
+  const nextKey = nextOccurrenceKey(rule, baseKey);
+  const delta = daysBetween(baseKey, nextKey);
+  const nextId = randomUUID();
+
+  const { count } = await tx.task.updateMany({
+    where: { id: task.id, organizationId, recurrenceSpawnedId: null },
+    data: { recurrenceSpawnedId: nextId },
   });
+  if (count === 0) return null;
+
+  const last = await tx.task.findFirst({
+    where: { listId: task.listId, parentTaskId: task.parentTaskId },
+    orderBy: { order: "desc" },
+    select: { order: true },
+  });
+
+  await tx.task.create({
+    data: {
+      id: nextId,
+      organizationId,
+      listId: task.listId,
+      parentTaskId: task.parentTaskId,
+      title: task.title,
+      description: task.description,
+      status: "todo",
+      priority: task.priority,
+      assigneeId: task.assigneeId,
+      dueDate: new Date(`${nextKey}T00:00:00.000Z`),
+      startDate: task.startDate
+        ? new Date(`${addDays(utcKeyOf(task.startDate), delta)}T00:00:00.000Z`)
+        : null,
+      isMilestone: task.isMilestone,
+      recurrence: { ...rule } as Prisma.InputJsonObject,
+      order: (last?.order ?? -1) + 1,
+    },
+  });
+  return nextId;
 }
 
 /** Reordena as tasks top-level de uma List (view Lista). */

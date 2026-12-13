@@ -256,6 +256,10 @@ model Task {
   // Fase 4 (Projetos): marco do Gantt — sem duração, mostrado como
   // losango na linha do tempo (usa dueDate, ou startDate se não tiver).
   isMilestone    Boolean   @default(false)
+  // Fase 7: regra de recorrência ({freq, weekday?, monthDay?, paused?}); null = não repete.
+  recurrence     Json?
+  // Id da próxima ocorrência já gerada a partir desta. Evita duplicata ao concluir de novo.
+  recurrenceSpawnedId String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
