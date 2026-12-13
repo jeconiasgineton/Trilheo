@@ -133,6 +133,12 @@ export async function reorderStagesAction(formData: unknown) {
   );
 }
 
+export async function getStageDeleteSummaryAction(stageId: string) {
+  return withSession(({ organizationId, role, userId }) =>
+    service.getStageDeleteSummary(organizationId, { userId, role }, stageId),
+  );
+}
+
 export async function deleteStageAction(stageId: string) {
   return withSession(({ organizationId, role, userId }) =>
     service.deleteStage(organizationId, { userId, role }, stageId),

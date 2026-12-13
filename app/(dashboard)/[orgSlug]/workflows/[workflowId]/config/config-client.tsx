@@ -2,11 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PhaseDeleteDialog } from "@/components/shared/phase-delete-dialog";
+import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
 import { AutomationsEditor, type AutomationView } from "./automations-editor";
 import type { MapCase } from "./automations-map";
 import {
   createStageAction,
   deleteStageAction,
+  getStageDeleteSummaryAction,
   deleteWorkflowAction,
   reorderStagesAction,
   setStageFormsAction,
@@ -15,6 +18,7 @@ import {
 } from "@/lib/modules/workflow/actions";
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
+type SummaryResult = { ok: true; data: PhaseDeleteSummary } | { ok: false; error: string };
 
 type Props = {
   orgSlug: string;
@@ -55,6 +59,26 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newStage, setNewStage] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; summary: PhaseDeleteSummary } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  /** Abre a confirmação com o resumo da etapa. Nada é excluído aqui. */
+  async function requestDeleteStage(id: string) {
+    const result = (await getStageDeleteSummaryAction(id)) as SummaryResult;
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setDeleteTarget({ id, summary: result.data });
+  }
+
+  async function confirmDeleteStage() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    await run(() => deleteStageAction(deleteTarget.id) as Promise<Result>);
+    setDeleting(false);
+    setDeleteTarget(null);
+  }
 
   const templateById = new Map(templates.map((t) => [t.id, t]));
   const firstStage = stages[0];
@@ -112,6 +136,14 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4">
+      {deleteTarget && (
+        <PhaseDeleteDialog
+          summary={deleteTarget.summary}
+          busy={deleting}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteStage}
+        />
+      )}
       <header>
         <h1 className="text-xl font-semibold">Configurar: {workflow.name}</h1>
         {workflow.description && <p className="text-sm text-muted-foreground">{workflow.description}</p>}
@@ -183,10 +215,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
             availableTemplates={availableTemplates}
             onMove={(delta) => moveStage(index, delta)}
             onRename={(name) => run(() => updateStageAction({ id: stage.id, name }) as Promise<Result>)}
-            onDelete={async () => {
-              if (!window.confirm(`Excluir a etapa "${stage.name}"?`)) return;
-              await run(() => deleteStageAction(stage.id) as Promise<Result>);
-            }}
+            onDelete={() => requestDeleteStage(stage.id)}
             onSaveForms={(forms) => saveStageForms(stage.id, forms)}
           />
         ))}

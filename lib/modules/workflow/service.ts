@@ -1,5 +1,6 @@
 import { Prisma, type WorkflowAutomation } from "@prisma/client";
 import { db } from "@/lib/db";
+import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
 import { assertAreaInOrg, getViewerGroups } from "@/lib/modules/access/service";
 import {
   idleTriggerKey,
@@ -403,18 +404,19 @@ export async function reorderStages(organizationId: string, viewer: Viewer, inpu
   );
 }
 
-export async function deleteStage(organizationId: string, viewer: Viewer, stageId: string) {
-  requireCan(viewer.role, "workflow:manage");
-  const stage = await db.workflowStage.findFirst({ where: { id: stageId, organizationId } });
-  if (!stage) notFound("Etapa");
+/** Motivo que impede excluir a etapa (null quando pode excluir). Usado pela exclusão e pelo resumo. */
+async function findStageDeleteBlocker(
+  organizationId: string,
+  stage: { id: string; workflowId: string },
+): Promise<{ reason: string; code: "HAS_CASES" | "INVALID"; casesHere: number } | null> {
   const [casesHere, transitions] = await Promise.all([
-    db.workflowCase.count({ where: { currentStageId: stageId, organizationId } }),
+    db.workflowCase.count({ where: { currentStageId: stage.id, organizationId } }),
     db.workflowCaseTransition.count({
-      where: { organizationId, OR: [{ fromStageId: stageId }, { toStageId: stageId }] },
+      where: { organizationId, OR: [{ fromStageId: stage.id }, { toStageId: stage.id }] },
     }),
   ]);
   if (casesHere > 0 || transitions > 0) {
-    throw new WorkflowError("Esta etapa já tem casos ou histórico. Não pode ser excluída.", "HAS_CASES");
+    return { reason: "Esta etapa já tem casos ou histórico. Não pode ser excluída.", code: "HAS_CASES", casesHere };
   }
   const automations = await db.workflowAutomation.findMany({
     where: { workflowId: stage.workflowId, organizationId },
@@ -422,11 +424,53 @@ export async function deleteStage(organizationId: string, viewer: Viewer, stageI
   });
   const referenced = automations.some(
     (a) =>
-      (a.triggerConfig as { stageId?: string }).stageId === stageId ||
-      (a.actionConfig as { targetStageId?: string }).targetStageId === stageId,
+      (a.triggerConfig as { stageId?: string }).stageId === stage.id ||
+      (a.actionConfig as { targetStageId?: string }).targetStageId === stage.id,
   );
   if (referenced) {
-    throw new WorkflowError("Uma automação usa esta etapa. Remova ou ajuste a automação antes.", "INVALID");
+    return { reason: "Uma automação usa esta etapa. Remova ou ajuste a automação antes.", code: "INVALID", casesHere: 0 };
+  }
+  return null;
+}
+
+export async function getStageDeleteSummary(
+  organizationId: string,
+  viewer: Viewer,
+  stageId: string,
+): Promise<PhaseDeleteSummary> {
+  requireCan(viewer.role, "workflow:manage");
+  const stage = await db.workflowStage.findFirst({
+    where: { id: stageId, organizationId },
+    select: { id: true, name: true, workflowId: true },
+  });
+  if (!stage) notFound("Etapa");
+  const [blocker, forms] = await Promise.all([
+    findStageDeleteBlocker(organizationId, stage),
+    db.workflowStageForm.count({ where: { stageId, organizationId } }),
+  ]);
+  const consequences: string[] = [];
+  if (forms > 0) {
+    consequences.push(`${forms} formulário(s) deixarão de estar vinculados a esta etapa.`);
+  }
+  if (!blocker && consequences.length === 0) {
+    consequences.push("Nenhum caso está nesta etapa.");
+  }
+  return {
+    phaseName: stage.name,
+    blockedReason: blocker?.reason ?? null,
+    itemCount: blocker?.casesHere ?? 0,
+    itemLabel: "casos",
+    consequences,
+  };
+}
+
+export async function deleteStage(organizationId: string, viewer: Viewer, stageId: string) {
+  requireCan(viewer.role, "workflow:manage");
+  const stage = await db.workflowStage.findFirst({ where: { id: stageId, organizationId } });
+  if (!stage) notFound("Etapa");
+  const blocker = await findStageDeleteBlocker(organizationId, stage);
+  if (blocker) {
+    throw new WorkflowError(blocker.reason, blocker.code);
   }
   await db.workflowStage.delete({ where: { id: stageId } });
 }

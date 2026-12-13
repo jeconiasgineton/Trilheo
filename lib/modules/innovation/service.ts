@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { recordActivity } from "../activity/service";
+import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
 import { enqueueWebhookEvent } from "@/lib/modules/webhook/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import {
@@ -265,21 +266,30 @@ export async function updateStage(
  * Postgres recusa se houver ideias nele. Antecipamos com checagem
  * amigável (STAGE_HAS_IDEAS).
  */
-export async function deleteStage(organizationId: string, id: string) {
+export async function getStageDeleteSummary(
+  organizationId: string,
+  id: string,
+): Promise<PhaseDeleteSummary> {
   const stage = await db.ideaPipelineStage.findFirst({
     where: { id, organizationId },
-    select: { id: true },
+    select: { name: true },
   });
   if (!stage) notFound("Estágio");
-  const hasIdeas = await db.idea.findFirst({
-    where: { pipelineStageId: id, organizationId },
-    select: { id: true },
-  });
-  if (hasIdeas) {
-    throw new InnovationError(
-      "Estágio possui ideias — mova-as antes de excluí-lo.",
-      "STAGE_HAS_IDEAS",
-    );
+  const ideas = await db.idea.count({ where: { pipelineStageId: id, organizationId } });
+  return {
+    phaseName: stage.name,
+    blockedReason:
+      ideas > 0 ? `Esta fase tem ${ideas} ideia(s). Mova-as para outra fase antes de excluí-la.` : null,
+    itemCount: ideas,
+    itemLabel: "ideias",
+    consequences: ideas === 0 ? ["Nenhuma ideia está nesta fase."] : [],
+  };
+}
+
+export async function deleteStage(organizationId: string, id: string) {
+  const summary = await getStageDeleteSummary(organizationId, id);
+  if (summary.blockedReason) {
+    throw new InnovationError(summary.blockedReason, "STAGE_HAS_IDEAS");
   }
   const { count } = await db.ideaPipelineStage.deleteMany({
     where: { id, organizationId },

@@ -6,6 +6,8 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { PhaseDeleteDialog } from "@/components/shared/phase-delete-dialog";
+import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
 import { Label } from "@/components/ui/label";
 import { can, type Role } from "@/lib/modules/permissions";
 import {
@@ -18,6 +20,7 @@ import {
   createIdeaPipelineStageAction,
   deleteIdeaPipelineAction,
   deleteIdeaPipelineStageAction,
+  getIdeaPipelineStageDeleteSummaryAction,
   reorderIdeaPipelineStagesAction,
   updateIdeaPipelineAction,
   updateIdeaPipelineStageAction,
@@ -58,6 +61,8 @@ export function PipelinesClient({
   const router = useRouter();
   const canManage = can(role, "pipeline:manage");
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; summary: PhaseDeleteSummary } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   function report(result: { ok: true; data: unknown } | { ok: false; error: string }) {
     if (!result.ok) setError(result.error);
@@ -97,12 +102,35 @@ export function PipelinesClient({
   }) {
     report(await updateIdeaPipelineStageAction(input));
   }
+  /** Abre a confirmação com o resumo da fase. Nada é excluído aqui. */
   async function handleDeleteStage(id: string) {
-    report(await deleteIdeaPipelineStageAction(id));
+    const result = await getIdeaPipelineStageDeleteSummaryAction(id);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setDeleteTarget({ id, summary: result.data });
+  }
+
+  async function confirmDeleteStage() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const result = await deleteIdeaPipelineStageAction(deleteTarget.id);
+    setDeleting(false);
+    setDeleteTarget(null);
+    report(result);
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      {deleteTarget && (
+        <PhaseDeleteDialog
+          summary={deleteTarget.summary}
+          busy={deleting}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteStage}
+        />
+      )}
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/innovation`} className="hover:underline">
           Inovação
