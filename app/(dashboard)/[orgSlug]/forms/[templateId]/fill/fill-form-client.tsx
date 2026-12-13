@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SignaturePad } from "@/components/shared/signature-pad";
 import { submitFormAction } from "@/lib/modules/forms/actions";
+import { startCaseAction, submitCaseFormAction } from "@/lib/modules/workflow/actions";
 import { FIELD_TYPE_LABELS, type FieldType } from "@/lib/modules/forms/constants";
 import {
   enqueueSubmission,
@@ -49,7 +50,24 @@ function readFileAsDataUrl(file: File): Promise<string> {
  * sozinha quando a conexão voltar — sem o usuário perder o que
  * coletou.
  */
-export function FillFormClient({ orgSlug, template }: { orgSlug: string; template: TemplateFull }) {
+/**
+ * Modos de caso de workflow. Quando informados, o envio vai para a
+ * ação de workflow (não para a fila offline) — avanço de etapa exige
+ * conexão, então este fluxo não enfileira.
+ */
+export type CaseMode =
+  | { kind: "start"; workflowId: string; backHref: string; onStarted: (caseId: string) => void }
+  | { kind: "stage"; caseId: string; backHref: string; onSubmitted: () => void };
+
+export function FillFormClient({
+  orgSlug,
+  template,
+  caseMode,
+}: {
+  orgSlug: string;
+  template: TemplateFull;
+  caseMode?: CaseMode;
+}) {
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +158,45 @@ export function FillFormClient({ orgSlug, template }: { orgSlug: string; templat
 
     const clientSubmittedAt = new Date().toISOString();
 
+    if (caseMode) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setError("Sem conexão. Casos de workflow precisam de internet para serem registrados.");
+        setSubmitting(false);
+        return;
+      }
+      if (caseMode.kind === "start") {
+        const result = await startCaseAction({
+          workflowId: caseMode.workflowId,
+          templateId: template.id,
+          answers,
+          clientSubmittedAt,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          setSubmitting(false);
+          return;
+        }
+        caseMode.onStarted(result.data.id);
+        return;
+      }
+      const result = await submitCaseFormAction({
+        caseId: caseMode.caseId,
+        templateId: template.id,
+        answers,
+        clientSubmittedAt,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        setSubmitting(false);
+        return;
+      }
+      setSuccessMessage("Formulário registrado no caso.");
+      resetForm();
+      caseMode.onSubmitted();
+      setSubmitting(false);
+      return;
+    }
+
     if (!navigator.onLine) {
       enqueueSubmission({ templateId: template.id, templateTitle: template.title, answers, clientSubmittedAt });
       setSuccessMessage("Sem conexão — coleta salva no aparelho e será enviada automaticamente quando a rede voltar.");
@@ -183,8 +240,11 @@ export function FillFormClient({ orgSlug, template }: { orgSlug: string; templat
   return (
     <div className="mx-auto max-w-md space-y-4 pb-24">
       <div className="flex items-center justify-between">
-        <Link href={`/${orgSlug}/forms/${template.id}`} className="text-sm text-muted-foreground hover:underline">
-          ← {template.title}
+        <Link
+          href={caseMode ? caseMode.backHref : `/${orgSlug}/forms/${template.id}`}
+          className="text-sm text-muted-foreground hover:underline"
+        >
+          ← {caseMode ? "Voltar ao workflow" : template.title}
         </Link>
         <span
           className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${

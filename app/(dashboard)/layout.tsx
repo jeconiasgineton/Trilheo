@@ -48,6 +48,9 @@ export default async function DashboardLayout({
             <Link href={`/${orgSlug}/forms`} className="hover:text-foreground">
               {t("nav.forms")}
             </Link>
+            <Link href={`/${orgSlug}/workflows`} className="hover:text-foreground">
+              Workflows
+            </Link>
             <Link href={`/${orgSlug}/settings/members`} className="hover:text-foreground">
               {t("nav.members")}
             </Link>

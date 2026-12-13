@@ -110,6 +110,14 @@ export const ACTIONS = {
   "area:manage": "GESTOR",
   "group:manage": "GESTOR",
 
+  // Workflows (fase a): GESTOR monta etapas, formulários por etapa e as
+  // regras de movimentação. MEMBRO avança casos (respeitando o bloqueio
+  // de formulários obrigatórios). Voltar e reabrir são de GESTOR+.
+  "workflow:manage": "GESTOR",
+  "case:advance": "MEMBRO",
+  "case:revert": "GESTOR",
+  "case:reopen": "GESTOR",
+
   // Fase 7 (Escala — billing) — só OWNER assina/cancela/troca de
   // plano. Acima de ADMIN de propósito: envolve dinheiro de verdade
   // da organização, diferente de qualquer outra ação do sistema.

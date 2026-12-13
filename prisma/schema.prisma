@@ -82,6 +82,11 @@ model Organization {
   groups             Group[]
   groupMembers       GroupMember[]
   formGroupAccess    FormGroupAccess[]
+  workflows          Workflow[]
+  workflowStages     WorkflowStage[]
+  workflowStageForms WorkflowStageForm[]
+  workflowCases      WorkflowCase[]
+  workflowCaseTransitions WorkflowCaseTransition[]
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -118,6 +123,7 @@ model User {
 
   // Áreas e grupos de acesso a formulários
   groupMemberships      GroupMember[]
+  createdWorkflowCases  WorkflowCase[]
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -614,6 +620,7 @@ model FormTemplate {
   fields       FormField[]
   submissions  FormSubmission[]
   groupAccess  FormGroupAccess[]
+  workflowStageForms WorkflowStageForm[]
 
   @@index([organizationId])
   @@index([areaId])
@@ -657,14 +664,20 @@ model FormSubmission {
   // de `createdAt` se a submissão ficou na fila offline até
   // encontrar rede de novo.
   clientSubmittedAt DateTime?
+  // Preenchidos só quando o envio faz parte de um caso de workflow.
+  caseId            String?
+  stageId           String?
   createdAt         DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   template     FormTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   submittedBy  User?        @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+  case         WorkflowCase?  @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  stage        WorkflowStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
   @@index([templateId])
+  @@index([caseId])
 }
 // Áreas (ex.: Matriz e filiais). Árvore via parentId. Um grupo pertence a
 // uma área; um formulário pertence a uma área e só é visível para grupos
@@ -682,6 +695,7 @@ model Area {
   children     Area[]           @relation("AreaTree")
   groups       Group[]
   templates    FormTemplate[]
+  workflows    Workflow[]
 
   @@index([organizationId])
 }
@@ -731,4 +745,117 @@ model FormGroupAccess {
   @@id([templateId, groupId])
   @@index([organizationId])
   @@index([groupId])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Workflows (fase a): fluxo com etapas, formulários por etapa e casos que
+// percorrem as etapas. Ver docs/design-workflows.md.
+// ───────────────────────────────────────────────────────────────────────────
+model Workflow {
+  id                 String   @id @default(cuid())
+  organizationId     String
+  name               String
+  description        String?
+  areaId             String?
+  // Ids (ordenados) dos FormField da primeira etapa que compõem a chave do caso.
+  identifierFieldIds Json?
+  // Não permite dois casos abertos com a mesma chave.
+  identifierUnique   Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  // Regras de movimentação, todas desligadas por padrão.
+  allowBackward      Boolean  @default(false)
+  allowSkipStages    Boolean  @default(false)
+  allowReopen        Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  area         Area?        @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  stages       WorkflowStage[]
+  cases        WorkflowCase[]
+
+  @@index([organizationId])
+}
+
+model WorkflowStage {
+  id             String   @id @default(cuid())
+  organizationId String
+  workflowId     String
+  name           String
+  order          Int      @default(0)
+  color          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflow        Workflow                 @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  forms           WorkflowStageForm[]
+  cases           WorkflowCase[]           @relation("CurrentStage")
+  submissions     FormSubmission[]
+  transitionsFrom WorkflowCaseTransition[] @relation("TransitionFrom")
+  transitionsTo   WorkflowCaseTransition[] @relation("TransitionTo")
+
+  @@index([organizationId])
+  @@index([workflowId, order])
+}
+
+model WorkflowStageForm {
+  id             String   @id @default(cuid())
+  organizationId String
+  stageId        String
+  templateId     String
+  order          Int      @default(0)
+  required       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stage        WorkflowStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  template     FormTemplate  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([stageId, templateId])
+  @@index([organizationId])
+  @@index([templateId])
+}
+
+model WorkflowCase {
+  id             String    @id @default(cuid())
+  organizationId String
+  workflowId     String
+  currentStageId String
+  // Chave composta normalizada (ex.: "ABC1D23|2026-12-13").
+  identifier     String?
+  createdById    String?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflow     Workflow                 @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  currentStage WorkflowStage            @relation("CurrentStage", fields: [currentStageId], references: [id], onDelete: Restrict)
+  createdBy    User?                    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  submissions  FormSubmission[]
+  transitions  WorkflowCaseTransition[]
+
+  @@index([organizationId])
+  @@index([workflowId, identifier])
+}
+
+model WorkflowCaseTransition {
+  id             String   @id @default(cuid())
+  organizationId String
+  caseId         String
+  fromStageId    String?
+  toStageId      String
+  skipped        Boolean  @default(false)
+  reopened       Boolean  @default(false)
+  actorId        String?
+  createdAt      DateTime @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  case         WorkflowCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  fromStage    WorkflowStage? @relation("TransitionFrom", fields: [fromStageId], references: [id], onDelete: Restrict)
+  toStage      WorkflowStage @relation("TransitionTo", fields: [toStageId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([caseId])
 }
