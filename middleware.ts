@@ -22,6 +22,6 @@ export default withAuth(
 
 export const config = {
   matcher: [
-    "/((?!login|signup|public|api/public|api/auth|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons|apple-touch-icon.png|\\.well-known).*)",
+    "/((?!login|signup|public|api/public|api/auth|api/cron|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons|apple-touch-icon.png|\\.well-known).*)",
   ],
 };

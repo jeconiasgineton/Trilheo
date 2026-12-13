@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FLAG_COLORS } from "./automations";
 
 const idSchema = z.string().min(1);
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida.");
@@ -82,3 +83,49 @@ export const moveCaseSchema = z.object({
 export type MoveCaseInput = z.infer<typeof moveCaseSchema>;
 
 export const completeCaseSchema = z.object({ caseId: idSchema });
+
+// ── Automações (fase b) ─────────────────────────────────────────────
+
+const triggerSchema = z.discriminatedUnion("triggerType", [
+  z.object({
+    triggerType: z.literal("FIELD_VALUE"),
+    stageId: idSchema,
+    templateId: idSchema,
+    fieldId: idSchema,
+    op: z.enum(["eq", "neq", "gt", "lt"]),
+    value: z.union([z.string().min(1).max(200), z.number(), z.boolean()]),
+  }),
+  z.object({
+    triggerType: z.literal("STAGE_ENTERED"),
+    stageId: idSchema,
+  }),
+  z.object({
+    triggerType: z.literal("CASE_IDLE"),
+    stageId: idSchema,
+    days: z.number().int().min(1).max(365),
+  }),
+]);
+
+const actionSchema = z.discriminatedUnion("actionType", [
+  z.object({ actionType: z.literal("MOVE_CASE"), targetStageId: idSchema }),
+  z.object({ actionType: z.literal("NOTIFY"), groupId: idSchema }),
+  z.object({ actionType: z.literal("FLAG"), color: z.enum(FLAG_COLORS) }),
+]);
+
+export const createAutomationSchema = z.object({
+  workflowId: idSchema,
+  name: z.string().trim().min(1, "Dê um nome à automação.").max(120),
+  enabled: z.boolean().default(true),
+  trigger: triggerSchema,
+  action: actionSchema,
+});
+export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
+
+export const updateAutomationSchema = z.object({
+  id: idSchema,
+  name: z.string().trim().min(1).max(120).optional(),
+  enabled: z.boolean().optional(),
+  trigger: triggerSchema.optional(),
+  action: actionSchema.optional(),
+});
+export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;

@@ -7,6 +7,8 @@ import { PermissionError, type Role } from "@/lib/modules/permissions";
 import * as service from "./service";
 import { WorkflowError } from "./service";
 import {
+  createAutomationSchema,
+  updateAutomationSchema,
   completeCaseSchema,
   createStageSchema,
   createWorkflowSchema,
@@ -173,5 +175,29 @@ export async function completeCaseAction(formData: unknown) {
   if (!p.ok) return { ok: false as const, error: p.error };
   return withSession(({ organizationId, role, userId }) =>
     service.completeCase(organizationId, { userId, role }, p.value.caseId),
+  );
+}
+
+// ── Automações (fase b) ──────────────────────────────────────────────
+
+export async function createAutomationAction(formData: unknown) {
+  const p = parse(createAutomationSchema, formData);
+  if (!p.ok) return { ok: false as const, error: p.error };
+  return withSession(({ organizationId, role, userId }) =>
+    service.createAutomation(organizationId, { userId, role }, p.value),
+  );
+}
+
+export async function updateAutomationAction(formData: unknown) {
+  const p = parse(updateAutomationSchema, formData);
+  if (!p.ok) return { ok: false as const, error: p.error };
+  return withSession(({ organizationId, role, userId }) =>
+    service.updateAutomation(organizationId, { userId, role }, p.value),
+  );
+}
+
+export async function deleteAutomationAction(automationId: string) {
+  return withSession(({ organizationId, role, userId }) =>
+    service.deleteAutomation(organizationId, { userId, role }, automationId),
   );
 }

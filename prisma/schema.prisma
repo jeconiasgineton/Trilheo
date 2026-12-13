@@ -87,6 +87,9 @@ model Organization {
   workflowStageForms WorkflowStageForm[]
   workflowCases      WorkflowCase[]
   workflowCaseTransitions WorkflowCaseTransition[]
+  workflowAutomations     WorkflowAutomation[]
+  workflowAutomationRuns  WorkflowAutomationRun[]
+  workflowNotifications   WorkflowNotification[]
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -712,6 +715,7 @@ model Group {
   area         Area              @relation(fields: [areaId], references: [id], onDelete: Restrict)
   members      GroupMember[]
   formAccess   FormGroupAccess[]
+  workflowNotifications WorkflowNotification[]
 
   @@index([organizationId])
   @@index([areaId])
@@ -773,6 +777,8 @@ model Workflow {
   area         Area?        @relation(fields: [areaId], references: [id], onDelete: Restrict)
   stages       WorkflowStage[]
   cases        WorkflowCase[]
+  automations  WorkflowAutomation[]
+  notifications WorkflowNotification[]
 
   @@index([organizationId])
 }
@@ -826,6 +832,8 @@ model WorkflowCase {
   identifier     String?
   createdById    String?
   completedAt    DateTime?
+  // Alerta visual no quadro, definido por automação FLAG: "red" | "amber" | "green" | "blue".
+  flagColor      String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -835,6 +843,8 @@ model WorkflowCase {
   createdBy    User?                    @relation(fields: [createdById], references: [id], onDelete: SetNull)
   submissions  FormSubmission[]
   transitions  WorkflowCaseTransition[]
+  automationRuns WorkflowAutomationRun[]
+  notifications WorkflowNotification[]
 
   @@index([organizationId])
   @@index([workflowId, identifier])
@@ -849,13 +859,85 @@ model WorkflowCaseTransition {
   skipped        Boolean  @default(false)
   reopened       Boolean  @default(false)
   actorId        String?
+  // Preenchido quando a movimentação foi feita por uma automação (actorId fica nulo).
+  automationId   String?
   createdAt      DateTime @default(now())
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   case         WorkflowCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
   fromStage    WorkflowStage? @relation("TransitionFrom", fields: [fromStageId], references: [id], onDelete: Restrict)
   toStage      WorkflowStage @relation("TransitionTo", fields: [toStageId], references: [id], onDelete: Restrict)
+  automation   WorkflowAutomation? @relation(fields: [automationId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
+  @@index([caseId])
+  @@index([automationId])
+}
+
+/// Automação por gatilho (fase b). Config do gatilho e da ação fica em JSON, validado na aplicação.
+model WorkflowAutomation {
+  id             String   @id @default(cuid())
+  organizationId String
+  workflowId     String
+  name           String
+  enabled        Boolean  @default(true)
+  order          Int      @default(0)
+  // "FIELD_VALUE" | "STAGE_ENTERED" | "CASE_IDLE"
+  triggerType    String
+  triggerConfig  Json
+  // "MOVE_CASE" | "NOTIFY" | "FLAG"
+  actionType     String
+  actionConfig   Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflow     Workflow                @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  runs         WorkflowAutomationRun[]
+  transitions  WorkflowCaseTransition[]
+
+  @@index([organizationId])
+  @@index([workflowId])
+}
+
+/// Execução de uma automação para um caso. Guarda também as que foram bloqueadas ou puladas.
+model WorkflowAutomationRun {
+  id             String   @id @default(cuid())
+  organizationId String
+  automationId   String
+  caseId         String
+  // "envio:<id>" | "etapa:<id>" | "tempo:<data de entrada na etapa>"
+  triggeredBy    String
+  // "ok" | "blocked" | "skipped" | "error"
+  result         String
+  detail         String?
+  createdAt      DateTime @default(now())
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  automation   WorkflowAutomation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  case         WorkflowCase       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([automationId, caseId, triggeredBy])
+  @@index([caseId])
+}
+
+/// Aviso dentro do app para um grupo (ação NOTIFY).
+model WorkflowNotification {
+  id             String   @id @default(cuid())
+  organizationId String
+  workflowId     String
+  caseId         String
+  groupId        String
+  message        String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflow     Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  case         WorkflowCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  group        Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([groupId, createdAt])
   @@index([caseId])
 }

@@ -3,13 +3,20 @@
 import Link from "next/link";
 import { useState } from "react";
 
+export const FLAG_DOT: Record<string, string> = {
+  red: "bg-red-500",
+  amber: "bg-amber-500",
+  green: "bg-emerald-500",
+  blue: "bg-blue-500",
+};
+
 type StageView = {
   id: string;
   name: string;
   order: number;
   color: string | null;
   forms: { templateId: string; required: boolean; template: { title: string } }[];
-  cases: { id: string; identifier: string | null; createdAt: Date; updatedAt: Date }[];
+  cases: { id: string; identifier: string | null; createdAt: Date; updatedAt: Date; flagColor: string | null }[];
 };
 
 /**
@@ -22,12 +29,14 @@ export function BoardClient({
   stages,
   completedCount,
   canSubmit,
+  notifications,
 }: {
   orgSlug: string;
   workflowId: string;
   stages: StageView[];
   completedCount: number;
   canSubmit: boolean;
+  notifications: { id: string; message: string; createdAt: Date; caseId: string; identifier: string | null }[];
 }) {
   const first = stages[0];
   const startForms = first?.forms ?? [];
@@ -63,6 +72,22 @@ export function BoardClient({
         </p>
       )}
 
+      {notifications.length > 0 && (
+        <section className="space-y-2 rounded-lg border border-border p-3">
+          <h2 className="text-sm font-semibold">Avisos</h2>
+          <ul className="space-y-1 text-xs">
+            {notifications.map((n) => (
+              <li key={n.id}>
+                <Link href={`/${orgSlug}/workflows/${workflowId}/cases/${n.caseId}`} className="hover:underline">
+                  {n.message}
+                </Link>
+                <span className="ml-2 text-muted-foreground">{new Date(n.createdAt).toLocaleString("pt-BR")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="flex gap-3 overflow-x-auto pb-2">
         {stages.map((stage) => (
           <section key={stage.id} className="w-64 shrink-0 space-y-2 rounded-lg bg-muted/40 p-3">
@@ -82,7 +107,10 @@ export function BoardClient({
                     href={`/${orgSlug}/workflows/${workflowId}/cases/${c.id}`}
                     className="block rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted"
                   >
-                    <span className="font-medium">{c.identifier ?? "Sem identificação"}</span>
+                    <span className="flex items-center gap-2 font-medium">
+                      {c.flagColor && <span className={`inline-block h-2.5 w-2.5 rounded-full ${FLAG_DOT[c.flagColor] ?? "bg-muted-foreground"}`} />}
+                      {c.identifier ?? "Sem identificação"}
+                    </span>
                     <span className="block text-[11px] text-muted-foreground">
                       aberto em {new Date(c.createdAt).toLocaleDateString("pt-BR")}
                     </span>

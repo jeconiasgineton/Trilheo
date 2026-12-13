@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AutomationsEditor, type AutomationView } from "./automations-editor";
 import {
   createStageAction,
   deleteStageAction,
@@ -36,16 +37,18 @@ type Props = {
   templates: {
     id: string;
     title: string;
-    fields: { id: string; label: string; type: string }[];
+    fields: { id: string; label: string; type: string; options: unknown }[];
   }[];
   availableTemplates: { id: string; title: string }[];
+  groups: { id: string; name: string }[];
+  automations: AutomationView[];
 };
 
 /**
  * Configuração do workflow (somente gestores). Cada ação salva no servidor e
  * recarrega a página; erros aparecem no topo.
  */
-export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, availableTemplates }: Props) {
+export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, availableTemplates, groups, automations }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -207,6 +210,16 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
           </button>
         </form>
       </section>
+
+      <div className="border-t border-border pt-6">
+        <AutomationsEditor
+          workflowId={workflow.id}
+          stages={stages}
+          templates={templates}
+          groups={groups}
+          automations={automations}
+        />
+      </div>
 
       <section className="space-y-2 border-t border-border pt-4">
         <button type="button" onClick={removeWorkflow} disabled={busy} className="text-sm text-destructive hover:underline">

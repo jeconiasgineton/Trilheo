@@ -41,6 +41,13 @@ export default async function WorkflowBoardPage({
         workflowId={params.workflowId}
         stages={data.stages}
         completedCount={data.completedCount}
+        notifications={data.notifications.map((n) => ({
+          id: n.id,
+          message: n.message,
+          createdAt: n.createdAt,
+          caseId: n.case.id,
+          identifier: n.case.identifier,
+        }))}
         canSubmit={can(session.user.role, "form:submit")}
       />
     </div>

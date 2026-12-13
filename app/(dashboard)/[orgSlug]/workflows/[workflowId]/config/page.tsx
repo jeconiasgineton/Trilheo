@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/modules/auth";
 import { listTemplates } from "@/lib/modules/forms/service";
+import { listGroups } from "@/lib/modules/access/service";
 import { getWorkflowConfig, WorkflowError } from "@/lib/modules/workflow/service";
 import { WorkflowConfigClient } from "./config-client";
 
@@ -47,9 +48,19 @@ export default async function WorkflowConfigPage({
       templates={config.templates.map((t) => ({
         id: t.id,
         title: t.title,
-        fields: t.fields.map((f) => ({ id: f.id, label: f.label, type: f.type })),
+        fields: t.fields.map((f) => ({ id: f.id, label: f.label, type: f.type, options: f.options })),
       }))}
       availableTemplates={allTemplates.map((t) => ({ id: t.id, title: t.title }))}
+      groups={(await listGroups(session.user.organizationId)).map((g) => ({ id: g.id, name: g.name }))}
+      automations={config.automations.map((a) => ({
+        id: a.id,
+        name: a.name,
+        enabled: a.enabled,
+        triggerType: a.triggerType as "FIELD_VALUE" | "STAGE_ENTERED" | "CASE_IDLE",
+        triggerConfig: a.triggerConfig as Record<string, unknown>,
+        actionType: a.actionType as "MOVE_CASE" | "NOTIFY" | "FLAG",
+        actionConfig: a.actionConfig as Record<string, unknown>,
+      }))}
     />
   );
 }

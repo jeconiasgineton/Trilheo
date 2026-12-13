@@ -4,11 +4,29 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { completeCaseAction, moveCaseAction } from "@/lib/modules/workflow/actions";
+import { FLAG_DOT } from "../../board-client";
+
+const RESULT_LABEL: Record<string, string> = { ok: "executada", blocked: "bloqueada", skipped: "ignorada", error: "erro" };
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
 
 export type CaseView = {
-  case: { id: string; identifier: string | null; createdAt: Date; completedAt: Date | null; currentStageId: string };
+  case: {
+    id: string;
+    identifier: string | null;
+    createdAt: Date;
+    completedAt: Date | null;
+    currentStageId: string;
+    flagColor: string | null;
+  };
+  runs: {
+    id: string;
+    result: string;
+    detail: string | null;
+    triggeredBy: string;
+    createdAt: Date;
+    automation: { name: string };
+  }[];
   workflow: { id: string; name: string; allowBackward: boolean; allowSkipStages: boolean; allowReopen: boolean };
   stages: {
     id: string;
@@ -61,7 +79,12 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-xl font-semibold">{view.case.identifier ?? "Caso sem identificação"}</h1>
+        <h1 className="flex items-center gap-2 text-xl font-semibold">
+          {view.case.flagColor && (
+            <span className={`inline-block h-3 w-3 rounded-full ${FLAG_DOT[view.case.flagColor] ?? "bg-muted-foreground"}`} />
+          )}
+          {view.case.identifier ?? "Caso sem identificação"}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {closed ? `Concluído em ${fmt(view.case.completedAt!)}` : `Etapa atual: ${current?.name ?? "—"}`}
         </p>
@@ -161,6 +184,22 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
             <li key={s.id}>
               {s.template.title}
               <span className="ml-2 text-xs text-muted-foreground">{fmt(s.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-semibold">Automações</h2>
+        {view.runs.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma automação executou neste caso.</p>}
+        <ul className="space-y-1 text-sm">
+          {view.runs.map((r) => (
+            <li key={r.id}>
+              <span className="font-medium">{r.automation.name}</span>{" "}
+              <span className="text-xs text-muted-foreground">
+                · {RESULT_LABEL[r.result] ?? r.result}
+                {r.detail ? ` — ${r.detail}` : ""} · {fmt(r.createdAt)}
+              </span>
             </li>
           ))}
         </ul>
