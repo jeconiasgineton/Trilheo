@@ -143,23 +143,38 @@ export async function getWorkflowConfig(organizationId: string, viewer: Viewer, 
   requireCan(viewer.role, "workflow:manage");
   const workflow = await db.workflow.findFirst({ where: { id: workflowId, organizationId } });
   if (!workflow) notFound("Workflow");
-  const stages = await db.pipelinePhase.findMany({
-    where: { pipelineId: workflowId, organizationId },
-    orderBy: { order: "asc" },
-    include: {
-      forms: {
-        orderBy: { order: "asc" },
-        select: { id: true, templateId: true, required: true, order: true },
+  const [rows, automations] = await Promise.all([
+    db.pipelinePhase.findMany({
+      where: { pipelineId: workflowId, organizationId },
+      orderBy: { order: "asc" },
+      include: {
+        forms: {
+          orderBy: { order: "asc" },
+          select: { id: true, templateId: true, required: true, order: true },
+        },
+        _count: { select: { cases: true, transitionsFrom: true, transitionsTo: true } },
       },
-    },
-  });
+    }),
+    db.workflowAutomation.findMany({
+      where: { workflowId, organizationId },
+      orderBy: { order: "asc" },
+    }),
+  ]);
+  // Casos na etapa (itemCount) e motivo de bloqueio da exclusão, pela mesma regra de deleteStage.
+  const stages = rows.map(({ _count, ...stage }) => ({
+    ...stage,
+    itemCount: _count.cases,
+    blockedReason:
+      stageDeleteBlockReason({
+        cases: _count.cases,
+        transitions: _count.transitionsFrom + _count.transitionsTo,
+        referencedByAutomation: automations.some((a) => automationReferencesStage(a, stage.id)),
+        isLastStage: rows.length <= 1,
+      })?.reason ?? null,
+  }));
 
   const templateIds = [...new Set(stages.flatMap((s) => s.forms.map((f) => f.templateId)))];
   const templates = await listTemplateSummaries(organizationId, templateIds);
-  const automations = await db.workflowAutomation.findMany({
-    where: { workflowId, organizationId },
-    orderBy: { order: "asc" },
-  });
   return { workflow: { ...workflow, stages }, templates, automations };
 }
 
@@ -419,32 +434,61 @@ export async function reorderStages(organizationId: string, viewer: Viewer, inpu
 }
 
 /** Motivo que impede excluir a etapa (null quando pode excluir). Usado pela exclusão e pelo resumo. */
+/**
+ * Motivo de bloqueio da exclusão de uma etapa. Regra única para o resumo da confirmação,
+ * a exclusão no servidor e a tela de configuração.
+ */
+export function stageDeleteBlockReason(input: {
+  cases: number;
+  transitions: number;
+  referencedByAutomation: boolean;
+  isLastStage: boolean;
+}): { reason: string; code: "HAS_CASES" | "INVALID" } | null {
+  if (input.cases > 0 || input.transitions > 0) {
+    return { reason: "Esta etapa já tem casos ou histórico. Não pode ser excluída.", code: "HAS_CASES" };
+  }
+  if (input.referencedByAutomation) {
+    return { reason: "Uma automação usa esta etapa. Remova ou ajuste a automação antes.", code: "INVALID" };
+  }
+  if (input.isLastStage) {
+    return { reason: "A última etapa não pode ser excluída.", code: "INVALID" };
+  }
+  return null;
+}
+
+/** Indica se a automação lê ou leva casos para a etapa. */
+export function automationReferencesStage(
+  automation: { triggerConfig: unknown; actionConfig: unknown },
+  stageId: string,
+): boolean {
+  return (
+    (automation.triggerConfig as { stageId?: string } | null)?.stageId === stageId ||
+    (automation.actionConfig as { targetStageId?: string } | null)?.targetStageId === stageId
+  );
+}
+
 async function findStageDeleteBlocker(
   organizationId: string,
   stage: { id: string; pipelineId: string },
 ): Promise<{ reason: string; code: "HAS_CASES" | "INVALID"; casesHere: number } | null> {
-  const [casesHere, transitions] = await Promise.all([
+  const [casesHere, transitions, stageCount, automations] = await Promise.all([
     db.workflowCase.count({ where: { currentStageId: stage.id, organizationId } }),
     db.workflowCaseTransition.count({
       where: { organizationId, OR: [{ fromStageId: stage.id }, { toStageId: stage.id }] },
     }),
+    db.pipelinePhase.count({ where: { pipelineId: stage.pipelineId, organizationId } }),
+    db.workflowAutomation.findMany({
+      where: { workflowId: stage.pipelineId, organizationId },
+      select: { triggerConfig: true, actionConfig: true },
+    }),
   ]);
-  if (casesHere > 0 || transitions > 0) {
-    return { reason: "Esta etapa já tem casos ou histórico. Não pode ser excluída.", code: "HAS_CASES", casesHere };
-  }
-  const automations = await db.workflowAutomation.findMany({
-    where: { workflowId: stage.pipelineId, organizationId },
-    select: { triggerConfig: true, actionConfig: true },
+  const blocked = stageDeleteBlockReason({
+    cases: casesHere,
+    transitions,
+    referencedByAutomation: automations.some((a) => automationReferencesStage(a, stage.id)),
+    isLastStage: stageCount <= 1,
   });
-  const referenced = automations.some(
-    (a) =>
-      (a.triggerConfig as { stageId?: string }).stageId === stage.id ||
-      (a.actionConfig as { targetStageId?: string }).targetStageId === stage.id,
-  );
-  if (referenced) {
-    return { reason: "Uma automação usa esta etapa. Remova ou ajuste a automação antes.", code: "INVALID", casesHere: 0 };
-  }
-  return null;
+  return blocked ? { ...blocked, casesHere } : null;
 }
 
 export async function getStageDeleteSummary(

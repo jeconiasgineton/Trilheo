@@ -48,6 +48,8 @@ export default async function WorkflowConfigPage({
         id: s.id,
         name: s.name,
         color: s.color,
+        itemCount: s.itemCount,
+        blockedReason: s.blockedReason,
         forms: s.forms.map((f) => ({ templateId: f.templateId, required: f.required })),
       }))}
       templates={config.templates.map((t) => ({

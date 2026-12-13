@@ -2,14 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { PhaseDeleteDialog } from "@/components/shared/phase-delete-dialog";
-import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
+import { PhaseEditor, type EditorPhase, type PhaseActionResult } from "@/components/shared/phase-editor";
 import { AutomationsEditor, type AutomationView } from "./automations-editor";
 import type { MapCase } from "./automations-map";
 import {
   createStageAction,
   deleteStageAction,
-  getStageDeleteSummaryAction,
   deleteWorkflowAction,
   reorderStagesAction,
   setStageFormsAction,
@@ -18,7 +16,6 @@ import {
 } from "@/lib/modules/workflow/actions";
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
-type SummaryResult = { ok: true; data: PhaseDeleteSummary } | { ok: false; error: string };
 
 type Props = {
   orgSlug: string;
@@ -37,6 +34,10 @@ type Props = {
     id: string;
     name: string;
     color: string | null;
+    /** Casos na etapa. */
+    itemCount: number;
+    /** Motivo pelo qual a etapa não pode ser excluída (null quando pode). */
+    blockedReason: string | null;
     forms: { templateId: string; required: boolean }[];
   }[];
   templates: {
@@ -58,27 +59,13 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [newStage, setNewStage] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; summary: PhaseDeleteSummary } | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  /** Abre a confirmação com o resumo da etapa. Nada é excluído aqui. */
-  async function requestDeleteStage(id: string) {
-    const result = (await getStageDeleteSummaryAction(id)) as SummaryResult;
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    setDeleteTarget({ id, summary: result.data });
-  }
-
-  async function confirmDeleteStage() {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    await run(() => deleteStageAction(deleteTarget.id) as Promise<Result>);
-    setDeleting(false);
-    setDeleteTarget(null);
-  }
+  const stageById = new Map(stages.map((s) => [s.id, s]));
+  const phases: EditorPhase[] = stages.map((s) => ({
+    id: s.id,
+    name: s.name,
+    itemCount: s.itemCount,
+    blockedReason: s.blockedReason,
+  }));
 
   const templateById = new Map(templates.map((t) => [t.id, t]));
   const firstStage = stages[0];
@@ -110,14 +97,6 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
     return saveFlags({ identifierFieldIds: next.length ? next : null });
   }
 
-  function moveStage(index: number, delta: -1 | 1) {
-    const target = index + delta;
-    if (target < 0 || target >= stages.length) return;
-    const ids = stages.map((s) => s.id);
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    return run(() => reorderStagesAction({ workflowId: workflow.id, orderedIds: ids }) as Promise<Result>);
-  }
-
   function saveStageForms(stageId: string, forms: { templateId: string; required: boolean }[]) {
     return run(() => setStageFormsAction({ stageId, forms }) as Promise<Result>);
   }
@@ -136,14 +115,6 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4">
-      {deleteTarget && (
-        <PhaseDeleteDialog
-          summary={deleteTarget.summary}
-          busy={deleting}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={confirmDeleteStage}
-        />
-      )}
       <header>
         <h1 className="text-xl font-semibold">Configurar: {workflow.name}</h1>
         {workflow.description && <p className="text-sm text-muted-foreground">{workflow.description}</p>}
@@ -201,45 +172,35 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-semibold">Etapas</h2>
-        {stages.map((stage, index) => (
-          <StageEditor
-            key={stage.id}
-            stage={stage}
-            index={index}
-            total={stages.length}
-            busy={busy}
-            inputClass={inputClass}
-            buttonClass={buttonClass}
-            templateTitle={(id) => templateById.get(id)?.title ?? availableTemplates.find((t) => t.id === id)?.title ?? id}
-            availableTemplates={availableTemplates}
-            onMove={(delta) => moveStage(index, delta)}
-            onRename={(name) => run(() => updateStageAction({ id: stage.id, name }) as Promise<Result>)}
-            onDelete={() => requestDeleteStage(stage.id)}
-            onSaveForms={(forms) => saveStageForms(stage.id, forms)}
-          />
-        ))}
-
-        <form
-          className="flex gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!newStage.trim()) return;
-            await run(() => createStageAction({ workflowId: workflow.id, name: newStage }) as Promise<Result>);
-            setNewStage("");
+        <PhaseEditor
+          phases={phases}
+          itemLabel="casos"
+          actions={{
+            create: (name) => createStageAction({ workflowId: workflow.id, name }) as Promise<PhaseActionResult>,
+            rename: (id, name) => updateStageAction({ id, name }) as Promise<PhaseActionResult>,
+            reorder: (orderedIds) =>
+              reorderStagesAction({ workflowId: workflow.id, orderedIds }) as Promise<PhaseActionResult>,
+            remove: (id) => deleteStageAction(id) as Promise<PhaseActionResult>,
           }}
-        >
-          <input
-            className={inputClass + " flex-1"}
-            placeholder="Nova etapa (ex.: Check list doca)"
-            value={newStage}
-            maxLength={80}
-            onChange={(e) => setNewStage(e.target.value)}
-          />
-          <button type="submit" disabled={busy} className={buttonClass}>
-            Adicionar etapa
-          </button>
-        </form>
+          renderRowDetails={(phase) => {
+            const stage = stageById.get(phase.id);
+            if (!stage) return null;
+            return (
+              <StageForms
+                stage={stage}
+                busy={busy}
+                inputClass={inputClass}
+                buttonClass={buttonClass}
+                templateTitle={(id) =>
+                  templateById.get(id)?.title ?? availableTemplates.find((t) => t.id === id)?.title ?? id
+                }
+                availableTemplates={availableTemplates}
+                onSaveForms={(forms) => saveStageForms(stage.id, forms)}
+              />
+            );
+          }}
+          onChanged={() => router.refresh()}
+        />
       </section>
 
       <div className="border-t border-border pt-6">
@@ -262,60 +223,31 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
   );
 }
 
-function StageEditor({
+/** Formulários vinculados à fase: obrigatoriedade, remoção e inclusão. */
+function StageForms({
   stage,
-  index,
-  total,
   busy,
   inputClass,
   buttonClass,
   templateTitle,
   availableTemplates,
-  onMove,
-  onRename,
-  onDelete,
   onSaveForms,
 }: {
   stage: Props["stages"][number];
-  index: number;
-  total: number;
   busy: boolean;
   inputClass: string;
   buttonClass: string;
   templateTitle: (id: string) => string;
   availableTemplates: Props["availableTemplates"];
-  onMove: (delta: -1 | 1) => void;
-  onRename: (name: string) => void;
-  onDelete: () => void;
   onSaveForms: (forms: { templateId: string; required: boolean }[]) => void;
 }) {
-  const [name, setName] = useState(stage.name);
   const [addId, setAddId] = useState("");
   const assigned = new Set(stage.forms.map((f) => f.templateId));
   const choices = availableTemplates.filter((t) => !assigned.has(t.id));
 
   return (
-    <div className="space-y-2 rounded-lg border border-border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">{index + 1}.</span>
-        <input
-          className={inputClass + " flex-1"}
-          value={name}
-          maxLength={80}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => name.trim() && name !== stage.name && onRename(name.trim())}
-        />
-        <button type="button" className={buttonClass} disabled={busy || index === 0} onClick={() => onMove(-1)}>
-          ↑
-        </button>
-        <button type="button" className={buttonClass} disabled={busy || index === total - 1} onClick={() => onMove(1)}>
-          ↓
-        </button>
-        <button type="button" className={buttonClass} disabled={busy} onClick={onDelete}>
-          Excluir
-        </button>
-      </div>
-
+    <div className="space-y-2 rounded-md bg-muted/40 p-3">
+      <p className="text-xs font-medium text-muted-foreground">Formulários desta fase</p>
       <ul className="space-y-1">
         {stage.forms.map((f) => (
           <li key={f.templateId} className="flex flex-wrap items-center gap-2 text-sm">
@@ -346,7 +278,12 @@ function StageEditor({
       </ul>
 
       <div className="flex gap-2">
-        <select className={inputClass + " flex-1"} value={addId} onChange={(e) => setAddId(e.target.value)}>
+        <select
+          aria-label={`Formulário para ${stage.name}`}
+          className={inputClass + " flex-1"}
+          value={addId}
+          onChange={(e) => setAddId(e.target.value)}
+        >
           <option value="">Adicionar formulário…</option>
           {choices.map((t) => (
             <option key={t.id} value={t.id}>

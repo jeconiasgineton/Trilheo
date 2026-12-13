@@ -84,6 +84,7 @@ function Column<T extends BoardItem>({
   renderCard,
   onOpen,
   header,
+  note,
   emptyText,
 }: {
   column: BoardColumn;
@@ -91,6 +92,7 @@ function Column<T extends BoardItem>({
   renderCard: (item: T) => ReactNode;
   onOpen?: (item: T) => void;
   header?: ReactNode;
+  note?: ReactNode;
   emptyText: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `column:${column.id}` });
@@ -110,6 +112,7 @@ function Column<T extends BoardItem>({
           </span>
         </div>
       </div>
+      {note && <div className="mb-2 px-0.5 text-[11px] text-muted-foreground">{note}</div>}
       <div
         ref={setNodeRef}
         className={`flex min-h-[140px] flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${isOver ? "border-primary bg-muted" : "border-border bg-muted/40"}`}
@@ -130,6 +133,7 @@ export function PhaseBoard<T extends BoardItem>({
   onMove,
   onOpen,
   columnHeader,
+  columnNote,
   emptyText = "Solte itens aqui",
 }: {
   columns: BoardColumn[];
@@ -138,6 +142,8 @@ export function PhaseBoard<T extends BoardItem>({
   onMove: (itemId: string, columnId: string) => void;
   onOpen?: (item: T) => void;
   columnHeader?: (column: BoardColumn) => ReactNode;
+  /** Linha de apoio abaixo do título da coluna (ex.: formulários da etapa). */
+  columnNote?: (column: BoardColumn) => ReactNode;
   emptyText?: string;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -171,6 +177,7 @@ export function PhaseBoard<T extends BoardItem>({
             renderCard={renderCard}
             onOpen={onOpen}
             header={columnHeader?.(column)}
+            note={columnNote?.(column)}
             emptyText={emptyText}
           />
         ))}

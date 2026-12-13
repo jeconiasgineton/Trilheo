@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { markNotificationsReadAction } from "@/lib/modules/workflow/actions";
+import { PhaseBoard, type BoardItem } from "@/components/shared/phase-board";
+import { markNotificationsReadAction, moveCaseAction } from "@/lib/modules/workflow/actions";
 
 export const FLAG_DOT: Record<string, string> = {
   red: "bg-red-500",
@@ -43,6 +44,9 @@ type StageView = {
   forms: { templateId: string; required: boolean; template: { title: string } }[];
   cases: CaseView[];
 };
+
+/** Caso no quadro: a coluna é a etapa atual. */
+type BoardCase = CaseView & BoardItem;
 
 function stalledText(days: number): string {
   if (days === 0) return "parado há menos de 1 dia";
@@ -151,6 +155,21 @@ export function BoardClient({
     }
   }
   const showTip = !tipHidden && openCases === 0 && completedCount === 0;
+
+  const stageById = new Map(stages.map((s) => [s.id, s]));
+  const boardCases: BoardCase[] = stages.flatMap((s) => s.cases.map((c) => ({ ...c, columnId: s.id })));
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  /** O servidor aplica as regras da etapa (ordem, pendências de formulário); a tela só mostra o motivo. */
+  async function moveCase(caseId: string, targetStageId: string) {
+    setMoveError(null);
+    const result = (await moveCaseAction({ caseId, targetStageId })) as { ok: boolean; error?: string };
+    if (!result.ok) {
+      setMoveError(result.error ?? "Não foi possível mover o caso.");
+      return;
+    }
+    router.refresh();
+  }
 
   return (
     <div className="space-y-4">
@@ -261,47 +280,36 @@ export function BoardClient({
         </section>
       )}
 
-      <div className={`${view === "lista" ? "hidden" : "flex"} gap-3 overflow-x-auto pb-2 md:flex`}>
-        {stages.map((stage) => (
-          <section
-            key={stage.id}
-            className="w-64 shrink-0 space-y-2 rounded-lg border-t-4 bg-muted/40 p-3"
-            style={stage.color ? { borderTopColor: stage.color } : undefined}
-          >
-            <header className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">{stage.name}</h2>
-              <span className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">{stage.cases.length}</span>
-            </header>
-            {stage.forms.length > 0 && (
-              <p className="text-[11px] text-muted-foreground">
-                {stage.forms.map((f) => `${f.template.title}${f.required ? "" : " (opcional)"}`).join(" · ")}
-              </p>
-            )}
-            <ul className="space-y-2">
-              {stage.cases.map((c) => (
-                <li key={c.id}>
-                  <Link
-                    href={`/${orgSlug}/workflows/${workflowId}/cases/${c.id}`}
-                    className="block rounded-md border border-border bg-card px-3 py-2 text-sm shadow-sm transition-colors hover:bg-muted"
-                  >
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 truncate font-medium">{c.identifier ?? "Sem identificação"}</span>
-                      {c.flagColor && <FlagPill color={c.flagColor} />}
-                    </span>
-                    <span className="mt-1 block text-[11px] text-muted-foreground">
-                      {stalledText(c.stalledDays)} · aberto em {new Date(c.createdAt).toLocaleDateString("pt-BR")}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-              {stage.cases.length === 0 && (
-                <li className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                  Nenhum caso nesta etapa. Os casos aparecem aqui quando chegam a ela.
-                </li>
-              )}
-            </ul>
-          </section>
-        ))}
+      {moveError && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {moveError}
+        </p>
+      )}
+
+      <div className={view === "lista" ? "hidden md:block" : "block"}>
+        <PhaseBoard
+          columns={stages.map((s) => ({ id: s.id, name: s.name, color: s.color }))}
+          items={boardCases}
+          renderCard={(c) => (
+            <>
+              <span className="flex items-start justify-between gap-2">
+                <span className="min-w-0 truncate text-sm font-medium">{c.identifier ?? "Sem identificação"}</span>
+                {c.flagColor && <FlagPill color={c.flagColor} />}
+              </span>
+              <span className="mt-1 block text-[11px] text-muted-foreground">
+                {stalledText(c.stalledDays)} · aberto em {new Date(c.createdAt).toLocaleDateString("pt-BR")}
+              </span>
+            </>
+          )}
+          onMove={moveCase}
+          onOpen={(c) => router.push(`/${orgSlug}/workflows/${workflowId}/cases/${c.id}`)}
+          columnNote={(column) => {
+            const forms = stageById.get(column.id)?.forms ?? [];
+            if (forms.length === 0) return null;
+            return forms.map((f) => `${f.template.title}${f.required ? "" : " (opcional)"}`).join(" · ");
+          }}
+          emptyText="Nenhum caso nesta etapa. Os casos aparecem aqui quando chegam a ela."
+        />
       </div>
 
       <div className={view === "lista" ? "md:hidden" : "hidden"}>

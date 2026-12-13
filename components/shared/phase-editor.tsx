@@ -16,6 +16,8 @@ export type EditorPhase = {
   name: string;
   itemCount: number;
   isFinal?: boolean;
+  /** Motivo, vindo do servidor, pelo qual a fase não pode ser excluída. */
+  blockedReason?: string | null;
 };
 
 export type PhaseActionResult = { ok: boolean; error?: string };
@@ -46,9 +48,9 @@ export function phaseDeleteSummary(
   itemLabel: string,
   protectFinal = false,
 ): PhaseDeleteSummary {
-  let blockedReason: string | null = null;
-  if (total <= 1) blockedReason = "A última fase não pode ser excluída.";
-  else if (protectFinal && phase.isFinal) blockedReason = "A fase de conclusão não pode ser excluída.";
+  let blockedReason: string | null = phase.blockedReason ?? null;
+  if (!blockedReason && total <= 1) blockedReason = "A última fase não pode ser excluída.";
+  else if (!blockedReason && protectFinal && phase.isFinal) blockedReason = "A fase de conclusão não pode ser excluída.";
   return {
     phaseName: phase.name,
     blockedReason,
@@ -67,6 +69,7 @@ export function PhaseEditor({
   finalLabel,
   protectFinal = false,
   renderRowExtra,
+  renderRowDetails,
   onChanged,
 }: {
   phases: EditorPhase[];
@@ -78,6 +81,8 @@ export function PhaseEditor({
   protectFinal?: boolean;
   /** Controles extras por fase (ex.: tipo de estágio na inovação). */
   renderRowExtra?: (phase: EditorPhase) => ReactNode;
+  /** Conteúdo em linha própria, abaixo de cada fase (ex.: formulários da etapa). */
+  renderRowDetails?: (phase: EditorPhase) => ReactNode;
   /** Chamado depois de cada alteração bem-sucedida, quando a tela precisa reagir além do refresh. */
   onChanged?: () => void;
 }) {
@@ -227,6 +232,7 @@ export function PhaseEditor({
                 )}
               </>
             )}
+            {renderRowDetails && <div className="w-full">{renderRowDetails(phase)}</div>}
           </li>
         ))}
       </ol>
