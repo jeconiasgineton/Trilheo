@@ -79,6 +79,8 @@ model Organization {
   activityEvents     ActivityEvent[]
   notifications      Notification[]
   projectRetrospectives ProjectRetrospective[]
+  pipelines            Pipeline[]
+  pipelinePhases       PipelinePhase[]
   apiKeys               ApiKey[]
   webhookEndpoints      WebhookEndpoint[]
   webhookDeliveries     WebhookDelivery[]
@@ -229,6 +231,9 @@ model List {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   folder       Folder       @relation(fields: [folderId], references: [id], onDelete: Cascade)
   tasks        Task[]
+  // Fases unificadas (F1): pipeline de tarefas desta lista. Nulo só em listas antigas antes do backfill.
+  pipelineId   String?   @unique
+  pipeline     Pipeline? @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
   // Fase 5: List gerada automaticamente na aprovação final de um
   // BusinessCase (o "Projeto"). Opcional — a imensa maioria das
   // Lists não vem de um Business Case.
@@ -263,11 +268,14 @@ model Task {
   recurrence     Json?
   // Id da próxima ocorrência já gerada a partir desta. Evita duplicata ao concluir de novo.
   recurrenceSpawnedId String?
+  // Fases unificadas (F1): fase atual da tarefa. `status` segue espelhando a fase enquanto a transição durar.
+  phaseId        String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   list         List         @relation(fields: [listId], references: [id], onDelete: Cascade)
+  phase        PipelinePhase? @relation(fields: [phaseId], references: [id], onDelete: Restrict)
   assignee     User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
 
   // Subtarefas via self-relation. onDelete: Cascade => excluir uma
@@ -366,6 +374,50 @@ model Attachment {
 // Multi-tenant: todas carregam organizationId obrigatório e indexado.
 // Comment/Attachment polimórficos reusados via commentableType "Idea".
 // ───────────────────────────────────────────────────────────────────────────
+// ───────────────────────────────────────────────────────────────────────────
+// Fases unificadas (plano docs/plano-fases-unificadas.md). Um pipeline por
+// quadro: tarefas (kind TASK, um por lista), ideias (kind IDEA, mesmo id do
+// IdeaPipeline) e workflow (kind WORKFLOW, mesmo id do Workflow). Cada fase
+// guarda o papel dela em `semantic`.
+// ───────────────────────────────────────────────────────────────────────────
+model Pipeline {
+  id             String   @id @default(cuid())
+  organizationId String
+  kind           String   // "TASK" | "IDEA" | "WORKFLOW"
+  name           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phases       PipelinePhase[]
+  lists        List[]
+
+  @@index([organizationId])
+}
+
+model PipelinePhase {
+  id             String   @id @default(cuid())
+  organizationId String
+  pipelineId     String
+  name           String
+  order          Int      @default(0)
+  color          String?
+  // Tarefas: backlog | todo | in_progress | review | done | custom.
+  // Ideias: stageType (BACKLOG, TRIAGE, ...). Workflow: custom.
+  semantic       String   @default("custom")
+  // Fase de conclusão. Cada pipeline de tarefas tem exatamente uma.
+  isFinal        Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  pipeline     Pipeline     @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  tasks        Task[]
+
+  @@index([organizationId])
+  @@index([pipelineId, order])
+}
+
 model IdeaPipeline {
   id             String   @id @default(cuid())
   organizationId String
