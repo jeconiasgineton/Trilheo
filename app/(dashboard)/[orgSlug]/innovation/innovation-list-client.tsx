@@ -108,6 +108,12 @@ export function InnovationListClient({
             </>
           )}
           <Link
+            href={`/${orgSlug}/innovation/painel`}
+            className="text-sm text-primary hover:underline"
+          >
+            Painel
+          </Link>
+          <Link
             href={`/${orgSlug}/innovation/pipelines`}
             className="text-sm text-primary hover:underline"
           >

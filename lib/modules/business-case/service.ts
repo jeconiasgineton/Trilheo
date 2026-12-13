@@ -288,6 +288,49 @@ export async function deleteBusinessCase(organizationId: string, id: string) {
   await db.businessCase.deleteMany({ where: { id, organizationId } });
 }
 
+/**
+ * Business cases para o painel de inovação: só os campos financeiros e de
+ * status. `boardId` (opcional) restringe aos casos cuja ideia de origem está
+ * no board informado. Sempre filtrado pela organização.
+ */
+export function listBusinessCasesForPainel(organizationId: string, boardId?: string | null) {
+  return db.businessCase.findMany({
+    where: {
+      organizationId,
+      ...(boardId ? { idea: { boardId } } : {}),
+    },
+    select: {
+      status: true,
+      capex: true,
+      opexMonthly: true,
+      benefitMonthly: true,
+      horizonMonths: true,
+    },
+  });
+}
+
+/**
+ * Registros de benefício para o painel: período entre `fromInclusive` e
+ * `toExclusive` (datas UTC, dia 1 do mês), opcionalmente restritos a um board.
+ */
+export function listBenefitRecordsForPainel(
+  organizationId: string,
+  range: { fromInclusive: Date; toExclusive: Date; boardId?: string | null },
+) {
+  return db.benefitRecord.findMany({
+    where: {
+      organizationId,
+      period: { gte: range.fromInclusive, lt: range.toExclusive },
+      ...(range.boardId ? { businessCase: { idea: { boardId: range.boardId } } } : {}),
+    },
+    select: {
+      period: true,
+      plannedAmount: true,
+      actualAmount: true,
+    },
+  });
+}
+
 // ── Gestão de benefícios (previsto x realizado) ─────────────────────
 
 export function listBenefitRecords(organizationId: string, businessCaseId: string) {

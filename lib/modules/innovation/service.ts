@@ -1,6 +1,10 @@
 import { db } from "@/lib/db";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import {
+  listBenefitRecordsForPainel,
+  listBusinessCasesForPainel,
+} from "@/lib/modules/business-case/service";
+import {
   buildDefaultPipelineStages,
   computeGutScore,
   DEFAULT_IDEA_SOURCE,
@@ -9,6 +13,13 @@ import {
   isValidStageType,
   STAGE_TYPE_COLORS,
 } from "./constants";
+import {
+  monthRangeBounds,
+  resolveMonthRange,
+  summarizeBenefits,
+  summarizeBusinessCases,
+  summarizePipeline,
+} from "./painel";
 import type {
   CreateIdeaBoardInput,
   CreateIdeaInput,
@@ -688,4 +699,69 @@ export async function regenerateBoardPublicToken(organizationId: string, boardId
     where: { id: boardId },
     data: { publicToken: crypto.randomUUID() },
   });
+}
+
+// ── Painel de inovação (Fase 2) ─────────────────────────────────────
+
+export type PainelFilters = {
+  boardId?: string | null;
+  /** "YYYY-MM"; inválido ou ausente cai nos últimos 12 meses. */
+  fromParam?: string | null;
+  toParam?: string | null;
+};
+
+/**
+ * Dados do painel de inovação: funil de ideias, situação dos business cases
+ * e previsto x realizado de benefícios. O funil e os casos mostram o estado
+ * atual; os benefícios são filtrados pelo período. `boardId` de outra
+ * organização vira NOT_FOUND.
+ */
+export async function getPainelData(
+  organizationId: string,
+  filters: PainelFilters,
+  now: Date = new Date(),
+) {
+  const boardId = filters.boardId || null;
+  if (boardId) {
+    const board = await db.ideaBoard.findFirst({
+      where: { id: boardId, organizationId },
+      select: { id: true },
+    });
+    if (!board) notFound("Board");
+  }
+
+  const range = resolveMonthRange(filters.fromParam, filters.toParam, now);
+  const bounds = monthRangeBounds(range);
+
+  const [boards, ideas, cases, benefits] = await Promise.all([
+    db.ideaBoard.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true },
+    }),
+    db.idea.findMany({
+      where: { organizationId, ...(boardId ? { boardId } : {}) },
+      select: {
+        updatedAt: true,
+        pipelineStage: { select: { stageType: true } },
+      },
+    }),
+    listBusinessCasesForPainel(organizationId, boardId),
+    listBenefitRecordsForPainel(organizationId, { ...bounds, boardId }),
+  ]);
+
+  return {
+    boards,
+    boardId,
+    range,
+    pipeline: summarizePipeline(
+      ideas.map((idea) => ({
+        stageType: idea.pipelineStage.stageType,
+        updatedAt: idea.updatedAt,
+      })),
+      now,
+    ),
+    businessCases: summarizeBusinessCases(cases),
+    benefits: summarizeBenefits(benefits, range),
+  };
 }
