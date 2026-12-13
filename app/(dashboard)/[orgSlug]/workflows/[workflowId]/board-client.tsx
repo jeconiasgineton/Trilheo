@@ -192,7 +192,7 @@ export function BoardClient({
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3 text-sm">
           <span className="text-muted-foreground">Iniciar pela primeira etapa com o formulário:</span>
           <select
-            className="rounded-md border border-input bg-background px-2 py-1"
+            className="rounded-md border border-input bg-card px-2 py-1"
             value={startTemplate}
             onChange={(e) => setStartTemplate(e.target.value)}
           >
@@ -270,7 +270,7 @@ export function BoardClient({
           >
             <header className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">{stage.name}</h2>
-              <span className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">{stage.cases.length}</span>
+              <span className="rounded-full bg-card px-2 py-0.5 text-xs text-muted-foreground">{stage.cases.length}</span>
             </header>
             {stage.forms.length > 0 && (
               <p className="text-[11px] text-muted-foreground">
@@ -282,7 +282,7 @@ export function BoardClient({
                 <li key={c.id}>
                   <Link
                     href={`/${orgSlug}/workflows/${workflowId}/cases/${c.id}`}
-                    className="block rounded-md border border-border bg-card px-3 py-2 text-sm shadow-sm transition-colors hover:bg-muted"
+                    className="block rounded-md border border-border bg-card px-3 py-2 text-sm shadow-sm transition-colors hover:bg-muted trilheo-kanban-card"
                   >
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0 truncate font-medium">{c.identifier ?? "Sem identificação"}</span>

@@ -314,7 +314,7 @@ export function FillFormClient({
 
   if (!template.isActive) {
     return (
-      <div className="mx-auto max-w-md space-y-3 p-4">
+      <div className="trilheo-page mx-auto max-w-md space-y-3 p-4">
         <p className="rounded-md border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
           Este formulário foi desativado e não aceita novas coletas.
         </p>
@@ -326,8 +326,8 @@ export function FillFormClient({
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-4 pb-24">
-      <div className="flex items-center justify-between">
+    <div className="trilheo-page trilheo-page mx-auto w-full max-w-md space-y-5 pb-28">
+      <div className="flex min-w-0 flex-wrap items-center justify-between">
         <Link
           href={caseMode ? caseMode.backHref : `/${orgSlug}/forms/${template.id}`}
           className="text-sm text-muted-foreground hover:underline"
@@ -343,11 +343,11 @@ export function FillFormClient({
         </span>
       </div>
 
-      <h1 className="text-lg font-semibold">{template.title}</h1>
+      <h1 className="trilheo-heading text-xl font-semibold">{template.title}</h1>
       {template.description && <p className="text-sm text-muted-foreground">{template.description}</p>}
 
       {pending.length > 0 && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <p className="rounded-md bg-warning-subtle px-3 py-2 text-xs text-warning">
           {pending.length} coleta(s) salva(s) no aparelho aguardando envio.
         </p>
       )}
@@ -388,7 +388,7 @@ export function FillFormClient({
         ))}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background p-3">
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-raised [&>button]:mx-auto [&>button]:flex [&>button]:max-w-md">
         <Button type="button" className="w-full" size="lg" disabled={submitting} onClick={handleSubmit}>
           {submitting ? "Enviando..." : "Enviar coleta"}
         </Button>
@@ -451,7 +451,7 @@ function FieldInput({
       {type === "SINGLE_CHOICE" && (
         <div className="space-y-1.5 text-sm">
           {options.map((opt) => (
-            <label key={opt} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
+            <label key={opt} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2">
               <input type="radio" checked={value === opt} onChange={() => onChange(opt)} />
               {opt}
             </label>
@@ -465,7 +465,7 @@ function FieldInput({
             const arr = Array.isArray(value) ? (value as string[]) : [];
             const checked = arr.includes(opt);
             return (
-              <label key={opt} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
+              <label key={opt} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2">
                 <input
                   type="checkbox"
                   checked={checked}

@@ -58,7 +58,7 @@ function initialsOf(name: string | null, email: string) {
 
 function TaskCardView({ task }: { task: TaskItem }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
+    <div className="rounded-lg border border-border bg-card p-3 shadow-sm trilheo-kanban-card">
       <p className="text-sm font-medium leading-snug">{task.title}</p>
       <div className="mt-2.5 flex items-center justify-between">
         <PriorityBadge priority={task.priority} />
@@ -83,7 +83,7 @@ function DraggableTaskCard({
   return (
     <div ref={setNodeRef} style={style} {...attributes} {...listeners} className={isDragging ? "opacity-40" : ""}>
       <div
-        className={`group cursor-grab rounded-lg border border-border bg-card p-3 shadow-sm transition active:cursor-grabbing hover:border-primary/30 hover:shadow-md ${isDragging ? "ring-2 ring-primary/40" : ""}`}
+        className={`group cursor-grab rounded-lg border border-border bg-card p-3 shadow-sm transition active:cursor-grabbing hover:border-primary/50 hover:shadow-md ${isDragging ? "ring-2 ring-primary/60" : ""}`}
         onClick={() => onEdit(task)}
       >
         <p className="text-sm font-medium leading-snug">{task.title}</p>
@@ -133,13 +133,13 @@ function TaskColumn({
       </div>
       <div
         ref={setNodeRef}
-        className={`flex min-h-[140px] flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${isOver ? "border-primary bg-muted" : "border-border bg-muted/40"}`}
+        className={`flex min-h-[140px] flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${isOver ? "border-primary bg-accent trilheo-drop-over" : "border-border bg-muted/60"}`}
       >
         {tasks.map((t) => (
           <DraggableTaskCard key={t.id} task={t} onEdit={onEdit} />
         ))}
         {tasks.length === 0 && (
-          <p className="px-2 py-6 text-center text-xs text-muted-foreground/70">Solte tasks aqui</p>
+          <p className="px-2 py-6 text-center text-xs text-muted-foreground">Solte tasks aqui</p>
         )}
       </div>
     </div>

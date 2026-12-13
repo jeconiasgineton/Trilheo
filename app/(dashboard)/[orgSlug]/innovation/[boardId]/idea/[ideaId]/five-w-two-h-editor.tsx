@@ -110,7 +110,7 @@ export function FiveWTwoHEditor({
       <div className="space-y-3">
         {actions.map((a, i) => (
           <div key={i} className="space-y-2 rounded-md border border-border p-2">
-            <div className="flex items-center justify-between">
+            <div className="flex min-w-0 flex-wrap items-center justify-between">
               <span className="text-xs font-medium text-muted-foreground">Ação {i + 1}</span>
               {actions.length > 1 && (
                 <button type="button" className="text-xs text-destructive hover:underline" onClick={() => removeAction(i)}>

@@ -52,19 +52,19 @@ export function PublicIdeaForm({ publicToken }: { publicToken: string }) {
           {error}
         </p>
       )}
-      <div className="space-y-1">
+      <div className="space-y-2">
         <Label htmlFor="title">Sua ideia</Label>
         <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-2">
         <Label htmlFor="description">Descrição (opcional)</Label>
         <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-2">
         <Label htmlFor="name">Seu nome (opcional)</Label>
         <Input id="name" value={submitterName} onChange={(e) => setSubmitterName(e.target.value)} />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-2">
         <Label htmlFor="email">Seu email (opcional)</Label>
         <Input
           id="email"

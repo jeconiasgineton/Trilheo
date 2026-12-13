@@ -104,7 +104,7 @@ export function IshikawaEditor({
       onClose={onClose}
     >
       <div className="space-y-3">
-        <div className="space-y-1">
+        <div className="space-y-2">
           <label className="text-sm font-medium">Problema (efeito)</label>
           <Textarea value={problem} onChange={(e) => setProblem(e.target.value)} rows={2} />
         </div>
@@ -112,7 +112,7 @@ export function IshikawaEditor({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {categories.map((cat, ci) => (
             <div key={ci} className="rounded-md border border-border p-2">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Input
                   className="h-8 flex-1 text-sm font-medium"
                   value={cat.name}
@@ -128,7 +128,7 @@ export function IshikawaEditor({
               </div>
               <ul className="mt-2 space-y-1.5">
                 {cat.causes.map((cause, cj) => (
-                  <li key={cj} className="space-y-1">
+                  <li key={cj} className="space-y-2">
                     <div className="flex items-center gap-1">
                       <Input
                         className="h-8 flex-1 text-sm"

@@ -343,7 +343,7 @@ export function GanttChart({
           Nenhuma task com data de início ou fim ainda. Defina datas no editar da task para vê-las aqui.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-background">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
           {/* Barra de ferramentas */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -385,7 +385,7 @@ export function GanttChart({
             <div className="relative" style={{ width: LABEL_COL + chartWidth }}>
               {/* Cabeçalho: meses em cima, dias ou semanas embaixo */}
               <div className="flex border-b border-border text-[11px] text-muted-foreground" style={{ height: HEADER_HEIGHT }}>
-                <div className="sticky left-0 z-20 flex w-[220px] shrink-0 items-end bg-background px-3 pb-1.5 text-xs font-medium text-foreground">
+                <div className="sticky left-0 z-20 flex w-[220px] shrink-0 items-end bg-card px-3 pb-1.5 text-xs font-medium text-foreground">
                   Tarefa
                 </div>
                 <div className="relative" style={{ width: chartWidth, height: HEADER_HEIGHT }}>
@@ -463,7 +463,7 @@ export function GanttChart({
                     </div>
                   ) : (
                     <div key={row.task.id} className="flex border-b border-border/60 last:border-0" style={{ height: ROW_HEIGHT }}>
-                      <div className="sticky left-0 z-10 flex w-[220px] shrink-0 items-center gap-2 bg-background px-3 text-xs">
+                      <div className="sticky left-0 z-10 flex w-[220px] shrink-0 items-center gap-2 bg-card px-3 text-xs">
                         {row.task.isMilestone && (
                           <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rotate-45 rounded-[2px]" style={{ backgroundColor: MILESTONE_COLOR }} />
                         )}
@@ -479,7 +479,7 @@ export function GanttChart({
                             onMouseLeave={() => setHoveredId(null)}
                             onFocus={() => setHoveredId(row.task.id)}
                             onBlur={() => setHoveredId(null)}
-                            className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 rounded-[2px] shadow-sm transition-transform hover:scale-110"
+                            className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 rounded-[2px] shadow-sm transition-transform hover:shadow-raised"
                             style={{
                               left: row.startDay * dayWidth - 7,
                               backgroundColor: MILESTONE_COLOR,
@@ -500,7 +500,7 @@ export function GanttChart({
                               left: row.startDay * dayWidth,
                               width: Math.max((row.endDay - row.startDay) * dayWidth, 6),
                               height: BAR_HEIGHT,
-                              backgroundColor: STATUS_COLORS[row.task.status] ?? "#94a3b8",
+                              backgroundColor: `color-mix(in srgb, ${STATUS_COLORS[row.task.status] ?? "#94a3b8"} 82%, hsl(var(--gantt-shade)))`,
                               color: STATUS_TEXT[row.task.status] ?? "#ffffff",
                               boxShadow: row.critical ? `0 0 0 2px ${CRITICAL_COLOR}` : undefined,
                             }}
@@ -514,7 +514,7 @@ export function GanttChart({
                         {hoveredId === row.task.id && (
                           <div
                             role="tooltip"
-                            className="pointer-events-none absolute z-30 w-56 rounded-md border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
+                            className="pointer-events-none absolute z-30 w-56 rounded-md border border-border bg-card p-2.5 text-xs text-card-foreground shadow-lg"
                             style={{ left: Math.min(row.startDay * dayWidth, Math.max(0, chartWidth - 230)), top: ROW_HEIGHT - 4 }}
                           >
                             <p className="font-semibold">{row.task.title}</p>
@@ -528,7 +528,7 @@ export function GanttChart({
                               {row.task.assignee ? ` · ${row.task.assignee.name ?? row.task.assignee.email}` : " · Sem responsável"}
                             </p>
                             {row.critical && (
-                              <p className="mt-1 font-medium" style={{ color: CRITICAL_COLOR }}>
+                              <p className="mt-1 font-medium !text-warning" style={{ color: CRITICAL_COLOR }}>
                                 No caminho crítico
                               </p>
                             )}
@@ -630,7 +630,7 @@ export function GanttChart({
       )}
 
       {canEdit && tasks.length > 1 && (
-        <div className="rounded-md border border-border bg-background p-3">
+        <div className="rounded-md border border-border bg-card p-3">
           <p className="mb-2 text-xs font-medium">Adicionar dependência</p>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={newPredecessor} onChange={(e) => setNewPredecessor(e.target.value)} className="w-auto text-xs">

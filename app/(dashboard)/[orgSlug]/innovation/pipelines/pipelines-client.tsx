@@ -102,7 +102,7 @@ export function PipelinesClient({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-4xl space-y-7">
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/innovation`} className="hover:underline">
           Inovação
@@ -111,8 +111,8 @@ export function PipelinesClient({
         <span className="text-foreground">Pipelines</span>
       </div>
 
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Pipelines</h1>
+      <div className="flex min-w-0 flex-wrap items-center justify-between">
+        <h1 className="trilheo-heading text-2xl font-semibold">Pipelines</h1>
         {canManage && <NewPipeline onCreate={handleCreatePipeline} />}
       </div>
 
@@ -168,7 +168,7 @@ function NewPipeline({ onCreate }: { onCreate: (name: string) => void }) {
     return <Button onClick={() => setOpen(true)}>Novo pipeline</Button>;
   }
   return (
-    <form onSubmit={submit} className="flex items-center gap-2">
+    <form onSubmit={submit} className="flex min-w-0 flex-wrap items-center gap-2">
       <Input
         placeholder="Nome do pipeline"
         value={name}
@@ -227,8 +227,8 @@ function PipelineCard({
   }
 
   return (
-    <section className="rounded-md border border-border bg-background p-4">
-      <div className="flex items-center justify-between gap-2">
+    <section className="rounded-md border border-border bg-card p-4 shadow-sm">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         {editingName ? (
           <form
             onSubmit={(e) => {
@@ -236,7 +236,7 @@ function PipelineCard({
               if (name.trim()) onRename(name.trim());
               setEditingName(false);
             }}
-            className="flex items-center gap-2"
+            className="flex min-w-0 flex-wrap items-center gap-2"
           >
             <Input value={name} onChange={(e) => setName(e.target.value)} />
             <Button type="submit" size="sm">
@@ -252,7 +252,7 @@ function PipelineCard({
           </h2>
         )}
         {canManage && (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
@@ -282,7 +282,7 @@ function PipelineCard({
         {pipeline.stages.map((s, index) => (
           <li
             key={s.id}
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+            className="flex min-w-0 flex-wrap items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
           >
             <span
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
@@ -379,7 +379,7 @@ function NewStage({
   }
   return (
     <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
-      <div className="space-y-1">
+      <div className="space-y-2">
         <Label htmlFor="stage-name">Nome</Label>
         <Input
           id="stage-name"
@@ -388,7 +388,7 @@ function NewStage({
           autoFocus
         />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-2">
         <Label htmlFor="stage-type">Tipo</Label>
         <Select
           id="stage-type"
@@ -466,16 +466,16 @@ function StageEdit({
       </button>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/65 p-4"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-lg bg-background p-5 shadow-lg"
+            className="w-full max-w-sm rounded-lg bg-card p-5 shadow-dialog max-h-[90dvh] overflow-y-auto trilheo-dialog motion-safe:animate-surface-in"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="mb-3 font-semibold">Editar estágio</h3>
             <form onSubmit={submit} className="space-y-3">
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label htmlFor="ed-name">Nome</Label>
                 <Input
                   id="ed-name"
@@ -483,7 +483,7 @@ function StageEdit({
                   onChange={(e) => setName(e.target.value)}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label htmlFor="ed-type">Tipo</Label>
                 <Select
                   id="ed-type"

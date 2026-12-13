@@ -92,7 +92,7 @@ export function FiveWhysEditor({
       onClose={onClose}
     >
       <div className="space-y-3">
-        <div className="space-y-1">
+        <div className="space-y-2">
           <label className="text-sm font-medium">Problema</label>
           <Textarea value={problem} onChange={(e) => setProblem(e.target.value)} rows={2} />
         </div>
@@ -100,7 +100,7 @@ export function FiveWhysEditor({
         <ol className="space-y-2">
           {whys.map((w, i) => (
             <li key={i} className="rounded-md border border-border p-2">
-              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <div className="flex min-w-0 flex-wrap items-center justify-between text-xs font-medium text-muted-foreground">
                 <span>Por que {i + 1}?</span>
                 {whys.length > 1 && (
                   <button type="button" className="text-destructive hover:underline" onClick={() => removeWhy(i)}>
@@ -132,7 +132,7 @@ export function FiveWhysEditor({
         )}
 
         {rootCause.trim() && (
-          <div className="flex items-center justify-between rounded-md bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950">
+          <div className="flex min-w-0 flex-wrap items-center justify-between rounded-md bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950">
             <span>
               <strong>Causa raiz:</strong> {rootCause}
             </span>

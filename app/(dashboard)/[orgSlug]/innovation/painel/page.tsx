@@ -55,10 +55,10 @@ export default async function InnovationPainelPage({
   const hasAnyData = pipeline.total > 0 || businessCases.total > 0 || benefits.recordsTotal > 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-5xl space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Painel de inovação</h1>
+          <h1 className="trilheo-heading text-2xl font-semibold">Painel de inovação</h1>
           <p className="text-sm text-muted-foreground">
             Funil de ideias, situação dos business cases e benefícios previstos x realizados.
           </p>
@@ -71,13 +71,13 @@ export default async function InnovationPainelPage({
         </Link>
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
+      <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4 shadow-sm">
         <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-sm">
           <span className="text-muted-foreground">Board</span>
           <select
             name="board"
             defaultValue={data.boardId ?? ""}
-            className="h-9 rounded-md border bg-background px-2"
+            className="h-9 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-base sm:text-sm shadow-sm"
           >
             <option value="">Todos os boards</option>
             {data.boards.map((board) => (
@@ -93,7 +93,7 @@ export default async function InnovationPainelPage({
             type="month"
             name="de"
             defaultValue={range.from}
-            className="h-9 rounded-md border bg-background px-2"
+            className="h-9 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-base sm:text-sm shadow-sm"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -102,12 +102,12 @@ export default async function InnovationPainelPage({
             type="month"
             name="ate"
             defaultValue={range.to}
-            className="h-9 rounded-md border bg-background px-2"
+            className="h-9 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-base sm:text-sm shadow-sm"
           />
         </label>
         <button
           type="submit"
-          className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+          className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors duration-fast hover:bg-primary/90"
         >
           Aplicar
         </button>
@@ -121,7 +121,7 @@ export default async function InnovationPainelPage({
       )}
 
       {/* Indicadores principais */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label="Ideias abertas" value={String(pipeline.open)} hint={`${pipeline.total} no total`} />
         <Kpi
           label="Tempo médio parado"
@@ -145,7 +145,7 @@ export default async function InnovationPainelPage({
       </section>
 
       {/* Funil */}
-      <section className="space-y-3 rounded-lg border bg-card p-5">
+      <section className="space-y-3 border-t border-border pt-6">
         <div>
           <h2 className="font-semibold">Funil de ideias</h2>
           <p className="text-xs text-muted-foreground">
@@ -161,12 +161,12 @@ export default async function InnovationPainelPage({
       </section>
 
       {/* Business cases */}
-      <section className="space-y-3 rounded-lg border bg-card p-5">
+      <section className="space-y-3 border-t border-border pt-6">
         <div>
           <h2 className="font-semibold">Business cases</h2>
           <p className="text-xs text-muted-foreground">Situação atual de todos os casos da organização.</p>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatusTile label="Rascunho" value={businessCases.draft} />
           <StatusTile label="Em aprovação" value={businessCases.inApproval} />
           <StatusTile label="Aprovados" value={businessCases.approved} />
@@ -175,14 +175,14 @@ export default async function InnovationPainelPage({
       </section>
 
       {/* Benefícios */}
-      <section className="space-y-4 rounded-lg border bg-card p-5">
+      <section className="space-y-4 border-t border-border pt-6">
         <div>
           <h2 className="font-semibold">Benefícios: previsto x realizado</h2>
           <p className="text-xs text-muted-foreground">
             Período de {formatMonthLabel(range.from)} a {formatMonthLabel(range.to)}.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Previsto" value={brl.format(benefits.planned)} />
           <Kpi label="Realizado" value={brl.format(benefits.realized)} />
           <Kpi
@@ -203,7 +203,7 @@ export default async function InnovationPainelPage({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="trilheo-table w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-3 font-medium">Mês</th>
@@ -227,7 +227,7 @@ export default async function InnovationPainelPage({
                       )}
                     </td>
                     <td className="w-1/3 py-2">
-                      <div className="space-y-1">
+                      <div className="space-y-2">
                         <div
                           className="h-2 rounded bg-primary/25"
                           style={{ width: `${(row.planned / maxMonthValue) * 100}%` }}
@@ -235,7 +235,7 @@ export default async function InnovationPainelPage({
                         />
                         {row.realized !== null && (
                           <div
-                            className="h-2 rounded bg-emerald-500"
+                            className="h-2 rounded bg-success"
                             style={{ width: `${(row.realized / maxMonthValue) * 100}%` }}
                             aria-label="Realizado"
                           />
@@ -255,9 +255,9 @@ export default async function InnovationPainelPage({
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-lg border bg-card p-4 shadow-sm">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 trilheo-heading text-xl font-semibold tabular-nums">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -267,7 +267,7 @@ function StatusTile({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-md border p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
+      <p className="trilheo-heading text-xl font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
@@ -275,7 +275,7 @@ function StatusTile({ label, value }: { label: string; value: number }) {
 function FunnelRow({ stage, maxCount }: { stage: PipelineStageSummary; maxCount: number }) {
   const width = (stage.count / maxCount) * 100;
   return (
-    <li className="grid grid-cols-[9rem_1fr_auto] items-center gap-3 text-sm">
+    <li className="grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[9rem_1fr_auto] sm:gap-3">
       <span className="truncate">{stage.label}</span>
       <div className="h-3 overflow-hidden rounded bg-muted">
         <div
