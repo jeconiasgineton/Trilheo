@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/modules/auth";
 import { listOrganizationMembers } from "@/lib/modules/auth/service";
 import { getListSummary, WorkspaceError } from "@/lib/modules/workspace";
 import { listTasksByStatus } from "@/lib/modules/task";
+import { getTaskPipelineForList } from "@/lib/modules/phase/service";
 import { can } from "@/lib/modules/permissions";
 import { TaskBoardClient } from "./task-board-client";
 import { getProjectClosure } from "@/lib/modules/knowledge/service";
@@ -25,8 +26,9 @@ export default async function ListBoardPage({
     throw err;
   }
 
-  const [tasks, members, closureRaw] = await Promise.all([
+  const [tasks, pipeline, members, closureRaw] = await Promise.all([
     listTasksByStatus(session.user.organizationId, params.listId),
+    getTaskPipelineForList(session.user.organizationId, params.listId),
     listOrganizationMembers(session.user.organizationId),
     getProjectClosure(session.user.organizationId, params.listId),
   ]);
@@ -58,6 +60,8 @@ export default async function ListBoardPage({
       spaceId={params.spaceId}
       list={list}
       initialTasks={tasks}
+      phases={pipeline.phases}
+      canManagePhases={can(session.user.role, "list:update")}
       members={members.map((m) => m.user)}
       currentUserId={session.user.id}
       canCreate={can(session.user.role, "task:create")}

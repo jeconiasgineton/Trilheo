@@ -20,6 +20,7 @@ import {
 import { TASK_STATUS_LABELS, type TaskStatus } from "@/lib/modules/task";
 import { criticalPath } from "@/lib/modules/task/critical-path";
 import { TaskDialog, type MemberOption, type TaskDetail } from "./task-dialog";
+import type { TaskPhase } from "./task-kanban";
 
 type GanttTask = {
   id: string;
@@ -127,6 +128,7 @@ export function GanttChart({
   spaceId,
   listId,
   members,
+  phases,
   canAssign,
   canEdit,
 }: {
@@ -134,6 +136,7 @@ export function GanttChart({
   spaceId: string;
   listId: string;
   members: MemberOption[];
+  phases: TaskPhase[];
   canAssign: boolean;
   canEdit: boolean;
 }) {
@@ -855,6 +858,7 @@ export function GanttChart({
 
       {editing && (
         <TaskDialog
+          phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
           listId={listId}

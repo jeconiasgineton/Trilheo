@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/modules/auth";
 import { listOrganizationMembers } from "@/lib/modules/auth/service";
 import { getListSummary, WorkspaceError } from "@/lib/modules/workspace";
 import { getTaskWithDetails, TaskError } from "@/lib/modules/task";
+import { getTaskPipelineForList } from "@/lib/modules/phase/service";
 import { listComments } from "@/lib/modules/comment/service";
 import { listAttachments } from "@/lib/modules/attachment/service";
 import { can } from "@/lib/modules/permissions";
@@ -35,10 +36,11 @@ export default async function TaskDetailPage({
     throw err;
   }
 
-  const [comments, attachments, members] = await Promise.all([
+  const [comments, attachments, members, pipeline] = await Promise.all([
     listComments(organizationId, "Task", params.taskId),
     listAttachments(organizationId, "Task", params.taskId),
     listOrganizationMembers(organizationId),
+    getTaskPipelineForList(organizationId, params.listId),
   ]);
 
   return (
@@ -47,6 +49,7 @@ export default async function TaskDetailPage({
       spaceId={params.spaceId}
       list={list}
       task={task}
+      phases={pipeline.phases}
       initialComments={comments}
       initialAttachments={attachments}
       members={members.map((m) => m.user)}

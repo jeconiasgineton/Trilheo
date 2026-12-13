@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, type TaskPriority, type TaskStatus } from "@/lib/modules/task";
 import { TaskDialog, type MemberOption } from "../../task-dialog";
+import type { TaskPhase } from "../../task-kanban";
 import { CommentSection, type CommentItem } from "@/components/shared/comment-section";
 import { AttachmentSection, type AttachmentItem } from "@/components/shared/attachment-section";
 import { CopilotWidget } from "@/components/shared/copilot-widget";
@@ -30,6 +31,7 @@ export function TaskDetailClient({
   spaceId,
   list,
   task,
+  phases,
   initialComments,
   initialAttachments,
   members,
@@ -43,6 +45,7 @@ export function TaskDetailClient({
   spaceId: string;
   list: { id: string; name: string; folder: { id: string; name: string; space: { id: string; name: string } } };
   task: TaskFull;
+  phases: TaskPhase[];
   initialComments: CommentItem[];
   initialAttachments: AttachmentItem[];
   members: MemberOption[];
@@ -126,6 +129,7 @@ export function TaskDetailClient({
 
       {editing && (
         <TaskDialog
+          phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
           listId={list.id}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   canConfirmPhaseDelete,
   type PhaseDeleteSummary,
@@ -17,17 +18,23 @@ import {
 export function PhaseDeleteDialog({
   summary,
   busy = false,
+  destinations,
   onCancel,
   onConfirm,
 }: {
   summary: PhaseDeleteSummary;
   busy?: boolean;
+  /** Fases para onde os itens vão. Quando há itens, a escolha é obrigatória. */
+  destinations?: { id: string; name: string }[];
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: (destinationId: string | null) => void;
 }) {
   const [typed, setTyped] = useState("");
+  const [destinationId, setDestinationId] = useState(destinations?.[0]?.id ?? "");
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmable = canConfirmPhaseDelete(summary, typed);
+  const needsDestination = !summary.blockedReason && summary.itemCount > 0 && !!destinations?.length;
+  const confirmable =
+    canConfirmPhaseDelete(summary, typed) && (!needsDestination || destinationId !== "");
   const titleId = "phase-delete-title";
   const descId = "phase-delete-desc";
 
@@ -42,7 +49,7 @@ export function PhaseDeleteDialog({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (confirmable && !busy) onConfirm();
+    if (confirmable && !busy) onConfirm(needsDestination ? destinationId : null);
   }
 
   return (
@@ -87,6 +94,24 @@ export function PhaseDeleteDialog({
         </div>
 
         <form onSubmit={submit} className="space-y-4">
+          {needsDestination && (
+            <div className="space-y-1">
+              <Label htmlFor="phase-delete-destination">Mover os itens para</Label>
+              <Select
+                id="phase-delete-destination"
+                value={destinationId}
+                onChange={(e) => setDestinationId(e.target.value)}
+                disabled={busy}
+              >
+                {destinations!.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+
           {!summary.blockedReason && (
             <div className="space-y-1">
               <Label htmlFor="phase-delete-confirm">

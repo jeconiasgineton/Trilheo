@@ -2,23 +2,25 @@
 
 import { CsvExportLink } from "@/components/csv-export-link";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import {
-  TASK_PRIORITIES,
-  TASK_PRIORITY_LABELS,
-  TASK_STATUSES,
-  TASK_STATUS_LABELS,
-} from "@/lib/modules/task";
+import { TASK_PRIORITIES, TASK_PRIORITY_LABELS } from "@/lib/modules/task";
 import {
   deleteTaskAction,
   getTaskDetailAction,
   moveTaskAction,
   reorderTasksAction,
 } from "@/lib/modules/task/actions";
-import { TaskKanban, type TaskItem } from "./task-kanban";
+import { TaskKanban, type TaskItem, type TaskPhase } from "./task-kanban";
+import { PhaseEditor, type PhaseActions } from "@/components/shared/phase-editor";
+import {
+  createTaskPhaseAction,
+  deleteTaskPhaseAction,
+  renameTaskPhaseAction,
+  reorderTaskPhasesAction,
+} from "@/lib/modules/phase/actions";
 import { TaskDialog, type MemberOption, type TaskDetail } from "./task-dialog";
 import { GanttChart } from "./gantt-chart";
 import { CalendarChart } from "./calendar-chart";
@@ -36,8 +38,10 @@ export function TaskBoardClient({
   spaceId,
   list,
   initialTasks,
+  phases,
   members,
   currentUserId,
+  canManagePhases,
   canCreate,
   canDelete,
   canAssign,
@@ -49,6 +53,8 @@ export function TaskBoardClient({
   spaceId: string;
   list: ListSummary;
   initialTasks: TaskItem[];
+  phases: TaskPhase[];
+  canManagePhases: boolean;
   members: MemberOption[];
   currentUserId: string;
   canCreate: boolean;
@@ -61,9 +67,18 @@ export function TaskBoardClient({
   const router = useRouter();
   const [view, setView] = useState<"kanban" | "list" | "gantt" | "calendar">("kanban");
   const [tasks, setTasks] = useState(initialTasks);
+  const [showPhases, setShowPhases] = useState(false);
+  // Após router.refresh() chegam tarefas novas do servidor: o estado local acompanha.
+  useEffect(() => setTasks(initialTasks), [initialTasks]);
+  const phaseActions: PhaseActions = {
+    create: (name) => createTaskPhaseAction({ listId: list.id, name }),
+    rename: (phaseId, name) => renameTaskPhaseAction({ phaseId, name }),
+    reorder: (orderedIds) => reorderTaskPhasesAction({ listId: list.id, orderedIds }),
+    remove: (phaseId, moveToPhaseId) => deleteTaskPhaseAction({ phaseId, moveToPhaseId }),
+  };
   const [editing, setEditing] = useState<TaskDetail | null | "new">(null);
   const [error, setError] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState("");
+  const [phaseFilter, setPhaseFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
 
@@ -77,9 +92,16 @@ export function TaskBoardClient({
     else setError(null);
   }
 
-  async function handleMove(taskId: string, targetStatus: string) {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: targetStatus } : t)));
-    const result = await moveTaskAction({ id: taskId, status: targetStatus });
+  const phaseName = (phaseId: string) => phases.find((p) => p.id === phaseId)?.name ?? "—";
+
+  async function handleMove(taskId: string, targetPhaseId: string) {
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, phaseId: targetPhaseId } : t)));
+    const result = await moveTaskAction({ id: taskId, phaseId: targetPhaseId });
+    if (result.ok) {
+      setTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, phaseId: result.data.phaseId, status: result.data.status } : t)),
+      );
+    }
     report(result);
     router.refresh();
   }
@@ -95,12 +117,13 @@ export function TaskBoardClient({
       title: result.data.title,
       description: result.data.description,
       status: result.data.status,
+      phaseId: result.data.phaseId,
       priority: result.data.priority,
       assigneeId: result.data.assigneeId,
       startDate: result.data.startDate,
       dueDate: result.data.dueDate,
       isMilestone: result.data.isMilestone,
-      subtasks: result.data.subtasks.map((s) => ({ id: s.id, title: s.title, status: s.status })),
+      subtasks: result.data.subtasks.map((s) => ({ id: s.id, title: s.title, status: s.status, phaseId: s.phaseId })),
     });
   }
 
@@ -110,7 +133,7 @@ export function TaskBoardClient({
     if (result.ok) router.refresh();
   }
 
-  const filtersActive = !!(statusFilter || priorityFilter || assigneeFilter);
+  const filtersActive = !!(phaseFilter || priorityFilter || assigneeFilter);
 
   /**
    * Reorder sempre manda o conjunto COMPLETO de ids da lista para o
@@ -129,12 +152,12 @@ export function TaskBoardClient({
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
-      if (statusFilter && t.status !== statusFilter) return false;
+      if (phaseFilter && t.phaseId !== phaseFilter) return false;
       if (priorityFilter && t.priority !== priorityFilter) return false;
       if (assigneeFilter && t.assigneeId !== assigneeFilter) return false;
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, assigneeFilter]);
+  }, [tasks, phaseFilter, priorityFilter, assigneeFilter]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -185,6 +208,9 @@ export function TaskBoardClient({
               Calendário
             </button>
           </div>
+          <Button variant="outline" onClick={() => setShowPhases((v) => !v)} aria-expanded={showPhases}>
+            {showPhases ? "Fechar fases" : "Fases"}
+          </Button>
           {canCreate && <Button onClick={() => setEditing("new")}>Nova task</Button>}
         </div>
       </div>
@@ -193,6 +219,16 @@ export function TaskBoardClient({
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
+      )}
+
+      {showPhases && (
+        <PhaseEditor
+          phases={phases.map((p) => ({ id: p.id, name: p.name, itemCount: p.itemCount, isFinal: p.isFinal }))}
+          actions={phaseActions}
+          itemLabel="tarefas"
+          canManage={canManagePhases}
+          onChanged={() => router.refresh()}
+        />
       )}
 
       {closure && (
@@ -204,11 +240,11 @@ export function TaskBoardClient({
 
       {view === "list" && (
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-auto">
-            <option value="">Todos os status</option>
-            {TASK_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {TASK_STATUS_LABELS[s]}
+          <Select value={phaseFilter} onChange={(e) => setPhaseFilter(e.target.value)} className="w-auto">
+            <option value="">Todas as fases</option>
+            {phases.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </Select>
@@ -232,11 +268,12 @@ export function TaskBoardClient({
       )}
 
       {view === "kanban" && (
-        <TaskKanban tasks={tasks} onMove={handleMove} onEdit={handleEditTask} />
+        <TaskKanban tasks={tasks} phases={phases} onMove={handleMove} onEdit={handleEditTask} />
       )}
 
       {view === "calendar" && (
         <CalendarChart
+          phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
           listId={list.id}
@@ -248,6 +285,7 @@ export function TaskBoardClient({
 
       {view === "gantt" && (
         <GanttChart
+          phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
           listId={list.id}
@@ -263,7 +301,7 @@ export function TaskBoardClient({
             <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Título</th>
-                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Fase</th>
                 <th className="px-3 py-2">Prioridade</th>
                 <th className="px-3 py-2">Responsável</th>
                 <th className="px-3 py-2"></th>
@@ -280,7 +318,7 @@ export function TaskBoardClient({
                       {t.title}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{TASK_STATUS_LABELS[t.status as keyof typeof TASK_STATUS_LABELS] ?? t.status}</td>
+                  <td className="px-3 py-2">{phaseName(t.phaseId)}</td>
                   <td className="px-3 py-2">
                     {t.priority ? TASK_PRIORITY_LABELS[t.priority as keyof typeof TASK_PRIORITY_LABELS] ?? t.priority : "—"}
                   </td>
@@ -336,6 +374,7 @@ export function TaskBoardClient({
           spaceId={spaceId}
           listId={list.id}
           task={editing === "new" ? null : editing}
+          phases={phases}
           members={members}
           canAssign={canAssign}
           onClose={() => setEditing(null)}

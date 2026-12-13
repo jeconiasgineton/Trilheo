@@ -10,9 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   TASK_PRIORITIES,
   TASK_PRIORITY_LABELS,
-  TASK_STATUSES,
-  TASK_STATUS_LABELS,
 } from "@/lib/modules/task";
+import type { TaskPhase } from "./task-kanban";
 import {
   createTaskAction,
   deleteTaskAction,
@@ -34,13 +33,14 @@ export type TaskDetail = {
   title: string;
   description: string | null;
   status: string;
+  phaseId?: string;
   priority: string | null;
   assigneeId: string | null;
   startDate?: string | Date | null;
   dueDate?: string | Date | null;
   isMilestone?: boolean;
   recurrence?: unknown;
-  subtasks?: { id: string; title: string; status: string }[];
+  subtasks?: { id: string; title: string; status: string; phaseId?: string }[];
 };
 
 /** yyyy-MM-dd para o <input type="date"> a partir de string ISO ou Date. */
@@ -56,6 +56,7 @@ export function TaskDialog({
   spaceId,
   listId,
   task,
+  phases,
   members,
   canAssign,
   onClose,
@@ -66,6 +67,7 @@ export function TaskDialog({
   spaceId: string;
   listId: string;
   task: TaskDetail | null;
+  phases: TaskPhase[];
   members: MemberOption[];
   canAssign: boolean;
   onClose: () => void;
@@ -75,7 +77,7 @@ export function TaskDialog({
   const isEdit = !!task;
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
-  const [status, setStatus] = useState(task?.status ?? TASK_STATUSES[0]);
+  const [phaseId, setPhaseId] = useState(task?.phaseId ?? phases[0]?.id ?? "");
   const [priority, setPriority] = useState(task?.priority ?? "");
   const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? "");
   const [startDate, setStartDate] = useState(toDateInputValue(task?.startDate));
@@ -117,7 +119,7 @@ export function TaskDialog({
           id: task!.id,
           title: title.trim(),
           description: description.trim() || null,
-          status,
+          phaseId,
           priority: priority || null,
           startDate: startDate ? new Date(startDate).toISOString() : null,
           dueDate: dueDate ? new Date(dueDate).toISOString() : null,
@@ -129,7 +131,7 @@ export function TaskDialog({
           listId,
           title: title.trim(),
           description: description.trim() || undefined,
-          status,
+          phaseId: phaseId || undefined,
           priority: priority || undefined,
           startDate: startDate ? new Date(startDate).toISOString() : undefined,
           dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
@@ -152,7 +154,6 @@ export function TaskDialog({
       listId,
       parentTaskId: task.id,
       title: newSubtask.trim(),
-      status: TASK_STATUSES[0],
     });
     if (result.ok) {
       setNewSubtask("");
@@ -211,11 +212,11 @@ export function TaskDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label htmlFor="task-status">Status</Label>
-              <Select id="task-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-                {TASK_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {TASK_STATUS_LABELS[s]}
+              <Label htmlFor="task-phase">Fase</Label>
+              <Select id="task-phase" value={phaseId} onChange={(e) => setPhaseId(e.target.value)}>
+                {phases.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
                   </option>
                 ))}
               </Select>
@@ -353,7 +354,7 @@ export function TaskDialog({
                   <li key={s.id} className="flex items-center gap-2 text-sm">
                     <span className="flex-1">{s.title}</span>
                     <span className="text-xs text-muted-foreground">
-                      {TASK_STATUS_LABELS[s.status as keyof typeof TASK_STATUS_LABELS] ?? s.status}
+                      {phases.find((p) => p.id === s.phaseId)?.name ?? s.status}
                     </span>
                     <button
                       type="button"
