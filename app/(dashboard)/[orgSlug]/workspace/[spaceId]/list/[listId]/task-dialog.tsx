@@ -171,14 +171,14 @@ export function TaskDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/65 p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-lg bg-background p-5 shadow-lg"
+        className="w-full max-w-lg rounded-lg bg-card p-5 shadow-dialog max-h-[90dvh] overflow-y-auto trilheo-dialog motion-safe:animate-surface-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between">
           <h3 className="font-semibold">{isEdit ? "Editar task" : "Nova task"}</h3>
           {isEdit && showDetailLink && (
             <Link
@@ -197,11 +197,11 @@ export function TaskDialog({
         )}
 
         <form onSubmit={submit} className="space-y-3">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="task-title">Título</Label>
             <Input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="task-desc">Descrição</Label>
             <Textarea
               id="task-desc"
@@ -210,8 +210,8 @@ export function TaskDialog({
               rows={3}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
               <Label htmlFor="task-phase">Fase</Label>
               <Select id="task-phase" value={phaseId} onChange={(e) => setPhaseId(e.target.value)}>
                 {phases.map((p) => (
@@ -221,7 +221,7 @@ export function TaskDialog({
                 ))}
               </Select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="task-priority">Prioridade</Label>
               <Select id="task-priority" value={priority ?? ""} onChange={(e) => setPriority(e.target.value)}>
                 <option value="">Sem prioridade</option>
@@ -233,8 +233,8 @@ export function TaskDialog({
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
               <Label htmlFor="task-start">Data início</Label>
               <Input
                 id="task-start"
@@ -243,14 +243,14 @@ export function TaskDialog({
                 onChange={(e) => setStartDate(e.target.value)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="task-due">Data fim</Label>
               <Input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
           </div>
           <div className="space-y-2 rounded-md border border-dashed border-border p-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
                 <Label htmlFor="task-repeat">Repetir</Label>
                 <Select
                   id="task-repeat"
@@ -275,7 +275,7 @@ export function TaskDialog({
                 </Select>
               </div>
               {recurrenceFreq === "WEEKLY" && (
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <Label htmlFor="task-weekday">Dia da semana</Label>
                   <Select
                     id="task-weekday"
@@ -291,7 +291,7 @@ export function TaskDialog({
                 </div>
               )}
               {recurrenceFreq === "MONTHLY" && (
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <Label htmlFor="task-monthday">Dia do mês</Label>
                   <Input
                     id="task-monthday"
@@ -329,7 +329,7 @@ export function TaskDialog({
             />
             Marco (Gantt)
           </label>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="task-assignee">Responsável</Label>
             <Select
               id="task-assignee"
@@ -347,11 +347,11 @@ export function TaskDialog({
           </div>
 
           {isEdit && (
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label>Subtarefas</Label>
-              <ul className="space-y-1">
+              <ul className="space-y-2">
                 {task!.subtasks?.map((s) => (
-                  <li key={s.id} className="flex items-center gap-2 text-sm">
+                  <li key={s.id} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                     <span className="flex-1">{s.title}</span>
                     <span className="text-xs text-muted-foreground">
                       {phases.find((p) => p.id === s.phaseId)?.name ?? s.status}
@@ -369,7 +369,7 @@ export function TaskDialog({
                   <li className="text-xs text-muted-foreground">Sem subtarefas.</li>
                 )}
               </ul>
-              <div className="mt-1 flex items-center gap-2">
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
                 <Input
                   placeholder="Nova subtarefa"
                   value={newSubtask}

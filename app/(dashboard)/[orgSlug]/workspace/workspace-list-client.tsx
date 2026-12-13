@@ -43,10 +43,10 @@ export function WorkspaceListClient({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Workspace</h1>
-        <div className="flex items-center gap-2">
+    <div className="trilheo-page mx-auto max-w-4xl space-y-7">
+      <div className="flex min-w-0 flex-wrap items-center justify-between">
+        <h1 className="trilheo-heading text-2xl font-semibold">Workspace</h1>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link href={`/${orgSlug}/workspace/workload`}>
             <Button variant="outline">Carga de trabalho</Button>
           </Link>
@@ -104,7 +104,7 @@ function NewWorkspace({ onCreate }: { onCreate: (name: string) => void }) {
 
   if (!open) return <Button onClick={() => setOpen(true)}>Novo workspace</Button>;
   return (
-    <form onSubmit={submit} className="flex items-center gap-2">
+    <form onSubmit={submit} className="flex min-w-0 flex-wrap items-center gap-2">
       <Input
         placeholder="Nome do workspace"
         value={name}
@@ -143,13 +143,13 @@ function WorkspaceCard({
   }
 
   return (
-    <section className="rounded-md border border-border bg-background p-4">
+    <section className="rounded-md border border-border bg-card p-4 shadow-sm">
       <h2 className="font-semibold">{workspace.name}</h2>
       <ul className="mt-3 space-y-1">
         {workspace.spaces.map((s, index) => (
           <li
             key={s.id}
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+            className="flex min-w-0 flex-wrap items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
           >
             <Link href={`/${orgSlug}/workspace/${s.id}`} className="flex-1 text-sm hover:underline">
               {s.name}
@@ -216,7 +216,7 @@ function NewInline({
     );
   }
   return (
-    <form onSubmit={submit} className="mt-3 flex items-center gap-2">
+    <form onSubmit={submit} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
       <Input placeholder={placeholder} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       <Button type="submit" disabled={saving}>
         {saving ? "..." : "Criar"}

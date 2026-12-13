@@ -41,8 +41,8 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-sm rounded-lg border border-border bg-background p-6 shadow-sm">
-      <h1 className="text-lg font-semibold">{t("login.title")}</h1>
+    <div className="trilheo-auth mx-auto w-full max-w-sm rounded-lg border border-border bg-card p-5 sm:p-6">
+      <h1 className="trilheo-heading text-2xl font-semibold">{t("login.title")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("login.subtitle")}</p>
 
       {error && (
@@ -51,8 +51,8 @@ export function LoginForm() {
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-        <div className="space-y-1">
+      <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <div className="space-y-2">
           <Label htmlFor="email">{t("login.email")}</Label>
           <Input
             id="email"
@@ -63,7 +63,7 @@ export function LoginForm() {
             autoComplete="email"
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="password">{t("login.password")}</Label>
           <Input
             id="password"

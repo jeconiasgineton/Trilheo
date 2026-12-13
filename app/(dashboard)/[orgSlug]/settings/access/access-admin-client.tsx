@@ -85,9 +85,9 @@ export function AccessAdminClient({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 p-6">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-7 p-0">
       <div>
-        <h1 className="text-xl font-semibold">Áreas e grupos</h1>
+        <h1 className="trilheo-heading text-2xl font-semibold">Áreas e grupos</h1>
         <p className="text-sm text-muted-foreground">
           Formulários só aparecem para membros de um grupo liberado, e só para grupos da mesma área — a menos que
           sejam marcados como Corporativo.
@@ -102,14 +102,14 @@ export function AccessAdminClient({
 
       <section className="space-y-3">
         <h2 className="font-semibold">Áreas</h2>
-        <ul className="divide-y divide-border rounded-md border border-border">
+        <ul className="divide-y divide-border rounded-md border border-border bg-card">
           {sortedAreas.length === 0 && (
             <li className="px-3 py-4 text-sm text-muted-foreground">Nenhuma área ainda.</li>
           )}
           {sortedAreas.map((area) => {
             const inUse = area.childCount + area.groupCount + area.templateCount > 0;
             return (
-              <li key={area.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <li key={area.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm">
                 <span style={{ paddingLeft: `${areaDepth(area, areaById) * 16}px` }}>
                   {area.parentId ? "↳ " : ""}
                   {area.name}
@@ -136,11 +136,11 @@ export function AccessAdminClient({
         </ul>
 
         <form onSubmit={onCreateArea} className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-[1fr_1fr_auto]">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="area-name">Nome da área</Label>
             <Input id="area-name" name="name" placeholder="Ex.: Filial Sul" required />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="area-parent">Dentro de</Label>
             <Select id="area-parent" name="parentId" defaultValue="">
               <option value="">Nenhuma (área de topo, ex.: Matriz)</option>
@@ -170,7 +170,7 @@ export function AccessAdminClient({
           const available = members.filter((m) => !group.memberIds.includes(m.userId));
           return (
             <div key={group.id} className="space-y-3 rounded-md border border-border p-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-medium">{group.name}</p>
                   <p className="text-xs text-muted-foreground">Área: {group.areaName}</p>
@@ -196,7 +196,7 @@ export function AccessAdminClient({
                   return (
                     <span
                       key={userId}
-                      className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs"
+                      className="inline-flex min-w-0 flex-wrap items-center gap-2 rounded-full border border-border px-3 py-1 text-xs"
                     >
                       {member?.name ?? member?.email ?? "Usuário"}
                       <button
@@ -238,11 +238,11 @@ export function AccessAdminClient({
         })}
 
         <form onSubmit={onCreateGroup} className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-[1fr_1fr_auto]">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="group-name">Nome do grupo</Label>
             <Input id="group-name" name="name" placeholder="Ex.: Inspetores" required />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="group-area">Área</Label>
             <Select id="group-area" name="areaId" required defaultValue="">
               <option value="" disabled>

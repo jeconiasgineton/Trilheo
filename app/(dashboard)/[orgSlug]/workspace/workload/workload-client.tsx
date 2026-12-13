@@ -37,9 +37,9 @@ export function WorkloadClient({ summary }: { summary: WorkloadEntry[] }) {
   const sorted = [...summary].sort((a, b) => b.tasks.length - a.tasks.length);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-7">
       <div>
-        <h1 className="text-xl font-semibold">Carga de trabalho</h1>
+        <h1 className="trilheo-heading text-2xl font-semibold">Carga de trabalho</h1>
         <p className="text-sm text-muted-foreground">
           Tasks ativas (não concluídas) por responsável, em toda a organização.
         </p>
@@ -49,8 +49,8 @@ export function WorkloadClient({ summary }: { summary: WorkloadEntry[] }) {
         {sorted.map((entry) => {
           const overdueCount = entry.tasks.filter((t) => isOverdue(t.dueDate)).length;
           return (
-            <div key={entry.user.id} className="rounded-md border border-border bg-background p-4">
-              <div className="flex items-center justify-between">
+            <div key={entry.user.id} className="rounded-md border border-border bg-card p-4 shadow-sm">
+              <div className="flex min-w-0 flex-wrap items-center justify-between">
                 <span className="text-sm font-medium">{entry.user.name ?? entry.user.email}</span>
                 <span className="text-sm text-muted-foreground">
                   {entry.tasks.length} task(s)

@@ -118,7 +118,7 @@ function IdeaCardContent({
         {(canDelete || isOwn) && (
           <button
             type="button"
-            className="shrink-0 text-xs text-destructive opacity-0 transition group-hover:opacity-100 hover:underline"
+            className="shrink-0 text-xs text-destructive opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:underline"
             onClick={(e) => {
               e.stopPropagation();
               onDelete(idea);

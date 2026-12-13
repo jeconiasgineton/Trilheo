@@ -69,7 +69,7 @@ function DraggableCard<T extends BoardItem>({
   return (
     <div ref={setNodeRef} style={style} {...attributes} {...listeners} className={isDragging ? "opacity-40" : ""}>
       <div
-        className={`group cursor-grab rounded-lg border border-border bg-card p-3 shadow-sm transition active:cursor-grabbing hover:border-primary/30 hover:shadow-md ${isDragging ? "ring-2 ring-primary/40" : ""}`}
+        className={`group trilheo-kanban-card cursor-grab rounded-lg border border-border bg-card p-3 shadow-sm transition active:cursor-grabbing hover:border-primary/50 hover:shadow-md ${isDragging ? "ring-2 ring-primary/60" : ""}`}
         onClick={() => onOpen?.(item)}
       >
         {renderCard(item)}
@@ -115,12 +115,12 @@ function Column<T extends BoardItem>({
       {note && <div className="mb-2 px-0.5 text-[11px] text-muted-foreground">{note}</div>}
       <div
         ref={setNodeRef}
-        className={`flex min-h-[140px] flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${isOver ? "border-primary bg-muted" : "border-border bg-muted/40"}`}
+        className={`flex min-h-[140px] flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${isOver ? "border-primary bg-accent trilheo-drop-over" : "border-border bg-muted/60"}`}
       >
         {items.map((item) => (
           <DraggableCard key={item.id} item={item} renderCard={renderCard} onOpen={onOpen} />
         ))}
-        {items.length === 0 && <p className="px-2 py-6 text-center text-xs text-muted-foreground/70">{emptyText}</p>}
+        {items.length === 0 && <p className="px-2 py-6 text-center text-xs text-muted-foreground">{emptyText}</p>}
       </div>
     </div>
   );

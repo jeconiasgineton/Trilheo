@@ -232,7 +232,7 @@ export function TemplateBuilderClient({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-7">
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/forms`} className="hover:underline">
           Formulários
@@ -247,9 +247,9 @@ export function TemplateBuilderClient({
         </p>
       )}
 
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{template.title}</h1>
-        <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between">
+        <h1 className="trilheo-heading text-2xl font-semibold">{template.title}</h1>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link href={`/${orgSlug}/forms/${template.id}/fill`}>
             <Button type="button" variant="outline">
               Coletar
@@ -259,16 +259,16 @@ export function TemplateBuilderClient({
       </div>
 
       {canManage && (
-        <section className="space-y-3 rounded-md border border-border bg-background p-4">
-          <div className="space-y-1">
+        <section className="space-y-3 rounded-md border border-border bg-card p-4 shadow-sm">
+          <div className="space-y-2">
             <Label htmlFor="tpl-title">Título</Label>
             <Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="tpl-desc">Descrição</Label>
             <Textarea id="tpl-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex min-w-0 flex-wrap items-center justify-between">
             <div className="flex gap-2">
               <Button type="button" size="sm" disabled={saving} onClick={handleSaveMeta}>
                 Salvar título/descrição
@@ -288,7 +288,7 @@ export function TemplateBuilderClient({
         <section className="space-y-3 rounded-md border border-border p-3">
           <h2 className="font-semibold">Acesso</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="tpl-area">Área</Label>
               <Select id="tpl-area" value={accessArea} onChange={(e) => changeAccessArea(e.target.value)}>
                 <option value="">Sem área</option>
@@ -309,7 +309,7 @@ export function TemplateBuilderClient({
             </label>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-2">
             <p className="text-sm font-medium">Grupos com acesso</p>
             {groups.length === 0 && (
               <p className="text-xs text-muted-foreground">Nenhum grupo criado. Crie em Áreas e grupos.</p>
@@ -319,7 +319,7 @@ export function TemplateBuilderClient({
                 const otherArea = !accessCorporate && g.areaId !== accessArea;
                 return (
                   <li key={g.id}>
-                    <label className="flex items-center gap-2 text-sm">
+                    <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                       <input
                         type="checkbox"
                         disabled={otherArea}
@@ -339,7 +339,7 @@ export function TemplateBuilderClient({
             </ul>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
             {accessError ? (
               <p role="alert" className="text-sm text-destructive">
                 {accessError}
@@ -355,7 +355,7 @@ export function TemplateBuilderClient({
       )}
 
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex min-w-0 flex-wrap items-center justify-between">
           <h2 className="font-semibold">Campos</h2>
           {canManage && dirty && (
             <Button type="button" size="sm" disabled={saving} onClick={handleSaveFields}>
@@ -366,7 +366,7 @@ export function TemplateBuilderClient({
 
         <ul className="space-y-2">
           {fields.map((f, index) => (
-            <li key={f._key} className="rounded-md border border-border bg-background p-3">
+            <li key={f._key} className="rounded-md border border-border bg-card p-3 shadow-sm">
               {canManage ? (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -387,13 +387,13 @@ export function TemplateBuilderClient({
                       ↓
                     </button>
                     <Input
-                      className="h-8 flex-1"
+                      className="h-8 min-w-[10rem] flex-1"
                       placeholder="Rótulo do campo"
                       value={f.label}
                       onChange={(e) => updateField(f._key, { label: e.target.value })}
                     />
                     <Select
-                      className="h-8 w-auto"
+                      className="h-8 max-w-full sm:w-auto"
                       value={f.type}
                       onChange={(e) => updateField(f._key, { type: e.target.value as FieldType })}
                     >
@@ -429,7 +429,7 @@ export function TemplateBuilderClient({
                   )}
                 </div>
               ) : (
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex min-w-0 flex-wrap items-center justify-between text-sm">
                   <span>{f.label}</span>
                   <span className="text-xs text-muted-foreground">{FIELD_TYPE_LABELS[f.type]}</span>
                 </div>
@@ -454,8 +454,8 @@ export function TemplateBuilderClient({
         <h2 className="font-semibold">Coletas recebidas ({submissions.length})</h2>
         <ul className="space-y-2">
           {submissions.map((s) => (
-            <li key={s.id} className="rounded-md border border-border bg-background p-3 text-sm">
-              <div className="flex items-center justify-between">
+            <li key={s.id} className="rounded-md border border-border bg-card p-3 text-sm shadow-sm">
+              <div className="flex min-w-0 flex-wrap items-center justify-between">
                 <span className="font-medium">
                   {s.submittedBy ? s.submittedBy.name ?? s.submittedBy.email : "Anônimo"}
                 </span>

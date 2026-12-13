@@ -211,7 +211,7 @@ export function BoardClient({
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3 text-sm">
           <span className="text-muted-foreground">Iniciar pela primeira etapa com o formulário:</span>
           <select
-            className="rounded-md border border-input bg-background px-2 py-1"
+            className="rounded-md border border-input bg-card px-2 py-1"
             value={startTemplate}
             onChange={(e) => setStartTemplate(e.target.value)}
           >
