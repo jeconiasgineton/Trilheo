@@ -38,6 +38,7 @@ enum MemberRole {
 // Organization — raiz do multi-tenant
 // ───────────────────────────────────────────────────────────────────────────
 model Organization {
+  workflowNotificationReads WorkflowNotificationRead[]
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
@@ -97,6 +98,7 @@ model Organization {
 // (um usuário pode pertencer a mais de uma Organization no futuro)
 // ───────────────────────────────────────────────────────────────────────────
 model User {
+  workflowNotificationReads WorkflowNotificationRead[]
   id           String   @id @default(cuid())
   email        String   @unique
   name         String?
@@ -924,6 +926,7 @@ model WorkflowAutomationRun {
 
 /// Aviso dentro do app para um grupo (ação NOTIFY).
 model WorkflowNotification {
+  reads WorkflowNotificationRead[]
   id             String   @id @default(cuid())
   organizationId String
   workflowId     String
@@ -940,4 +943,21 @@ model WorkflowNotification {
   @@index([organizationId])
   @@index([groupId, createdAt])
   @@index([caseId])
+}
+
+/// Leitura de um aviso de workflow por uma pessoa (estado de "lido" é por usuário).
+model WorkflowNotificationRead {
+  id             String   @id @default(cuid())
+  organizationId String
+  notificationId String
+  userId         String
+  readAt         DateTime @default(now())
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  notification WorkflowNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([organizationId])
+  @@index([userId])
 }

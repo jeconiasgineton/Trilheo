@@ -16,6 +16,8 @@ const DB_VERSION = 1;
 const STORE = "submissions";
 
 export type QueueStatus = "pending" | "rejected";
+/** Tipo do envio: formulário avulso (padrão, inclusive para itens antigos), caso existente ou caso novo. */
+export type QueueKind = "form" | "caseStage" | "caseStart";
 
 export type QueuedSubmission = {
   queueId: string;
@@ -26,6 +28,11 @@ export type QueuedSubmission = {
   clientSubmittedAt: string;
   createdAt: string;
   status: QueueStatus;
+  kind?: QueueKind;
+  /** Preenchido quando kind = "caseStage". */
+  caseId?: string;
+  /** Preenchido quando kind = "caseStart". */
+  workflowId?: string;
   reason?: string;
   /** Falhas transitórias com rede disponível (ver flushPendingQueue). */
   attempts?: number;
@@ -34,7 +41,8 @@ export type QueuedSubmission = {
 export type NewQueuedSubmission = Pick<
   QueuedSubmission,
   "ownerKey" | "templateId" | "templateTitle" | "answers" | "clientSubmittedAt"
->;
+> &
+  Partial<Pick<QueuedSubmission, "kind" | "caseId" | "workflowId">>;
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

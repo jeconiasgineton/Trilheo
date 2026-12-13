@@ -121,6 +121,19 @@ export async function updateGroup(organizationId: string, input: UpdateGroupInpu
 
 export async function deleteGroup(organizationId: string, id: string) {
   await assertGroupInOrg(organizationId, id);
+  // Regra de aviso que aponta para o grupo: sem ele, a regra falharia a cada disparo.
+  // Bloqueia a exclusão até que o gestor troque ou apague essas regras.
+  const notifying = await db.workflowAutomation.findMany({
+    where: { organizationId, actionType: "NOTIFY", actionConfig: { path: ["groupId"], equals: id } },
+    select: { name: true },
+  });
+  if (notifying.length > 0) {
+    const names = notifying.map((a) => `"${a.name}"`).join(", ");
+    throw new AccessError(
+      `Este grupo é avisado pelas automações ${names}. Troque o grupo dessas regras ou apague-as antes de excluir o grupo.`,
+      "IN_USE",
+    );
+  }
   await db.group.delete({ where: { id } });
 }
 

@@ -195,15 +195,50 @@ export async function getBoard(organizationId: string, viewer: Viewer, workflowI
   const completed = await db.workflowCase.count({
     where: { workflowId, organizationId, completedAt: { not: null } },
   });
-  const manager = can(viewer.role, "workflow:manage");
-  const groupIds = manager ? null : (await getViewerGroups(organizationId, viewer.userId)).map((g) => g.id);
-  const notifications = await db.workflowNotification.findMany({
-    where: { workflowId, organizationId, ...(groupIds ? { groupId: { in: groupIds } } : {}) },
+  const scope = await notificationScope(organizationId, viewer, workflowId);
+  const rows = await db.workflowNotification.findMany({
+    where: scope,
     orderBy: { createdAt: "desc" },
     take: 20,
-    select: { id: true, message: true, createdAt: true, case: { select: { id: true, identifier: true } } },
+    select: {
+      id: true,
+      message: true,
+      createdAt: true,
+      case: { select: { id: true, identifier: true } },
+      reads: { where: { userId: viewer.userId }, select: { id: true } },
+    },
   });
-  return { workflow, stages: stagesOut, completedCount: completed, notifications };
+  const notifications = rows.map(({ reads, ...n }) => ({ ...n, read: reads.length > 0 }));
+  const unreadCount = await db.workflowNotification.count({
+    where: { ...scope, reads: { none: { userId: viewer.userId } } },
+  });
+  return { workflow, stages: stagesOut, completedCount: completed, notifications, unreadCount };
+}
+
+/**
+ * Avisos que este usuário pode ver: gestor vê todos; os demais, só dos seus grupos.
+ * Leitura é por pessoa: o mesmo aviso pode estar lido para um e não lido para outro.
+ */
+async function notificationScope(organizationId: string, viewer: Viewer, workflowId: string) {
+  const manager = can(viewer.role, "workflow:manage");
+  const groupIds = manager ? null : (await getViewerGroups(organizationId, viewer.userId)).map((g) => g.id);
+  return { workflowId, organizationId, ...(groupIds ? { groupId: { in: groupIds } } : {}) };
+}
+
+/** Marca como lidos os avisos visíveis do workflow para este usuário. */
+export async function markNotificationsRead(organizationId: string, viewer: Viewer, workflowId: string) {
+  await loadVisibleWorkflow(organizationId, viewer, workflowId);
+  const scope = await notificationScope(organizationId, viewer, workflowId);
+  const unread = await db.workflowNotification.findMany({
+    where: { ...scope, reads: { none: { userId: viewer.userId } } },
+    select: { id: true },
+  });
+  if (unread.length === 0) return { count: 0 };
+  await db.workflowNotificationRead.createMany({
+    data: unread.map((n) => ({ organizationId, notificationId: n.id, userId: viewer.userId })),
+    skipDuplicates: true,
+  });
+  return { count: unread.length };
 }
 
 export async function createWorkflow(organizationId: string, viewer: Viewer, input: CreateWorkflowInput) {

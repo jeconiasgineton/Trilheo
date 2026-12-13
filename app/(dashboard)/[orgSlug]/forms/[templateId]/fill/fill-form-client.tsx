@@ -16,9 +16,11 @@ import {
   listQueue,
   putQueued,
   removeFromQueue,
+  type NewQueuedSubmission,
   type QueuedSubmission,
 } from "@/lib/offline-form-queue";
-import { flushPendingQueue, type SendOutcome } from "@/lib/offline-form-queue-flush";
+import { flushPendingQueue } from "@/lib/offline-form-queue-flush";
+import { sendQueuedItem, type QueueActions } from "@/lib/offline-form-queue-send";
 
 type FieldItem = {
   id: string;
@@ -36,20 +38,21 @@ type TemplateFull = {
   fields: FieldItem[];
 };
 
-/** Envia um item da fila. Só "rejected" é definitivo; sessão expirada e falta de rede são transitórios. */
-async function sendQueued(item: QueuedSubmission): Promise<SendOutcome> {
-  try {
-    const result = await submitFormAction({
-      templateId: item.templateId,
-      answers: item.answers,
-      clientSubmittedAt: item.clientSubmittedAt,
-    });
-    if (result.ok) return { kind: "sent" };
-    if ("retryable" in result && result.retryable) return { kind: "retry", countsAsFailure: false };
-    return { kind: "rejected", reason: result.error };
-  } catch {
-    return { kind: "retry", countsAsFailure: typeof navigator !== "undefined" && navigator.onLine };
-  }
+function onLineNow(): boolean {
+  return typeof navigator === "undefined" || navigator.onLine;
+}
+
+/** Ações reais de envio usadas pela fila (formulário avulso, caso existente e caso novo). */
+const queueActions: QueueActions = {
+  submitForm: submitFormAction,
+  submitCaseForm: submitCaseFormAction,
+  startCase: startCaseAction,
+};
+
+function queueLabel(item: QueuedSubmission): string {
+  if (item.kind === "caseStage") return `${item.templateTitle} (caso)`;
+  if (item.kind === "caseStart") return `${item.templateTitle} (novo caso)`;
+  return item.templateTitle;
 }
 
 /**
@@ -61,9 +64,8 @@ async function sendQueued(item: QueuedSubmission): Promise<SendOutcome> {
  * coletou.
  */
 /**
- * Modos de caso de workflow. Quando informados, o envio vai para a
- * ação de workflow (não para a fila offline) — avanço de etapa exige
- * conexão, então este fluxo não enfileira.
+ * Modos de caso de workflow. Com a rede ativa, o envio vai para a ação de
+ * workflow. Sem rede, entra na mesma fila offline dos formulários avulsos.
  */
 export type CaseMode =
   | { kind: "start"; workflowId: string; backHref: string; onStarted: (caseId: string) => void }
@@ -107,7 +109,11 @@ export function FillFormClient({
       flushingRef.current = (async () => {
         try {
           const items = await listQueue(queueOwner);
-          await flushPendingQueue(items, sendQueued, { remove: removeFromQueue, save: putQueued });
+          await flushPendingQueue(
+            items,
+            (item) => sendQueuedItem(item, queueActions, onLineNow()),
+            { remove: removeFromQueue, save: putQueued },
+          );
         } catch {
           // Sem armazenamento local agora: tenta de novo na próxima oportunidade.
         }
@@ -138,7 +144,10 @@ export function FillFormClient({
     };
   }, [flushQueue, refreshQueue]);
 
-  async function saveOffline(payload: { answers: Record<string, unknown>; clientSubmittedAt: string }) {
+  async function saveOffline(
+    payload: { answers: Record<string, unknown>; clientSubmittedAt: string },
+    target: Partial<Pick<NewQueuedSubmission, "kind" | "caseId" | "workflowId">> = {},
+  ) {
     try {
       await enqueueSubmission({
         ownerKey: queueOwner,
@@ -146,6 +155,7 @@ export function FillFormClient({
         templateTitle: template.title,
         answers: payload.answers,
         clientSubmittedAt: payload.clientSubmittedAt,
+        ...target,
       });
       await refreshQueue();
       return true;
@@ -216,14 +226,41 @@ export function FillFormClient({
     }
 
     if (caseMode) {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setError("Sem conexão. Casos de workflow precisam de internet para serem registrados.");
+      const payload = { answers, clientSubmittedAt };
+      const target =
+        caseMode.kind === "start"
+          ? { kind: "caseStart" as const, workflowId: caseMode.workflowId }
+          : { kind: "caseStage" as const, caseId: caseMode.caseId };
+      const queuedMessage =
+        caseMode.kind === "start"
+          ? "Sem conexão — o caso será criado quando a rede voltar."
+          : "Sem conexão — o formulário será enviado ao caso quando a rede voltar.";
+      if (!onLineNow()) {
+        if (await saveOffline(payload, target)) {
+          setSuccessMessage(queuedMessage);
+          resetForm();
+        }
         setSubmitting(false);
         return;
       }
-      if (caseMode.kind === "start") {
-        const result = await startCaseAction({
-          workflowId: caseMode.workflowId,
+      try {
+        if (caseMode.kind === "start") {
+          const result = await startCaseAction({
+            workflowId: caseMode.workflowId,
+            templateId: template.id,
+            answers,
+            clientSubmittedAt,
+          });
+          if (!result.ok) {
+            setError(result.error);
+            setSubmitting(false);
+            return;
+          }
+          caseMode.onStarted(result.data.id);
+          return;
+        }
+        const result = await submitCaseFormAction({
+          caseId: caseMode.caseId,
           templateId: template.id,
           answers,
           clientSubmittedAt,
@@ -233,25 +270,19 @@ export function FillFormClient({
           setSubmitting(false);
           return;
         }
-        caseMode.onStarted(result.data.id);
+        setSuccessMessage("Formulário registrado no caso.");
+        resetForm();
+        caseMode.onSubmitted();
+        setSubmitting(false);
         return;
-      }
-      const result = await submitCaseFormAction({
-        caseId: caseMode.caseId,
-        templateId: template.id,
-        answers,
-        clientSubmittedAt,
-      });
-      if (!result.ok) {
-        setError(result.error);
+      } catch {
+        if (await saveOffline(payload, target)) {
+          setSuccessMessage(queuedMessage);
+          resetForm();
+        }
         setSubmitting(false);
         return;
       }
-      setSuccessMessage("Formulário registrado no caso.");
-      resetForm();
-      caseMode.onSubmitted();
-      setSubmitting(false);
-      return;
     }
 
     if (!navigator.onLine) {
@@ -315,12 +346,12 @@ export function FillFormClient({
       <h1 className="text-lg font-semibold">{template.title}</h1>
       {template.description && <p className="text-sm text-muted-foreground">{template.description}</p>}
 
-      {!caseMode && pending.length > 0 && (
+      {pending.length > 0 && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
           {pending.length} coleta(s) salva(s) no aparelho aguardando envio.
         </p>
       )}
-      {!caseMode && rejected.length > 0 && (
+      {rejected.length > 0 && (
         <div className="space-y-3 rounded-md border border-destructive/40 p-3 text-xs">
           <p className="font-medium text-destructive">
             {rejected.length} coleta(s) guardadas no aparelho não foram aceitas pelo servidor:
@@ -328,7 +359,7 @@ export function FillFormClient({
           {rejected.map((item) => (
             <div key={item.queueId} className="space-y-1.5">
               <p>
-                <span className="font-medium">{item.templateTitle}</span> — {item.reason}
+                <span className="font-medium">{queueLabel(item)}</span> — {item.reason}
               </p>
               <div className="flex gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => retryRejected(item)}>

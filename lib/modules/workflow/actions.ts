@@ -23,14 +23,15 @@ import {
   updateWorkflowSchema,
 } from "./schemas";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; retryable?: boolean };
 
 async function withSession<T>(
   run: (session: { organizationId: string; role: Role; userId: string }) => Promise<T>,
 ): Promise<ActionResult<T>> {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
-    return { ok: false, error: "Sessão expirada. Faça login novamente." };
+    // Transitório: a coleta da fila offline fica guardada e tenta de novo depois do login.
+    return { ok: false, error: "Sessão expirada. Faça login novamente.", retryable: true };
   }
   try {
     const data = await run({
@@ -217,5 +218,11 @@ export async function simulateAutomationAction(formData: unknown) {
   if (!p.ok) return { ok: false as const, error: p.error };
   return withSession(({ organizationId, role, userId }) =>
     service.simulateAutomation(organizationId, { userId, role }, p.value),
+  );
+}
+
+export async function markNotificationsReadAction(workflowId: string) {
+  return withSession(({ organizationId, role, userId }) =>
+    service.markNotificationsRead(organizationId, { userId, role }, workflowId),
   );
 }

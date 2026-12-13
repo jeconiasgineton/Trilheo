@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { markNotificationsReadAction } from "@/lib/modules/workflow/actions";
 
 export const FLAG_DOT: Record<string, string> = {
   red: "bg-red-500",
@@ -30,14 +32,24 @@ export function BoardClient({
   completedCount,
   canSubmit,
   notifications,
+  unreadCount,
 }: {
   orgSlug: string;
   workflowId: string;
   stages: StageView[];
   completedCount: number;
   canSubmit: boolean;
-  notifications: { id: string; message: string; createdAt: Date; caseId: string; identifier: string | null }[];
+  notifications: { id: string; message: string; createdAt: Date; caseId: string; identifier: string | null; read: boolean }[];
+  unreadCount: number;
 }) {
+  const router = useRouter();
+  const [markingRead, setMarkingRead] = useState(false);
+  async function markAllRead() {
+    setMarkingRead(true);
+    await markNotificationsReadAction(workflowId);
+    setMarkingRead(false);
+    router.refresh();
+  }
   const first = stages[0];
   const startForms = first?.forms ?? [];
   const [startTemplate, setStartTemplate] = useState(startForms[0]?.templateId ?? "");
@@ -74,10 +86,25 @@ export function BoardClient({
 
       {notifications.length > 0 && (
         <section className="space-y-2 rounded-lg border border-border p-3">
-          <h2 className="text-sm font-semibold">Avisos</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">
+              Avisos {unreadCount > 0 && <span className="ml-1 rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{unreadCount} novo(s)</span>}
+            </h2>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                disabled={markingRead}
+                onClick={markAllRead}
+                className="text-xs text-primary hover:underline disabled:opacity-50"
+              >
+                Marcar como lidos
+              </button>
+            )}
+          </div>
           <ul className="space-y-1 text-xs">
             {notifications.map((n) => (
-              <li key={n.id}>
+              <li key={n.id} className={n.read ? "text-muted-foreground" : "font-medium"}>
+                {!n.read && <span aria-label="não lido" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle" />}
                 <Link href={`/${orgSlug}/workflows/${workflowId}/cases/${n.caseId}`} className="hover:underline">
                   {n.message}
                 </Link>

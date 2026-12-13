@@ -47,7 +47,9 @@ export default async function WorkflowBoardPage({
           createdAt: n.createdAt,
           caseId: n.case.id,
           identifier: n.case.identifier,
+          read: n.read,
         }))}
+        unreadCount={data.unreadCount}
         canSubmit={can(session.user.role, "form:submit")}
       />
     </div>
