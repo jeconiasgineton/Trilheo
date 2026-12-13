@@ -39,6 +39,7 @@ export default async function ListBoardPage({
       canCreate={can(session.user.role, "task:create")}
       canDelete={can(session.user.role, "task:delete")}
       canAssign={can(session.user.role, "task:assign")}
+      canExport={can(session.user.role, "export:data")}
     />
   );
 }

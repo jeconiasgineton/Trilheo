@@ -226,6 +226,16 @@ export async function getTaskWithDetails(organizationId: string, id: string) {
  * resto vem do próprio array de tasks). Reaproveita a mesma tabela
  * do Kanban/Lista, sem duplicar dado.
  */
+/** Todas as tarefas da lista, inclusive subtarefas. Só para exportação. */
+export async function listAllTasksForExport(organizationId: string, listId: string) {
+  await assertListInOrg(organizationId, listId);
+  return db.task.findMany({
+    where: { organizationId, listId },
+    orderBy: [{ parentTaskId: "asc" }, { order: "asc" }],
+    include: { assignee: { select: ASSIGNEE_SELECT } },
+  });
+}
+
 export async function listTasksForGantt(organizationId: string, listId: string) {
   await assertListInOrg(organizationId, listId);
   return db.task.findMany({

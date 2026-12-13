@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CsvExportLink } from "@/components/csv-export-link";
 import { can, type Role } from "@/lib/modules/permissions";
 import {
   deleteIdeaAction,
@@ -108,7 +109,10 @@ export function BoardClient({
             {board.description ? ` · ${board.description}` : ""}
           </p>
         </div>
-        {canCreate && <Button onClick={openCreate}>Nova ideia</Button>}
+        <div className="flex items-center gap-2">
+          {can(role, "export:data") && <CsvExportLink href={`/api/export?type=ideas&id=${board.id}`} />}
+          {canCreate && <Button onClick={openCreate}>Nova ideia</Button>}
+        </div>
       </div>
 
       {error && (

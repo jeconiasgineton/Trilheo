@@ -15,6 +15,8 @@ Origem: recomendações de `docs/analise-mercado-gestao-projetos.md`. A regra qu
 
 ## Fase 1: exportação CSV
 
+> **Status:** implementada no working tree (ainda não commitada). Testes: 259 passando, incluindo isolamento entre organizações e permissão. Verificada no navegador: download pela lista de tarefas, status de erro (400, 404) e links presentes nas telas de board e de inovação.
+
 **Objetivo:** o comprador leva os dados para fora da ferramenta sem depender do suporte.
 
 **Escopo**

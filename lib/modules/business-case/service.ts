@@ -74,6 +74,40 @@ export function listBusinessCasesForIdea(organizationId: string, ideaId: string)
   });
 }
 
+/** Todos os business cases da organização, com o título da ideia de origem. Para exportação. */
+export function listBusinessCasesForOrganization(organizationId: string) {
+  return db.businessCase.findMany({
+    where: { organizationId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      horizonMonths: true,
+      capex: true,
+      opexMonthly: true,
+      benefitMonthly: true,
+      createdAt: true,
+      idea: { select: { title: true } },
+    },
+  });
+}
+
+/** Todos os registros de benefício da organização, com o título do business case. Para exportação. */
+export function listAllBenefitRecordsForOrganization(organizationId: string) {
+  return db.benefitRecord.findMany({
+    where: { organizationId },
+    orderBy: [{ businessCaseId: "asc" }, { period: "asc" }],
+    select: {
+      period: true,
+      plannedAmount: true,
+      actualAmount: true,
+      notes: true,
+      businessCase: { select: { title: true } },
+    },
+  });
+}
+
 export async function getBusinessCase(organizationId: string, id: string) {
   const bc = await db.businessCase.findFirst({ where: { id, organizationId }, select: APPROVAL_SELECT });
   if (!bc) notFound("Business Case");

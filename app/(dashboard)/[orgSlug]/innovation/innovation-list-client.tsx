@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { CsvExportLink } from "@/components/csv-export-link";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
@@ -100,6 +101,12 @@ export function InnovationListClient({
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {can(role, "export:data") && (
+            <>
+              <CsvExportLink href="/api/export?type=business-cases" label="Exportar business cases" />
+              <CsvExportLink href="/api/export?type=benefits" label="Exportar benefícios" />
+            </>
+          )}
           <Link
             href={`/${orgSlug}/innovation/pipelines`}
             className="text-sm text-primary hover:underline"

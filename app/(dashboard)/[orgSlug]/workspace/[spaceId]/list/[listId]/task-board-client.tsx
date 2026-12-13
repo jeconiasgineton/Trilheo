@@ -1,5 +1,6 @@
 "use client";
 
+import { CsvExportLink } from "@/components/csv-export-link";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,6 +38,7 @@ export function TaskBoardClient({
   canCreate,
   canDelete,
   canAssign,
+  canExport,
 }: {
   orgSlug: string;
   spaceId: string;
@@ -47,6 +49,7 @@ export function TaskBoardClient({
   canCreate: boolean;
   canDelete: boolean;
   canAssign: boolean;
+  canExport: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = useState<"kanban" | "list" | "gantt">("kanban");
@@ -144,6 +147,7 @@ export function TaskBoardClient({
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">{list.name}</h1>
         <div className="flex items-center gap-2">
+          {canExport && <CsvExportLink href={`/api/export?type=tasks&id=${list.id}`} />}
           <div className="flex rounded-md border border-border p-0.5">
             <button
               type="button"
