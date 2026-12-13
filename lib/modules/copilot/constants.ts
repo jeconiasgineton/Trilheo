@@ -1,10 +1,10 @@
 /**
- * Innovation Copilot (Fase 6) — IA contextual via Gemini. Plugado só
- * em Idea e Task nesta rodada (as duas entidades com página de
- * detalhe completa hoje). Project/A3/Meeting/Dashboard do roadmap
- * geral ainda não existem como funcionalidades — ver CONTEXTO.MD.
+ * Innovation Copilot — IA contextual via Gemini. Idea e Task desde a fase 6;
+ * BusinessCase, Benefit e Project na fase 12 (business case, benefício
+ * realizado e projeto/lista). Cada tipo usa só os dados do objeto aberto,
+ * filtrados pela organização da pessoa.
  */
-export const COPILOT_CONTEXT_TYPES = ["Idea", "Task"] as const;
+export const COPILOT_CONTEXT_TYPES = ["Idea", "Task", "BusinessCase", "Benefit", "Project"] as const;
 export type CopilotContextType = (typeof COPILOT_CONTEXT_TYPES)[number];
 
 export function isValidCopilotContextType(value: string): value is CopilotContextType {

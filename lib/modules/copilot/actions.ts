@@ -22,7 +22,7 @@ export async function askCopilotAction(formData: unknown): Promise<ActionResult<
   }
   try {
     requirePermission(session.user.role, "copilot:use");
-    const answer = await service.askCopilot(session.user.organizationId, parsed.data);
+    const answer = await service.askCopilot(session.user.organizationId, parsed.data, session.user.id);
     return { ok: true, data: answer };
   } catch (err) {
     if (err instanceof CopilotError) {

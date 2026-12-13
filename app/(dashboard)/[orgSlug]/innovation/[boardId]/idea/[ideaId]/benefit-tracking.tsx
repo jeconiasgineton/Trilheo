@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CopilotWidget } from "@/components/shared/copilot-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { listBenefitRecordsAction, recordBenefitAction } from "@/lib/modules/business-case/actions";
@@ -139,6 +140,7 @@ export function BenefitTracking({
           {saving ? "..." : "Registrar mês"}
         </Button>
       </div>
+      <div className="pt-1"><CopilotWidget inline contextType="Benefit" contextId={businessCaseId} title="Benefício" /></div>
     </div>
   );
 }

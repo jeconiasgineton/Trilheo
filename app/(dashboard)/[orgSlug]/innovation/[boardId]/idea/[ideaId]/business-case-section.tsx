@@ -17,6 +17,7 @@ import { can, type Role } from "@/lib/modules/permissions";
 import { BusinessCaseDialog } from "./business-case-dialog";
 import { ApprovalPanel } from "./approval-panel";
 import { BenefitTracking } from "./benefit-tracking";
+import { CopilotWidget } from "@/components/shared/copilot-widget";
 
 export type BusinessCaseItem = {
   id: string;
@@ -215,6 +216,7 @@ export function BusinessCaseSection({
                     </Link>
                   )}
                   <BenefitTracking businessCaseId={bc.id} plannedMonthly={bc.benefitMonthly} />
+                  <div className="pt-1"><CopilotWidget inline contextType="BusinessCase" contextId={bc.id} title={bc.title} /></div>
                 </div>
               )}
             </li>

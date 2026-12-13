@@ -18,6 +18,7 @@ export const ACTIVITY_ACTIONS = [
   "REJECTED",
   "BENEFIT_RECORDED",
   "PROJECT_CLOSED",
+  "COPILOT_QUERY",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

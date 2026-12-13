@@ -23,6 +23,7 @@ import { TaskDialog, type MemberOption, type TaskDetail } from "./task-dialog";
 import { GanttChart } from "./gantt-chart";
 import { CalendarChart } from "./calendar-chart";
 import { ProjectClosurePanel, type ProjectClosureData } from "./project-closure-panel";
+import { CopilotWidget } from "@/components/shared/copilot-widget";
 
 type ListSummary = {
   id: string;
@@ -196,6 +197,9 @@ export function TaskBoardClient({
 
       {closure && (
         <ProjectClosurePanel orgSlug={orgSlug} listId={list.id} closure={closure} canClose={canCloseProject} />
+      )}
+      {closure && (
+        <div className="pt-1"><CopilotWidget inline contextType="Project" contextId={list.id} title={list.name} /></div>
       )}
 
       {view === "list" && (

@@ -64,6 +64,8 @@ export function describeActivity(row: ActivityRow): string {
       return `${actor} reprovou o business case`;
     case "BENEFIT_RECORDED":
       return `${actor} registrou o benefício de ${formatPeriod(String(p.period ?? ""))}`;
+    case "COPILOT_QUERY":
+      return `${actor} consultou o Copilot sobre este business case`;
     case "PROJECT_CLOSED":
       return `${actor} encerrou o projeto com resultado ${OUTCOME_TEXT[String(p.outcome ?? "")] ?? "não informado"}`;
     default:

@@ -7,6 +7,14 @@ import type { CopilotContextType } from "@/lib/modules/copilot/constants";
 
 type Message = { role: "user" | "assistant"; text: string };
 
+const CONTEXT_COPY: Record<CopilotContextType, { object: string; data: string }> = {
+  Idea: { object: "esta ideia", data: "descrição, comentários, GUT, ferramentas de análise, Business Case" },
+  Task: { object: "esta task", data: "descrição, comentários, subtarefas" },
+  BusinessCase: { object: "este business case", data: "CAPEX, OPEX, benefício, ROI, payback e aprovações" },
+  Benefit: { object: "o benefício deste business case", data: "valores previstos e realizados mês a mês" },
+  Project: { object: "este projeto", data: "tarefas, progresso, prazos e encerramento" },
+};
+
 /**
  * Innovation Copilot (Fase 6) — widget flutuante, reusado em qualquer
  * página que tenha um objeto com contexto suficiente (hoje: Idea e
@@ -20,10 +28,13 @@ export function CopilotWidget({
   contextType,
   contextId,
   title,
+  inline = false,
 }: {
   contextType: CopilotContextType;
   contextId: string;
   title: string;
+  /** Dentro do fluxo da página (ao lado de um card), em vez de flutuante no canto. */
+  inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -54,15 +65,25 @@ export function CopilotWidget({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary/90"
+        className={
+          inline
+            ? "inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-primary hover:bg-muted"
+            : "fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary/90"
+        }
       >
-        ✨ Copilot
+        {inline ? "✨ Perguntar ao Copilot" : "✨ Copilot"}
       </button>
     );
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex h-[28rem] w-80 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl sm:w-96">
+    <div
+      className={
+        inline
+          ? "flex h-[26rem] w-full flex-col overflow-hidden rounded-lg border border-border bg-background"
+          : "fixed bottom-5 right-5 z-40 flex h-[28rem] w-80 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl sm:w-96"
+      }
+    >
       <div className="flex items-center justify-between border-b border-border bg-muted/50 px-3 py-2">
         <div>
           <p className="text-sm font-semibold">✨ Innovation Copilot</p>
@@ -76,8 +97,8 @@ export function CopilotWidget({
       <div className="flex-1 space-y-2 overflow-y-auto p-3">
         {messages.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            Pergunte algo sobre {contextType === "Idea" ? "esta ideia" : "esta task"} — o Copilot responde com base
-            nos dados reais (descrição, comentários, {contextType === "Idea" ? "GUT, ferramentas de análise, Business Case" : "subtarefas"}...).
+            Pergunte algo sobre {CONTEXT_COPY[contextType].object} — o Copilot responde com base nos dados reais (
+            {CONTEXT_COPY[contextType].data}).
           </p>
         )}
         {messages.map((m, i) => (
