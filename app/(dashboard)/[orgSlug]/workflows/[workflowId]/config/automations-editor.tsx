@@ -184,11 +184,14 @@ function NewAutomationForm({
   const template = stageTemplates.find((t) => t.id === templateId);
   const fields = (template?.fields ?? []).filter((f) => OPS_BY_FIELD_TYPE[f.type]);
   const field = fields.find((f) => f.id === fieldId);
+  // Todos os operadores do tipo do campo aparecem. Os de comparação pedem um valor
+  // a comparar ou outro campo; os de presença (tem valor / não tem valor) não pedem nada.
   const typeOps = field ? OPS_BY_FIELD_TYPE[field.type] ?? [] : [];
-  // Sem valor nem outro campo para comparar, o gatilho só verifica presença.
+  const effectiveOp: FieldOp = typeOps.includes(op) ? op : (typeOps[0] ?? "filled");
+  const needsTarget = isCompareOp(effectiveOp);
   const compareReady = value !== "" || otherFieldId !== "";
-  const allowedOps = typeOps.filter((o) => (compareReady ? isCompareOp(o) : !isCompareOp(o)));
-  const effectiveOp: FieldOp = allowedOps.includes(op) ? op : (allowedOps[0] ?? "filled");
+  const triggerReady =
+    triggerType !== "FIELD_VALUE" || (field !== undefined && (!needsTarget || compareReady));
   const otherChoices = field ? fields.filter((f) => f.id !== field.id && f.type === field.type) : [];
   const actionReady =
     actionType === "MOVE_CASE" ? targetStageId !== "" : actionType === "NOTIFY" ? groupId !== "" : true;
@@ -290,14 +293,14 @@ function NewAutomationForm({
               <label className="text-xs">
                 Verificar se o campo
                 <select className={inputClass + " mt-1 w-full"} value={effectiveOp} onChange={(e) => setOp(e.target.value as FieldOp)}>
-                  {allowedOps.map((o) => (
+                  {typeOps.map((o) => (
                     <option key={o} value={o}>{OP_LABEL[o]}</option>
                   ))}
                 </select>
               </label>
-              {VALUE_TYPES.includes(field.type) && (
+              {needsTarget && VALUE_TYPES.includes(field.type) && (
                 <label className="text-xs">
-                  Comparar com valor
+                  Valor a comparar
                   {field.type === "YES_NO" && (
                     <select className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => { setValue(e.target.value); setOtherFieldId(""); }}>
                       <option value="">—</option>
@@ -324,9 +327,9 @@ function NewAutomationForm({
                   )}
                 </label>
               )}
-              {otherChoices.length > 0 && (
+              {needsTarget && otherChoices.length > 0 && (
                 <label className="text-xs">
-                  Ou comparar com outro campo
+                  Ou campo comparativo
                   <select className={inputClass + " mt-1 w-full"} value={otherFieldId} onChange={(e) => { setOtherFieldId(e.target.value); setValue(""); }}>
                     <option value="">—</option>
                     {otherChoices.map((f) => (
@@ -339,9 +342,11 @@ function NewAutomationForm({
           )}
           {field && (
             <p className="text-[11px] text-muted-foreground">
-              {compareReady
-                ? "Comparando com o valor ou campo escolhido."
-                : "Sem valor nem campo de comparação: a regra só verifica se o campo tem valor ou está vazio."}
+              {!needsTarget
+                ? "Verifica só se o campo tem valor ou está vazio."
+                : compareReady
+                  ? "Compara com o valor digitado ou com o campo escolhido."
+                  : "Digite o valor a comparar ou escolha um campo comparativo."}
             </p>
           )}
         </div>
@@ -400,7 +405,7 @@ function NewAutomationForm({
 
       <button
         type="submit"
-        disabled={busy || !name.trim() || !actionReady}
+        disabled={busy || !name.trim() || !actionReady || !triggerReady}
         className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
       >
         Criar automação
