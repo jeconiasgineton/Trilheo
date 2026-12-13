@@ -268,14 +268,14 @@ model Task {
   recurrence     Json?
   // Id da próxima ocorrência já gerada a partir desta. Evita duplicata ao concluir de novo.
   recurrenceSpawnedId String?
-  // Fases unificadas (F1): fase atual da tarefa. `status` segue espelhando a fase enquanto a transição durar.
-  phaseId        String?
+  // Fase atual da tarefa (fonte de verdade). `status` espelha a fase para API, exportação e webhooks.
+  phaseId        String
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   list         List         @relation(fields: [listId], references: [id], onDelete: Cascade)
-  phase        PipelinePhase? @relation(fields: [phaseId], references: [id], onDelete: Restrict)
+  phase        PipelinePhase @relation(fields: [phaseId], references: [id], onDelete: Restrict)
   assignee     User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
 
   // Subtarefas via self-relation. onDelete: Cascade => excluir uma

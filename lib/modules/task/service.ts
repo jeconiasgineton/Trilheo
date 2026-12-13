@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/modules/notification/service";
 import { enqueueWebhookEvent } from "@/lib/modules/webhook/service";
+import { resolveTaskPhase } from "@/lib/modules/phase/service";
+import { statusForPhase } from "@/lib/modules/phase/task-phases";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import { DEFAULT_TASK_STATUS } from "./constants";
 import {
@@ -116,14 +118,20 @@ export async function createTask(organizationId: string, input: CreateTaskInput)
   });
 
   return db.$transaction(async (tx) => {
+    const phase = await resolveTaskPhase(tx, organizationId, input.listId, {
+      phaseId: input.phaseId,
+      status: input.status,
+      fallback: DEFAULT_TASK_STATUS,
+    });
     const task = await tx.task.create({
       data: {
         organizationId,
         listId: input.listId,
+        phaseId: phase.id,
         parentTaskId: input.parentTaskId ?? null,
         title: input.title,
         description: input.description ?? null,
-        status: input.status ?? DEFAULT_TASK_STATUS,
+        status: statusForPhase(phase.semantic),
         priority: input.priority ?? null,
         assigneeId: input.assigneeId ?? null,
         dueDate: input.dueDate ? new Date(input.dueDate) : null,
@@ -152,7 +160,7 @@ export async function updateTask(
 ) {
   const existing = await db.task.findFirst({
     where: { id, organizationId },
-    select: { listId: true, title: true, assigneeId: true, status: true },
+    select: { listId: true, title: true, assigneeId: true, status: true, phaseId: true },
   });
   if (!existing) notFound("Task");
 
@@ -161,9 +169,18 @@ export async function updateTask(
   }
 
   return db.$transaction(async (tx) => {
-    const updated = await writeTaskUpdate(tx, organizationId, id, input);
+    const phase =
+      input.status !== undefined || input.phaseId !== undefined
+        ? await resolveTaskPhase(tx, organizationId, existing.listId, {
+            phaseId: input.phaseId,
+            status: input.status,
+          })
+        : null;
+    const wasDone = await isDonePhase(tx, existing.phaseId, existing.status);
+    const nowDone = phase ? phase.isFinal : wasDone;
+    const updated = await writeTaskUpdate(tx, organizationId, id, input, phase);
     // Fase 7: concluir uma tarefa recorrente cria a próxima ocorrência.
-    if (input.status === "done" && existing.status !== "done") {
+    if (nowDone && !wasDone) {
       await spawnNextOccurrence(tx, organizationId, updated);
       await enqueueWebhookEvent(tx, organizationId, "task.completed", taskEventData(updated));
     }
@@ -186,18 +203,30 @@ export async function updateTask(
   });
 }
 
+/** A tarefa está numa fase de conclusão? Tarefas antigas sem fase usam o status. */
+async function isDonePhase(
+  tx: Prisma.TransactionClient,
+  phaseId: string | null,
+  status: string,
+): Promise<boolean> {
+  if (!phaseId) return status === "done";
+  const phase = await tx.pipelinePhase.findUnique({ where: { id: phaseId }, select: { isFinal: true } });
+  return phase ? phase.isFinal : status === "done";
+}
+
 async function writeTaskUpdate(
   tx: Prisma.TransactionClient,
   organizationId: string,
   id: string,
   input: UpdateTaskInput,
+  phase: { id: string; semantic: string } | null = null,
 ) {
   const { count } = await tx.task.updateMany({
     where: { id, organizationId },
     data: {
       ...(input.title !== undefined && { title: input.title }),
       ...(input.description !== undefined && { description: input.description }),
-      ...(input.status !== undefined && { status: input.status }),
+      ...(phase && { phaseId: phase.id, status: statusForPhase(phase.semantic) }),
       ...(input.priority !== undefined && { priority: input.priority }),
       ...(input.assigneeId !== undefined && { assigneeId: input.assigneeId }),
       ...(input.dueDate !== undefined && {
@@ -241,15 +270,29 @@ export async function moveTaskDates(
 }
 
 /** Mover card entre colunas do Kanban — só muda `status`. */
-export async function moveTask(organizationId: string, id: string, status: string) {
+/**
+ * Move a tarefa de fase. Aceita o status (compatível com API e testes antigos)
+ * ou a fase explícita. Entrar numa fase de conclusão dispara recorrência e webhook.
+ */
+export async function moveTask(
+  organizationId: string,
+  id: string,
+  target: string | { status?: string; phaseId?: string },
+) {
+  const input = typeof target === "string" ? { status: target } : target;
   return db.$transaction(async (tx) => {
     const previous = await tx.task.findFirst({
       where: { id, organizationId },
-      select: { status: true },
+      select: { status: true, phaseId: true, listId: true },
     });
     if (!previous) notFound("Task");
-    await tx.task.updateMany({ where: { id, organizationId }, data: { status } });
-    if (status === "done" && previous.status !== "done") {
+    const phase = await resolveTaskPhase(tx, organizationId, previous.listId, input);
+    const wasDone = await isDonePhase(tx, previous.phaseId, previous.status);
+    await tx.task.updateMany({
+      where: { id, organizationId },
+      data: { phaseId: phase.id, status: statusForPhase(phase.semantic) },
+    });
+    if (phase.isFinal && !wasDone) {
       const row = await tx.task.findUniqueOrThrow({ where: { id } });
       await spawnNextOccurrence(tx, organizationId, row);
       await enqueueWebhookEvent(tx, organizationId, "task.completed", taskEventData(row));
@@ -317,6 +360,10 @@ async function spawnNextOccurrence(
     select: { order: true },
   });
 
+  const spawnPhase = await resolveTaskPhase(tx, organizationId, task.listId, {
+    status: "todo",
+    fallback: "todo",
+  });
   await tx.task.create({
     data: {
       id: nextId,
@@ -325,7 +372,8 @@ async function spawnNextOccurrence(
       parentTaskId: task.parentTaskId,
       title: task.title,
       description: task.description,
-      status: "todo",
+      phaseId: spawnPhase.id,
+      status: statusForPhase(spawnPhase.semantic),
       priority: task.priority,
       assigneeId: task.assigneeId,
       dueDate: new Date(`${nextKey}T00:00:00.000Z`),

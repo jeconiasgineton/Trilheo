@@ -17,6 +17,7 @@ export const recurrenceSchema = z.object({
 export const createTaskSchema = z.object({
   listId: idSchema,
   parentTaskId: idSchema.optional(),
+  phaseId: idSchema.optional(),
   title: z
     .string()
     .min(2, "O título precisa ter pelo menos 2 caracteres.")
@@ -34,6 +35,7 @@ export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
 export const updateTaskSchema = z.object({
   id: idSchema,
+  phaseId: idSchema.optional(),
   title: z.string().min(2).max(200).optional(),
   description: z.string().max(10000).nullable().optional(),
   status: statusEnum.optional(),
@@ -61,10 +63,15 @@ export const moveTaskDatesSchema = z.object({
 });
 export type MoveTaskDatesInput = z.infer<typeof moveTaskDatesSchema>;
 
-export const moveTaskSchema = z.object({
-  id: idSchema,
-  status: statusEnum,
-});
+export const moveTaskSchema = z
+  .object({
+    id: idSchema,
+    status: statusEnum.optional(),
+    phaseId: idSchema.optional(),
+  })
+  .refine((v) => v.status !== undefined || v.phaseId !== undefined, {
+    message: "Informe a fase ou o status de destino.",
+  });
 export type MoveTaskInput = z.infer<typeof moveTaskSchema>;
 
 export const reorderTasksSchema = z.object({

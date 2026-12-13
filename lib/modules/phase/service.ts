@@ -81,22 +81,19 @@ export async function getTaskPipelineForList(
     where: { pipelineId, organizationId },
     orderBy: { order: "asc" },
   });
-  const counts = await db.task.groupBy({
-    by: ["phaseId"],
-    where: { listId, organizationId, phaseId: { not: null } },
-    _count: { _all: true },
-  });
-  const countByPhase = new Map(counts.map((c) => [c.phaseId, c._count._all]));
+  const counts = await Promise.all(
+    phases.map((p) => db.task.count({ where: { organizationId, listId, phaseId: p.id } })),
+  );
   return {
     pipelineId,
-    phases: phases.map((p) => ({
+    phases: phases.map((p, i) => ({
       id: p.id,
       name: p.name,
       order: p.order,
       color: p.color,
       semantic: p.semantic,
       isFinal: p.isFinal,
-      itemCount: countByPhase.get(p.id) ?? 0,
+      itemCount: counts[i],
     })),
   };
 }
@@ -264,4 +261,47 @@ export async function listTaskPhaseTargets(organizationId: string, pipelineId: s
     orderBy: { order: "asc" },
     select: { id: true, name: true },
   });
+}
+
+/**
+ * Fase de destino de uma tarefa. Ordem: `phaseId` explícito (tem que ser da
+ * lista); senão, a fase com o mesmo semantic do `status`; senão, o `fallback`;
+ * senão, a primeira fase aberta. A última regra evita quebrar quem ainda manda
+ * um status que a lista não tem mais (ex.: "review" depois de excluir a fase).
+ */
+export async function resolveTaskPhase(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  listId: string,
+  input: { phaseId?: string | null; status?: string | null; fallback?: string },
+) {
+  const list = await tx.list.findFirst({
+    where: { id: listId, organizationId },
+    select: { id: true, name: true, pipelineId: true },
+  });
+  if (!list) throw new PhaseError("Lista não encontrada.", "NOT_FOUND");
+  const pipelineId =
+    list.pipelineId ?? (await createTaskPipelineForList(tx, organizationId, list.id, list.name));
+
+  if (input.phaseId) {
+    const explicit = await tx.pipelinePhase.findFirst({
+      where: { id: input.phaseId, organizationId, pipelineId },
+    });
+    if (!explicit) throw new PhaseError("A fase não pertence a esta lista.", "INVALID_TARGET");
+    return explicit;
+  }
+
+  const phases = await tx.pipelinePhase.findMany({
+    where: { pipelineId, organizationId },
+    orderBy: { order: "asc" },
+  });
+  if (phases.length === 0) throw new PhaseError("A lista não tem fases.", "NOT_FOUND");
+  const bySemantic = (value?: string | null) =>
+    value ? phases.find((p) => p.semantic === value) : undefined;
+  return (
+    bySemantic(input.status) ??
+    bySemantic(input.fallback) ??
+    phases.find((p) => !p.isFinal) ??
+    phases[0]
+  );
 }

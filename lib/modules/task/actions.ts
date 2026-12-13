@@ -89,7 +89,10 @@ export async function moveTaskAction(formData: unknown) {
   }
   return withSession(({ organizationId, role }) => {
     requirePermission(role, "task:update");
-    return dispatchAfter(organizationId, service.moveTask(organizationId, parsed.data.id, parsed.data.status));
+    return dispatchAfter(organizationId, service.moveTask(organizationId, parsed.data.id, {
+      status: parsed.data.status,
+      phaseId: parsed.data.phaseId,
+    }));
   });
 }
 
