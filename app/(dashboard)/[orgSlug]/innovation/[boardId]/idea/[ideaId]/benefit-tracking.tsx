@@ -73,9 +73,9 @@ export function BenefitTracking({
       {error && <p className="text-xs text-destructive">{error}</p>}
 
       {records && records.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="trilheo-table overflow-x-auto rounded-md border border-border bg-card">
           <table className="w-full text-xs">
-            <thead className="bg-muted/50 text-left text-[10px] uppercase text-muted-foreground">
+            <thead className="bg-muted/60 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-2 py-1">Período</th>
                 <th className="px-2 py-1">Previsto</th>
@@ -85,7 +85,7 @@ export function BenefitTracking({
             </thead>
             <tbody>
               {records.map((r) => (
-                <tr key={r.id} className="border-t border-border/60">
+                <tr key={r.id} className="border-t border-border/60 transition-colors hover:bg-accent/50">
                   <td className="px-2 py-1">
                     {new Date(r.period).toLocaleDateString("pt-BR", {
                       month: "short",
@@ -117,7 +117,7 @@ export function BenefitTracking({
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+            className="h-9 rounded-md border border-input bg-card px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
         <div>

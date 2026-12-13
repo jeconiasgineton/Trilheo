@@ -97,7 +97,7 @@ export function AutomationsEditor({ workflowId, stages, templates, groups, autom
 
   return (
     <section className="space-y-4">
-      <h2 className="font-semibold">Automações</h2>
+      <h2 className="trilheo-heading font-semibold">Automações</h2>
       <p className="text-xs text-muted-foreground">
         Regras que rodam sozinhas quando um envio ou uma entrada em etapa acontece. Uma automação nunca volta casos
         nem pula etapas sem a permissão do workflow, e não move um caso sem os formulários obrigatórios da etapa.
@@ -114,7 +114,7 @@ export function AutomationsEditor({ workflowId, stages, templates, groups, autom
       />
 
       {error && (
-        <p role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       )}
@@ -122,7 +122,7 @@ export function AutomationsEditor({ workflowId, stages, templates, groups, autom
       {automations.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma automação ainda.</p>}
       <ul className="space-y-2">
         {automations.map((a) => (
-          <li key={a.id} className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
+          <li key={a.id} className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm shadow-sm">
             <div className="flex-1 space-y-1">
               <p className="font-medium">{a.name}</p>
               <p className="text-xs text-muted-foreground">{describe(a)}</p>
@@ -190,7 +190,7 @@ function buildConditionValue(field: Field, raw: string): string | number | boole
   return raw;
 }
 
-const inputClassName = "rounded-md border border-input bg-background px-2 py-1 text-sm";
+const inputClassName = "rounded-md border border-input bg-card px-2.5 py-1.5 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Uma condição: campo, operador, e valor a comparar ou outro campo (só para operadores de comparação). */
 function ConditionRow({
@@ -213,7 +213,7 @@ function ConditionRow({
   const otherChoices = field ? fields.filter((f) => f.id !== field.id && f.type === field.type) : [];
 
   return (
-    <div className="space-y-2 rounded-md border border-border p-2">
+    <div className="space-y-2 rounded-md border border-border bg-card p-2.5">
       <div className="flex items-center justify-between">
         <p className="text-[11px] text-muted-foreground">Condição {index + 1}</p>
         {onRemove && (
@@ -372,7 +372,7 @@ function NewAutomationForm({
 
   return (
     <form
-      className="space-y-3 rounded-lg border border-dashed border-border p-3"
+      className="space-y-3 rounded-lg border border-dashed border-border bg-muted/30 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -528,7 +528,7 @@ function NewAutomationForm({
       <button
         type="submit"
         disabled={busy || !name.trim() || !actionReady || !triggerReady}
-        className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
+        className="rounded-md border border-border bg-card px-3 py-2 text-sm font-medium shadow-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 min-h-10"
       >
         Criar automação
       </button>

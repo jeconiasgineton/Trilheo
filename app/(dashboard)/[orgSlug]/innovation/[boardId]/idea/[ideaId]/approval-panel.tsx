@@ -151,7 +151,7 @@ export function ApprovalPanel({
       )}
 
       {approvingAdmin && (
-        <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+        <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
           <p className="text-xs font-medium">Onde criar o Projeto (List)?</p>
           {!folders ? (
             <p className="text-xs text-muted-foreground">Carregando pastas...</p>
@@ -182,7 +182,7 @@ export function ApprovalPanel({
       )}
 
       {rejecting && (
-        <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+        <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
           <Textarea
             placeholder="Motivo da reprovação"
             value={reason}

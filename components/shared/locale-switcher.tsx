@@ -25,7 +25,7 @@ export function LocaleSwitcher() {
   return (
     <Select
       aria-label={t("locale.label")}
-      className="h-8 w-auto text-xs"
+      className="w-auto text-xs"
       value={value}
       disabled={pending}
       onChange={(e) => handleChange(e.target.value)}

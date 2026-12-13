@@ -29,9 +29,9 @@ export default async function BuscaPage({
   const total = groups.reduce((sum, g) => sum + g.items.length, 0);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Busca</h1>
+        <h1 className="trilheo-heading text-2xl font-semibold">Busca</h1>
         <p className="text-sm text-muted-foreground">
           Procure tarefas, ideias, business cases e encerramentos pelo título ou pelo texto das lições.
         </p>
@@ -48,10 +48,10 @@ export default async function BuscaPage({
           defaultValue={q}
           maxLength={SEARCH_MAX_CHARS}
           placeholder="Digite pelo menos 2 letras"
-          className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           autoFocus
         />
-        <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+        <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Buscar
         </button>
       </form>
@@ -67,13 +67,13 @@ export default async function BuscaPage({
 
       {groups.map((group) => (
         <section key={group.type} className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground">
+          <h2 className="trilheo-heading text-sm font-semibold text-muted-foreground">
             {group.label} ({group.items.length})
           </h2>
-          <ul className="divide-y divide-border rounded-md border border-border bg-card">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card shadow-sm">
             {group.items.map((item) => (
               <li key={`${group.type}-${item.id}`}>
-                <Link href={item.href} className="block px-4 py-3 hover:bg-muted">
+                <Link href={item.href} className="block px-4 py-3 transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                   <span className="block font-medium">{item.title}</span>
                   <span className="block text-xs text-muted-foreground">{item.subtitle}</span>
                 </Link>

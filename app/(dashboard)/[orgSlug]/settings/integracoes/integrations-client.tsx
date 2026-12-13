@@ -23,7 +23,7 @@ const WEBHOOK_EVENT_OPTIONS = [
 ];
 
 const SELECT_CLASS =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+  "h-10 rounded-md border border-input bg-card px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 type KeyRow = {
   id: string;
@@ -110,9 +110,9 @@ export function IntegrationsClient({
   }
 
   return (
-    <div className="space-y-10">
+    <div className="trilheo-page space-y-10">
       <header>
-        <h1 className="text-2xl font-semibold">Integrações</h1>
+        <h1 className="trilheo-heading text-2xl font-semibold">Integrações</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Chaves de API para ler e criar dados, e webhooks para receber eventos do Trilheo.
         </p>
@@ -125,7 +125,7 @@ export function IntegrationsClient({
       )}
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Chaves de API</h2>
+        <h2 className="trilheo-heading text-lg font-semibold">Chaves de API</h2>
         <p className="text-sm text-muted-foreground">
           Envie a chave no cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>. Endpoints: <code>GET /api/v1/tasks?listId=…</code>, <code>POST /api/v1/tasks</code> e <code>GET /api/v1/business-cases</code>. Limite de 60 requisições por minuto por chave.
         </p>
@@ -133,7 +133,7 @@ export function IntegrationsClient({
         {newKey && (
           <div className="rounded-md border border-primary/40 bg-primary/5 p-4 space-y-2">
             <p className="text-sm font-medium">Copie a chave agora. Ela não será mostrada de novo.</p>
-            <code className="block break-all rounded bg-background px-3 py-2 text-sm">{newKey}</code>
+            <code className="block break-all rounded bg-muted px-3 py-2 text-sm">{newKey}</code>
             <Button type="button" variant="outline" size="sm" onClick={() => setNewKey(null)}>
               Já copiei
             </Button>
@@ -158,7 +158,7 @@ export function IntegrationsClient({
         {keys.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma chave criada.</p>
         ) : (
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
             {keys.map((k) => (
               <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <div>
@@ -193,7 +193,7 @@ export function IntegrationsClient({
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Webhooks</h2>
+        <h2 className="trilheo-heading text-lg font-semibold">Webhooks</h2>
         <p className="text-sm text-muted-foreground">
           Cada entrega é um POST em JSON, assinado com o cabeçalho <code>Trilheo-Signature</code> (<code>t=…,v1=…</code>, HMAC-SHA256 com o segredo do endpoint sobre <code>t.corpo</code>). Só HTTPS, e redirecionamentos não são seguidos.
         </p>
@@ -201,7 +201,7 @@ export function IntegrationsClient({
         {newSecret && (
           <div className="rounded-md border border-primary/40 bg-primary/5 p-4 space-y-2">
             <p className="text-sm font-medium">Segredo de {newSecret.url}. Copie agora; ele não será mostrado de novo.</p>
-            <code className="block break-all rounded bg-background px-3 py-2 text-sm">{newSecret.secret}</code>
+            <code className="block break-all rounded bg-muted px-3 py-2 text-sm">{newSecret.secret}</code>
             <Button type="button" variant="outline" size="sm" onClick={() => setNewSecret(null)}>
               Já copiei
             </Button>
@@ -230,7 +230,7 @@ export function IntegrationsClient({
         {endpoints.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhum webhook cadastrado.</p>
         ) : (
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
             {endpoints.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <div className="min-w-0">

@@ -40,15 +40,15 @@ export default async function KnowledgePage({
   const hasFilter = Boolean(q || tipo || board);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-5xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Conhecimento</h1>
+        <h1 className="trilheo-heading text-2xl font-semibold">Conhecimento</h1>
         <p className="text-sm text-muted-foreground">
           Lições aprendidas dos projetos encerrados. Use a busca para ver o que já funcionou ou não em projetos parecidos.
         </p>
       </div>
 
-      <form method="GET" className="grid gap-3 rounded-md border border-border bg-card p-4 md:grid-cols-[2fr_1fr_auto]">
+      <form method="GET" className="grid gap-3 rounded-lg border border-border bg-card p-4 shadow-sm md:grid-cols-[2fr_1fr_auto]">
         <div className="space-y-1">
           <label htmlFor="q" className="text-sm font-medium">Buscar</label>
           <Input id="q" name="q" defaultValue={q} placeholder="Texto nas lições ou no título do projeto" />
@@ -68,7 +68,7 @@ export default async function KnowledgePage({
           <input type="hidden" name="board" value={board} />
           <Button type="submit">Filtrar</Button>
           {hasFilter && (
-            <Link href={`/${params.orgSlug}/knowledge`} className="self-center text-sm text-primary hover:underline">
+            <Link href={`/${params.orgSlug}/knowledge`} className="self-center text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
               Limpar
             </Link>
           )}
@@ -76,7 +76,7 @@ export default async function KnowledgePage({
       </form>
 
       {items.length === 0 ? (
-        <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           {hasFilter
             ? "Nenhum encerramento encontrado com esses filtros."
             : "Nenhum projeto encerrado ainda. Quando um projeto tiver todas as tarefas concluídas, o gestor pode encerrá-lo na tela da lista."}
@@ -84,7 +84,7 @@ export default async function KnowledgePage({
       ) : (
         <ul className="space-y-4">
           {items.map((item) => (
-            <li key={item.id} className="space-y-3 rounded-md border border-border bg-card p-4">
+            <li key={item.id} className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded px-2 py-0.5 text-xs font-medium ${OUTCOME_CLASS[item.outcome] ?? ""}`}
@@ -92,9 +92,9 @@ export default async function KnowledgePage({
                   {isProjectOutcome(item.outcome) ? PROJECT_OUTCOME_LABELS[item.outcome] : item.outcome}
                 </span>
                 {item.problemType && (
-                  <span className="rounded bg-muted px-2 py-0.5 text-xs">{item.problemType}</span>
+                  <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">{item.problemType}</span>
                 )}
-                <h2 className="text-base font-semibold">{item.businessCase.title}</h2>
+                <h2 className="trilheo-heading text-base font-semibold">{item.businessCase.title}</h2>
               </div>
               <p className="text-xs text-muted-foreground">
                 Lista: {item.list.name} · Encerrado em {item.closedAt.toLocaleDateString("pt-BR")}
@@ -116,7 +116,7 @@ export default async function KnowledgePage({
               </dl>
               <Link
                 href={`/${params.orgSlug}/innovation/${item.businessCase.idea.boardId}/idea/${item.businessCase.idea.id}`}
-                className="text-sm text-primary hover:underline"
+                className="text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
               >
                 Ver ideia e business case
               </Link>

@@ -46,7 +46,7 @@ export function ProjectClosurePanel({
   if (closure.retrospective) {
     const r = closure.retrospective;
     return (
-      <section className="space-y-2 rounded-md border border-emerald-300 bg-emerald-50 p-4 text-sm dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="space-y-2 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm shadow-sm dark:border-emerald-800 dark:bg-emerald-950">
         <p className="font-semibold">
           Projeto encerrado: {PROJECT_OUTCOME_LABELS[r.outcome as keyof typeof PROJECT_OUTCOME_LABELS] ?? r.outcome}
         </p>
@@ -68,7 +68,7 @@ export function ProjectClosurePanel({
             <dd>{r.replicate}</dd>
           </div>
         </dl>
-        <a href={`/${orgSlug}/knowledge`} className="text-primary hover:underline">
+        <a href={`/${orgSlug}/knowledge`} className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
           Ver na página de conhecimento
         </a>
       </section>
@@ -107,7 +107,7 @@ export function ProjectClosurePanel({
   }
 
   return (
-    <section className="space-y-3 rounded-md border border-border bg-card p-4">
+    <section className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           Todas as tarefas estão concluídas. Registre o que aconteceu neste projeto para o time aprender com ele.
@@ -151,7 +151,7 @@ export function ProjectClosurePanel({
             <Textarea id="replicate" name="replicate" required minLength={3} maxLength={2000} rows={3} />
           </div>
           {error && (
-            <p role="alert" className="text-sm text-destructive md:col-span-2">
+            <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive md:col-span-2">
               {error}
             </p>
           )}

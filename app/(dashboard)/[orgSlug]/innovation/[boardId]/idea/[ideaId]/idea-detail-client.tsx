@@ -83,7 +83,7 @@ export function IdeaDetailClient({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-6">
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/innovation`} className="hover:underline">
           Inovação
@@ -96,9 +96,9 @@ export function IdeaDetailClient({
         <span className="text-foreground">{idea.title}</span>
       </div>
 
-      <div className="rounded-md border border-border bg-background p-5">
+      <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-xl font-semibold">{idea.title}</h1>
+          <h1 className="trilheo-heading text-xl font-semibold sm:text-2xl">{idea.title}</h1>
           {canUpdate && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               Editar

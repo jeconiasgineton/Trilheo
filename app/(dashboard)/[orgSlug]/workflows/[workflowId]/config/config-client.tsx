@@ -131,11 +131,11 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
     router.push(`/${orgSlug}/workflows`);
   }
 
-  const inputClass = "rounded-md border border-input bg-background px-2 py-1 text-sm";
-  const buttonClass = "rounded-md border border-border px-2 py-1 text-xs hover:bg-muted disabled:opacity-50";
+  const inputClass = "rounded-md border border-input bg-card px-2.5 py-1.5 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring";
+  const buttonClass = "rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium shadow-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 p-4">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-8 p-4 sm:p-6">
       {deleteTarget && (
         <PhaseDeleteDialog
           summary={deleteTarget.summary}
@@ -145,18 +145,18 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
         />
       )}
       <header>
-        <h1 className="text-xl font-semibold">Configurar: {workflow.name}</h1>
+        <h1 className="trilheo-heading text-xl font-semibold sm:text-2xl">Configurar: {workflow.name}</h1>
         {workflow.description && <p className="text-sm text-muted-foreground">{workflow.description}</p>}
       </header>
 
       {error && (
-        <p role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       )}
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Regras de movimento</h2>
+        <h2 className="trilheo-heading font-semibold">Regras de movimento</h2>
         {(
           [
             ["allowBackward", "Permitir voltar etapas (gestores e admins)"],
@@ -178,7 +178,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Campos do identificador</h2>
+        <h2 className="trilheo-heading font-semibold">Campos do identificador</h2>
         <p className="text-xs text-muted-foreground">
           Campos dos formulários da primeira etapa que formam a chave do caso (ex.: placa + data).
         </p>
@@ -201,7 +201,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-semibold">Etapas</h2>
+        <h2 className="trilheo-heading font-semibold">Etapas</h2>
         {stages.map((stage, index) => (
           <StageEditor
             key={stage.id}
@@ -254,7 +254,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
       </div>
 
       <section className="space-y-2 border-t border-border pt-4">
-        <button type="button" onClick={removeWorkflow} disabled={busy} className="text-sm text-destructive hover:underline">
+        <button type="button" onClick={removeWorkflow} disabled={busy} className="rounded-sm text-sm text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Excluir workflow
         </button>
       </section>
@@ -295,7 +295,7 @@ function StageEditor({
   const choices = availableTemplates.filter((t) => !assigned.has(t.id));
 
   return (
-    <div className="space-y-2 rounded-lg border border-border p-3">
+    <div className="space-y-2 rounded-lg border border-border bg-card p-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">{index + 1}.</span>
         <input

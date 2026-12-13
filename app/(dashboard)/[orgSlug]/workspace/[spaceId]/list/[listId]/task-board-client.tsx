@@ -137,7 +137,7 @@ export function TaskBoardClient({
   }, [tasks, statusFilter, priorityFilter, assigneeFilter]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="trilheo-page mx-auto max-w-5xl space-y-5">
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/workspace`} className="hover:underline">
           Workspace
@@ -152,34 +152,34 @@ export function TaskBoardClient({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{list.name}</h1>
+        <h1 className="trilheo-heading text-xl font-semibold sm:text-2xl">{list.name}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {canExport && <CsvExportLink href={`/api/export?type=tasks&id=${list.id}`} />}
-          <div className="flex rounded-md border border-border p-0.5">
+          <div className="flex rounded-md border border-border bg-muted/50 p-0.5">
             <button
               type="button"
-              className={`rounded px-3 py-1 text-sm ${view === "kanban" ? "bg-muted font-medium" : "text-muted-foreground"}`}
+              className={`rounded px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === "kanban" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => setView("kanban")}
             >
               Kanban
             </button>
             <button
               type="button"
-              className={`rounded px-3 py-1 text-sm ${view === "list" ? "bg-muted font-medium" : "text-muted-foreground"}`}
+              className={`rounded px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === "list" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => setView("list")}
             >
               Lista
             </button>
             <button
               type="button"
-              className={`rounded px-3 py-1 text-sm ${view === "gantt" ? "bg-muted font-medium" : "text-muted-foreground"}`}
+              className={`rounded px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === "gantt" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => setView("gantt")}
             >
               Gantt
             </button>
             <button
               type="button"
-              className={`rounded px-3 py-1 text-sm ${view === "calendar" ? "bg-muted font-medium" : "text-muted-foreground"}`}
+              className={`rounded px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === "calendar" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => setView("calendar")}
             >
               Calendário
@@ -258,9 +258,9 @@ export function TaskBoardClient({
       )}
 
       {view === "list" && (
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="trilheo-table overflow-x-auto rounded-md border border-border bg-card shadow-sm">
           <table className="w-full text-sm">
-            <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+            <thead className="border-b border-border bg-muted/60 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Título</th>
                 <th className="px-3 py-2">Status</th>
@@ -271,7 +271,7 @@ export function TaskBoardClient({
             </thead>
             <tbody>
               {filteredTasks.map((t, index) => (
-                <tr key={t.id} className="border-b border-border last:border-0 hover:bg-muted/30">
+                <tr key={t.id} className="border-b border-border transition-colors last:border-0 hover:bg-accent/50">
                   <td className="px-3 py-2">
                     <Link
                       href={`/${orgSlug}/workspace/${spaceId}/list/${list.id}/task/${t.id}`}
@@ -289,7 +289,7 @@ export function TaskBoardClient({
                     <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"
-                        className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                        className="rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
                         onClick={() => moveInList(tasks.findIndex((x) => x.id === t.id), -1)}
                         disabled={filtersActive || index === 0}
                         title={filtersActive ? "Remova os filtros para reordenar" : undefined}
@@ -298,7 +298,7 @@ export function TaskBoardClient({
                       </button>
                       <button
                         type="button"
-                        className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                        className="rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
                         onClick={() => moveInList(tasks.findIndex((x) => x.id === t.id), 1)}
                         disabled={filtersActive || index === filteredTasks.length - 1}
                         title={filtersActive ? "Remova os filtros para reordenar" : undefined}
@@ -308,7 +308,7 @@ export function TaskBoardClient({
                       {canDelete && (
                         <button
                           type="button"
-                          className="px-1 text-xs text-destructive hover:underline"
+                          className="rounded px-1.5 py-1 text-xs text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => handleDelete(t.id)}
                         >
                           Excluir

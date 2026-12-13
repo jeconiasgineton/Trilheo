@@ -79,7 +79,7 @@ export function WorkflowsListClient({
             <li key={w.id}>
               <Link
                 href={`/${orgSlug}/workflows/${w.id}`}
-                className="block rounded-lg border border-border bg-card px-4 py-3 hover:bg-muted shadow-sm trilheo-row"
+                className="block rounded-lg border border-border bg-card px-4 py-3 shadow-sm trilheo-row transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{w.name}</span>
@@ -98,8 +98,8 @@ export function WorkflowsListClient({
       )}
 
       {canManage && (
-        <form onSubmit={create} className="space-y-3 rounded-lg border border-border p-4">
-          <h2 className="text-sm font-semibold">Novo workflow</h2>
+        <form onSubmit={create} className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-sm">
+          <h2 className="trilheo-heading text-sm font-semibold">Novo workflow</h2>
           <Input placeholder="Nome (ex.: Portaria → Doca → Saída)" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input placeholder="Descrição (opcional)" value={description} onChange={(e) => setDescription(e.target.value)} />
           <fieldset className="space-y-2 text-sm">

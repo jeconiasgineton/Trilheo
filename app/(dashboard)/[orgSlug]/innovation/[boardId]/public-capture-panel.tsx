@@ -66,10 +66,10 @@ export function PublicCapturePanel({
   }
 
   return (
-    <section className="rounded-md border border-border bg-background p-4">
+    <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Captura pública (QR Code / formulário)</h2>
+          <h2 className="trilheo-heading text-sm font-semibold">Captura pública (QR Code / formulário)</h2>
           <p className="text-xs text-muted-foreground">
             Qualquer pessoa com o link ou QR envia uma ideia direto para este board, sem conta.
           </p>
@@ -97,7 +97,7 @@ export function PublicCapturePanel({
                 readOnly
                 value={publicUrl}
                 onFocus={(e) => e.target.select()}
-                className="flex-1 rounded-md border border-input bg-transparent px-2 py-1 text-xs"
+                className="flex-1 rounded-md border border-input bg-card px-2.5 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Button
                 type="button"

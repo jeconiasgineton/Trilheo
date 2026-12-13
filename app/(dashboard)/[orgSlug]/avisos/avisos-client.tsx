@@ -51,10 +51,10 @@ export function AvisosClient({ items }: { items: Item[] }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Avisos</h1>
+          <h1 className="trilheo-heading text-xl font-semibold sm:text-2xl">Avisos</h1>
           <p className="text-sm text-muted-foreground">
             {unread > 0 ? `${unread} não lido(s)` : "Tudo em dia"}
           </p>
@@ -73,11 +73,11 @@ export function AvisosClient({ items }: { items: Item[] }) {
       )}
 
       {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           Nenhum aviso ainda. Você verá aqui menções, atribuições e comentários nas suas tarefas.
         </p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border bg-card">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card shadow-sm">
           {items.map((item) => (
             <li
               key={item.id}

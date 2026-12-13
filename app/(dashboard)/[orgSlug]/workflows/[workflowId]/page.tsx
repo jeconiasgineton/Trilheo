@@ -24,7 +24,7 @@ export default async function WorkflowBoardPage({
   }
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="trilheo-page space-y-4 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <Link href={`/${params.orgSlug}/workflows`} className="text-sm text-muted-foreground hover:underline">
           ← Workflows
@@ -35,7 +35,7 @@ export default async function WorkflowBoardPage({
           </Link>
         )}
       </div>
-      <h1 className="text-xl font-semibold">{data.workflow.name}</h1>
+      <h1 className="trilheo-heading text-xl font-semibold sm:text-2xl">{data.workflow.name}</h1>
       <BoardClient
         orgSlug={params.orgSlug}
         workflowId={params.workflowId}

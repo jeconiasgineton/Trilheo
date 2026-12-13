@@ -76,19 +76,19 @@ export function ToolsSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Ferramentas de análise (Melhoria Contínua)</h2>
+        <h2 className="trilheo-heading font-semibold">Ferramentas de análise (Melhoria Contínua)</h2>
         {canCreate && (
           <div className="relative">
             <Button type="button" size="sm" onClick={() => setPickerOpen((v) => !v)}>
               Nova ferramenta
             </Button>
             {pickerOpen && (
-              <div className="absolute right-0 z-10 mt-1 w-72 rounded-md border border-border bg-background p-1 shadow-lg">
+              <div className="absolute right-0 z-10 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-1 shadow-dialog">
                 {TOOL_TYPES.map((t) => (
                   <button
                     key={t}
                     type="button"
-                    className="block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
+                    className="block w-full rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => openNew(t)}
                   >
                     <span className="font-medium">{TOOL_TYPE_LABELS[t]}</span>
@@ -105,7 +105,7 @@ export function ToolsSection({
         {tools.map((tool) => (
           <li
             key={tool.id}
-            className="cursor-pointer rounded-md border border-border bg-background p-3 hover:border-primary/40"
+            className="cursor-pointer rounded-lg border border-border bg-card p-3 shadow-sm transition-colors hover:border-primary/40"
             onClick={() => openExisting(tool)}
           >
             <div className="flex items-center justify-between">
@@ -123,7 +123,7 @@ export function ToolsSection({
           </li>
         ))}
         {tools.length === 0 && (
-          <li className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          <li className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
             Nenhuma ferramenta de análise ainda.
           </li>
         )}

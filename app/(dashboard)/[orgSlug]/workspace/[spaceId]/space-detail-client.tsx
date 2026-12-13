@@ -60,7 +60,7 @@ export function SpaceDetailClient({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-4xl space-y-6">
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/workspace`} className="hover:underline">
           Workspace
@@ -70,7 +70,7 @@ export function SpaceDetailClient({
         <span className="text-foreground">{space.name}</span>
       </div>
 
-      <h1 className="text-xl font-semibold">{space.name}</h1>
+      <h1 className="trilheo-heading text-xl font-semibold sm:text-2xl">{space.name}</h1>
 
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -80,12 +80,12 @@ export function SpaceDetailClient({
 
       <div className="space-y-4">
         {space.folders.map((folder, fIndex) => (
-          <section key={folder.id} className="rounded-md border border-border bg-background p-4">
+          <section key={folder.id} className="rounded-lg border border-border bg-card p-4 shadow-sm">
             <div className="flex items-center gap-2">
-              <h2 className="flex-1 font-semibold">{folder.name}</h2>
+              <h2 className="trilheo-heading flex-1 font-semibold">{folder.name}</h2>
               <button
                 type="button"
-                className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                className="rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
                 onClick={() => moveFolder(fIndex, -1)}
                 disabled={fIndex === 0}
                 title="Mover pasta para cima"
@@ -94,7 +94,7 @@ export function SpaceDetailClient({
               </button>
               <button
                 type="button"
-                className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                className="rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
                 onClick={() => moveFolder(fIndex, 1)}
                 disabled={fIndex === space.folders.length - 1}
                 title="Mover pasta para baixo"
@@ -107,17 +107,17 @@ export function SpaceDetailClient({
               {folder.lists.map((list, lIndex) => (
                 <li
                   key={list.id}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-accent/60"
                 >
                   <Link
                     href={`/${orgSlug}/workspace/${space.id}/list/${list.id}`}
-                    className="flex-1 text-sm hover:underline"
+                    className="flex-1 text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                   >
                     {list.name}
                   </Link>
                   <button
                     type="button"
-                    className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                    className="rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
                     onClick={() => moveList(folder, lIndex, -1)}
                     disabled={lIndex === 0}
                     title="Mover lista para cima"
@@ -126,7 +126,7 @@ export function SpaceDetailClient({
                   </button>
                   <button
                     type="button"
-                    className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                    className="rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
                     onClick={() => moveList(folder, lIndex, 1)}
                     disabled={lIndex === folder.lists.length - 1}
                     title="Mover lista para baixo"

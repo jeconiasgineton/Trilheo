@@ -56,7 +56,7 @@ export function TaskDetailClient({
   const [editing, setEditing] = useState(false);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-6">
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/workspace`} className="hover:underline">
           Workspace
@@ -73,9 +73,9 @@ export function TaskDetailClient({
         <span className="text-foreground">{task.title}</span>
       </div>
 
-      <div className="rounded-md border border-border bg-background p-5">
+      <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-xl font-semibold">{task.title}</h1>
+          <h1 className="trilheo-heading text-xl font-semibold sm:text-2xl">{task.title}</h1>
           {canUpdate && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               Editar
@@ -93,7 +93,7 @@ export function TaskDetailClient({
 
         {task.subtasks.length > 0 && (
           <div className="mt-4">
-            <h2 className="text-sm font-semibold">Subtarefas</h2>
+            <h2 className="trilheo-heading text-sm font-semibold">Subtarefas</h2>
             <ul className="mt-2 space-y-1">
               {task.subtasks.map((s) => (
                 <li key={s.id} className="flex items-center gap-2 text-sm">

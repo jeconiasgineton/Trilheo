@@ -106,7 +106,7 @@ export function BusinessCaseSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Business Case</h2>
+        <h2 className="trilheo-heading font-semibold">Business Case</h2>
         {canCreate && !hasOpenCase && (
           <Button type="button" size="sm" onClick={() => setCreating(true)}>
             Novo Business Case
@@ -126,7 +126,7 @@ export function BusinessCaseSection({
           const isOwner = bc.createdById === currentUserId;
           const canEditThis = bc.status === "DRAFT" && (isOwner || can(role, "businesscase:delete"));
           return (
-            <li key={bc.id} className="rounded-md border border-border bg-background p-4">
+            <li key={bc.id} className="rounded-lg border border-border bg-card p-4 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
@@ -223,7 +223,7 @@ export function BusinessCaseSection({
           );
         })}
         {businessCases.length === 0 && (
-          <li className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          <li className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
             Nenhum Business Case ainda.
           </li>
         )}

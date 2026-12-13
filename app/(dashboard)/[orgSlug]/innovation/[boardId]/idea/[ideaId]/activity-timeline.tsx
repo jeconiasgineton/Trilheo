@@ -22,9 +22,9 @@ const DATE_FORMAT = new Intl.DateTimeFormat("pt-BR", {
 /** Linha do tempo da ideia: ações dela e dos business cases, do mais recente ao mais antigo. */
 export function ActivityTimeline({ events }: { events: ActivityItem[] }) {
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-5">
+    <section className="space-y-3 rounded-lg border border-border bg-card p-5 shadow-sm">
       <div>
-        <h2 className="font-semibold">Histórico</h2>
+        <h2 className="trilheo-heading font-semibold">Histórico</h2>
         <p className="text-xs text-muted-foreground">
           Quem fez o quê nesta ideia e nos business cases dela.
         </p>

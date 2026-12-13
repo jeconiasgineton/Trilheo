@@ -26,8 +26,8 @@ export default async function CasePage({
   if (view.workflow.id !== params.workflowId) notFound();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4">
-      <Link href={`/${params.orgSlug}/workflows/${params.workflowId}`} className="text-sm text-muted-foreground hover:underline">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+      <Link href={`/${params.orgSlug}/workflows/${params.workflowId}`} className="text-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
         ← {view.workflow.name}
       </Link>
       <CaseClient orgSlug={params.orgSlug} view={view} />

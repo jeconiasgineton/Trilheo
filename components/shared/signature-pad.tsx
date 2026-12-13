@@ -82,7 +82,7 @@ export function SignaturePad({
         ref={canvasRef}
         width={320}
         height={140}
-        className="w-full touch-none rounded-md border border-input bg-white"
+        className="w-full touch-none rounded-md border border-input bg-white shadow-inner"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

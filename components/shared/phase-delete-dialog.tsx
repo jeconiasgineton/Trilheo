@@ -47,7 +47,7 @@ export function PhaseDeleteDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/65 p-4"
       onClick={() => !busy && onCancel()}
     >
       <div
@@ -55,10 +55,10 @@ export function PhaseDeleteDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="w-full max-w-md space-y-4 rounded-lg bg-background p-5 shadow-lg"
+        className="w-full max-w-md space-y-4 rounded-lg bg-card p-5 shadow-dialog trilheo-dialog motion-safe:animate-surface-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 id={titleId} className="font-semibold">
+        <h3 id={titleId} className="trilheo-heading text-lg font-semibold">
           Excluir a fase &quot;{summary.phaseName}&quot;?
         </h3>
 

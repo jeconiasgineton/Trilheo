@@ -89,7 +89,7 @@ export function CopilotWidget({
           <p className="text-sm font-semibold">✨ Innovation Copilot</p>
           <p className="truncate text-[11px] text-muted-foreground">Sobre: {title}</p>
         </div>
-        <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setOpen(false)}>
+        <button type="button" className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setOpen(false)}>
           ✕
         </button>
       </div>
@@ -130,7 +130,7 @@ export function CopilotWidget({
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Pergunte algo..."
-          className="h-9 flex-1 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="h-10 flex-1 rounded-md border border-input bg-card px-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         <Button type="submit" size="sm" disabled={sending || !question.trim()}>
           Enviar

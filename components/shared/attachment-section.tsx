@@ -85,7 +85,7 @@ export function AttachmentSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="font-semibold">Anexos</h2>
+      <h2 className="trilheo-heading font-semibold">Anexos</h2>
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
@@ -95,9 +95,9 @@ export function AttachmentSection({
         {attachments.map((a) => (
           <li
             key={a.id}
-            className="flex items-center justify-between rounded-md border border-border bg-background px-3 py-2 text-sm"
+            className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-sm shadow-sm trilheo-row"
           >
-            <a href={a.url} target="_blank" rel="noreferrer" className="truncate hover:underline">
+            <a href={a.url} target="_blank" rel="noreferrer" className="truncate text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
               {a.filename}
             </a>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">

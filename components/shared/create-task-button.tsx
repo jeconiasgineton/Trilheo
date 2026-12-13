@@ -73,7 +73,7 @@ export function CreateTaskButton({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 p-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
       {error && <p className="w-full text-xs text-destructive">{error}</p>}
       {loading ? (
         <span className="text-xs text-muted-foreground">Carregando listas...</span>

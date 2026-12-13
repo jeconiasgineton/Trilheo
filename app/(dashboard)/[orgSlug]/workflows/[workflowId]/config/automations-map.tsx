@@ -26,7 +26,7 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
   none: "Não dispara",
 };
 
-const buttonClass = "rounded-md border border-border px-2 py-0.5 text-[11px] hover:bg-muted disabled:opacity-40";
+const buttonClass = "rounded-md border border-border bg-card px-2 py-1 text-[11px] font-medium shadow-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 
 /** Etapa onde a regra é avaliada (origem do gatilho). */
 function originOf(a: AutomationView): string | undefined {
@@ -72,13 +72,13 @@ export function AutomationsMap({
         {stages.map((stage) => {
           const rules = automations.filter((a) => originOf(a) === stage.id);
           return (
-            <div key={stage.id} className="w-64 shrink-0 space-y-2 rounded-lg border border-border bg-muted/30 p-2">
+            <div key={stage.id} className="w-64 shrink-0 space-y-2 rounded-lg border border-border bg-muted/40 p-2">
               <p className="text-xs font-medium">
                 {stage.name} <span className="text-muted-foreground">({rules.length})</span>
               </p>
               {rules.length === 0 && <p className="text-[11px] text-muted-foreground">Nenhuma regra nesta etapa.</p>}
               {rules.map((a, index) => (
-                <div key={a.id} className={"space-y-1.5 rounded-md border border-border bg-background p-2 " + (a.enabled ? "" : "opacity-60")}>
+                <div key={a.id} className={"space-y-1.5 rounded-md border border-border bg-card p-2 shadow-sm " + (a.enabled ? "" : "opacity-60")}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-xs font-medium">{a.name}</p>
                     {!a.enabled && <span className="shrink-0 text-[10px] text-muted-foreground">desligada</span>}
@@ -139,7 +139,7 @@ function SimulatePanel({ automationId, cases }: { automationId: string; cases: M
         <>
           <label className="block text-[11px]">
             Caso
-            <select className="mt-0.5 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" value={caseId} onChange={(e) => { setCaseId(e.target.value); setResult(null); }}>
+            <select className="mt-0.5 w-full rounded-md border border-input bg-card px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={caseId} onChange={(e) => { setCaseId(e.target.value); setResult(null); }}>
               {cases.map((c) => (
                 <option key={c.id} value={c.id}>
                   {(c.identifier ?? "caso sem identificação") + " · " + c.stageName}

@@ -67,7 +67,7 @@ export function CommentSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="font-semibold">Comentários</h2>
+      <h2 className="trilheo-heading font-semibold">Comentários</h2>
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
@@ -75,7 +75,7 @@ export function CommentSection({
       )}
       <ul className="space-y-3">
         {comments.map((c) => (
-          <li key={c.id} className="rounded-md border border-border bg-background p-3">
+          <li key={c.id} className="rounded-md border border-border bg-card p-3 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">{c.author.name ?? c.author.email}</span>
               {(c.authorId === currentUserId || canModerate) && (

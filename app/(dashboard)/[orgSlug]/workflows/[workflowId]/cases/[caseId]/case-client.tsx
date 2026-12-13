@@ -79,7 +79,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
+        <h1 className="trilheo-heading flex items-center gap-2 text-xl font-semibold">
           {view.case.flagColor && (
             <span className={`inline-block h-3 w-3 rounded-full ${FLAG_DOT[view.case.flagColor] ?? "bg-muted-foreground"}`} />
           )}
@@ -91,17 +91,17 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
       </header>
 
       {error && (
-        <p role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       )}
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Etapas</h2>
+        <h2 className="trilheo-heading font-semibold">Etapas</h2>
         {view.stages.map((stage) => (
           <div
             key={stage.id}
-            className={`space-y-2 rounded-lg border p-3 ${stage.status === "current" ? "border-primary" : "border-border"}`}
+            className={`space-y-2 rounded-lg border bg-card p-3 shadow-sm ${stage.status === "current" ? "border-primary ring-1 ring-primary/30" : "border-border"}`}
           >
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium">{stage.name}</span>
@@ -121,7 +121,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
                   {stage.status === "current" && !closed && (
                     <Link
                       href={`${base}/fill/${f.templateId}`}
-                      className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted"
+                      className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Preencher
                     </Link>
@@ -136,7 +136,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
 
       {!closed && (
         <section className="space-y-3">
-          <h2 className="font-semibold">Movimentar</h2>
+          <h2 className="trilheo-heading font-semibold">Movimentar</h2>
           {view.moves.length === 0 && <p className="text-sm text-muted-foreground">Nenhum movimento disponível para você.</p>}
           <div className="flex flex-wrap gap-2">
             {view.moves.map((m) => {
@@ -148,7 +148,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
                   disabled={busy || blocked}
                   title={blocked ? `Falta: ${m.blockedBy.join(", ")}` : undefined}
                   onClick={() => run(() => moveCaseAction({ caseId: view.case.id, targetStageId: m.targetStageId }) as Promise<Result>)}
-                  className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
+                  className="rounded-md border border-border bg-card px-3 py-2 text-sm font-medium shadow-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 min-h-10"
                 >
                   {MOVE_LABEL[m.kind]} {m.targetName}
                 </button>
@@ -165,7 +165,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
               type="button"
               disabled={busy}
               onClick={() => run(() => completeCaseAction({ caseId: view.case.id }) as Promise<Result>)}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 min-h-10"
             >
               Concluir caso
             </button>
@@ -177,7 +177,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
       )}
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Histórico de envios</h2>
+        <h2 className="trilheo-heading font-semibold">Histórico de envios</h2>
         {view.submissions.length === 0 && <p className="text-sm text-muted-foreground">Nenhum envio ainda.</p>}
         <ul className="space-y-1 text-sm">
           {view.submissions.map((s) => (
@@ -190,7 +190,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Automações</h2>
+        <h2 className="trilheo-heading font-semibold">Automações</h2>
         {view.runs.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma automação executou neste caso.</p>}
         <ul className="space-y-1 text-sm">
           {view.runs.map((r) => (
@@ -206,7 +206,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Movimentações</h2>
+        <h2 className="trilheo-heading font-semibold">Movimentações</h2>
         <ul className="space-y-1 text-sm">
           {view.transitions.map((t) => (
             <li key={t.id}>
