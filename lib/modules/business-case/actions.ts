@@ -73,7 +73,7 @@ export async function updateBusinessCaseAction(formData: unknown) {
   return withSession(async ({ organizationId, role, id: userId }) => {
     requirePermission(role, "businesscase:update");
     await assertOwnerOrModerator(organizationId, role, userId, parsed.data.id);
-    return service.updateBusinessCase(organizationId, parsed.data.id, parsed.data);
+    return service.updateBusinessCase(organizationId, parsed.data.id, parsed.data, userId);
   });
 }
 
@@ -81,7 +81,7 @@ export async function submitBusinessCaseAction(id: string) {
   return withSession(async ({ organizationId, role, id: userId }) => {
     requirePermission(role, "businesscase:submit");
     await assertOwnerOrModerator(organizationId, role, userId, id);
-    return service.submitBusinessCase(organizationId, id);
+    return service.submitBusinessCase(organizationId, id, userId);
   });
 }
 

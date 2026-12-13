@@ -10,6 +10,7 @@ import { IdeaDialog } from "../../idea-dialog";
 import type { IdeaItem } from "../../idea-kanban";
 import { ToolsSection, type ToolItem } from "./tools-section";
 import { BusinessCaseSection, type BusinessCaseItem } from "./business-case-section";
+import { ActivityTimeline, type ActivityItem } from "./activity-timeline";
 import { CopilotWidget } from "@/components/shared/copilot-widget";
 import type { Role } from "@/lib/modules/permissions";
 
@@ -36,6 +37,7 @@ export function IdeaDetailClient({
   initialAttachments,
   initialTools,
   initialBusinessCases,
+  activity,
   currentUserId,
   role,
   canUpdate,
@@ -50,6 +52,7 @@ export function IdeaDetailClient({
   initialAttachments: AttachmentItem[];
   initialTools: ToolItem[];
   initialBusinessCases: BusinessCaseItem[];
+  activity: ActivityItem[];
   currentUserId: string;
   role: Role;
   canUpdate: boolean;
@@ -141,6 +144,8 @@ export function IdeaDetailClient({
         role={role}
         currentUserId={currentUserId}
       />
+
+      <ActivityTimeline events={activity} />
 
       {editing && (
         <IdeaDialog

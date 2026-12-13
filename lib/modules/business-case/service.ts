@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { computeFinancials } from "./constants";
+import { recordActivity } from "../activity/service";
 import type {
   ApproveAdminInput,
   ApproveGestorInput,
@@ -120,20 +121,31 @@ export async function createBusinessCase(
   input: CreateBusinessCaseInput,
 ) {
   await assertIdeaInOrg(organizationId, input.ideaId);
-  return db.businessCase.create({
-    data: {
+  return db.$transaction(async (tx) => {
+    const created = await tx.businessCase.create({
+      data: {
+        organizationId,
+        createdById,
+        ideaId: input.ideaId,
+        title: input.title,
+        description: input.description ?? null,
+        capex: input.capex,
+        opexMonthly: input.opexMonthly,
+        benefitMonthly: input.benefitMonthly,
+        horizonMonths: input.horizonMonths,
+        status: "DRAFT",
+      },
+      select: APPROVAL_SELECT,
+    });
+    await recordActivity(tx, {
       organizationId,
-      createdById,
-      ideaId: input.ideaId,
-      title: input.title,
-      description: input.description ?? null,
-      capex: input.capex,
-      opexMonthly: input.opexMonthly,
-      benefitMonthly: input.benefitMonthly,
-      horizonMonths: input.horizonMonths,
-      status: "DRAFT",
-    },
-    select: APPROVAL_SELECT,
+      entityType: "BUSINESS_CASE",
+      entityId: created.id,
+      actorId: createdById,
+      action: "CREATED",
+      payload: { title: created.title },
+    });
+    return created;
   });
 }
 
@@ -150,32 +162,68 @@ export async function updateBusinessCase(
   organizationId: string,
   id: string,
   input: UpdateBusinessCaseInput,
+  actorId?: string | null,
 ) {
-  const existing = await getOwnStatus(organizationId, id);
-  if (existing.status !== "DRAFT") {
-    invalidStatus("Só é possível editar um Business Case em rascunho.");
-  }
-  const { count } = await db.businessCase.updateMany({
-    where: { id, organizationId },
-    data: {
-      ...(input.title !== undefined && { title: input.title }),
-      ...(input.description !== undefined && { description: input.description }),
-      ...(input.capex !== undefined && { capex: input.capex }),
-      ...(input.opexMonthly !== undefined && { opexMonthly: input.opexMonthly }),
-      ...(input.benefitMonthly !== undefined && { benefitMonthly: input.benefitMonthly }),
-      ...(input.horizonMonths !== undefined && { horizonMonths: input.horizonMonths }),
-    },
+  await db.$transaction(async (tx) => {
+    const existing = await tx.businessCase.findFirst({
+      where: { id, organizationId },
+      select: { status: true },
+    });
+    if (!existing) notFound("Business Case");
+    if (existing.status !== "DRAFT") {
+      invalidStatus("Só é possível editar um Business Case em rascunho.");
+    }
+    const changed = [
+      ...(input.title !== undefined ? ["title"] : []),
+      ...(input.description !== undefined ? ["description"] : []),
+      ...(input.capex !== undefined ? ["capex"] : []),
+      ...(input.opexMonthly !== undefined ? ["opexMonthly"] : []),
+      ...(input.benefitMonthly !== undefined ? ["benefitMonthly"] : []),
+      ...(input.horizonMonths !== undefined ? ["horizonMonths"] : []),
+    ];
+    const { count } = await tx.businessCase.updateMany({
+      where: { id, organizationId },
+      data: {
+        ...(input.title !== undefined && { title: input.title }),
+        ...(input.description !== undefined && { description: input.description }),
+        ...(input.capex !== undefined && { capex: input.capex }),
+        ...(input.opexMonthly !== undefined && { opexMonthly: input.opexMonthly }),
+        ...(input.benefitMonthly !== undefined && { benefitMonthly: input.benefitMonthly }),
+        ...(input.horizonMonths !== undefined && { horizonMonths: input.horizonMonths }),
+      },
+    });
+    if (count === 0) notFound("Business Case");
+    await recordActivity(tx, {
+      organizationId,
+      entityType: "BUSINESS_CASE",
+      entityId: id,
+      actorId: actorId ?? null,
+      action: "UPDATED",
+      payload: { fields: changed.join(",") },
+    });
   });
-  if (count === 0) notFound("Business Case");
   return getBusinessCase(organizationId, id);
 }
 
-export async function submitBusinessCase(organizationId: string, id: string) {
-  const existing = await getOwnStatus(organizationId, id);
-  if (existing.status !== "DRAFT") {
-    invalidStatus("Só é possível enviar para aprovação um Business Case em rascunho.");
-  }
-  await db.businessCase.update({ where: { id }, data: { status: "PENDING_GESTOR" } });
+export async function submitBusinessCase(organizationId: string, id: string, actorId?: string | null) {
+  await db.$transaction(async (tx) => {
+    const existing = await tx.businessCase.findFirst({
+      where: { id, organizationId },
+      select: { status: true },
+    });
+    if (!existing) notFound("Business Case");
+    if (existing.status !== "DRAFT") {
+      invalidStatus("Só é possível enviar para aprovação um Business Case em rascunho.");
+    }
+    await tx.businessCase.update({ where: { id }, data: { status: "PENDING_GESTOR" } });
+    await recordActivity(tx, {
+      organizationId,
+      entityType: "BUSINESS_CASE",
+      entityId: id,
+      actorId: actorId ?? null,
+      action: "SUBMITTED",
+    });
+  });
   return getBusinessCase(organizationId, id);
 }
 
@@ -185,18 +233,32 @@ export async function approveAsGestor(
   approverId: string,
   input: ApproveGestorInput,
 ) {
-  const existing = await getOwnStatus(organizationId, id);
-  if (existing.status !== "PENDING_GESTOR") {
-    invalidStatus("Este Business Case não está aguardando aprovação do Gestor.");
-  }
-  await db.businessCase.update({
-    where: { id },
-    data: {
-      status: "PENDING_ADMIN",
-      gestorApprovedById: approverId,
-      gestorApprovedAt: new Date(),
-      gestorComment: input.comment ?? null,
-    },
+  await db.$transaction(async (tx) => {
+    const existing = await tx.businessCase.findFirst({
+      where: { id, organizationId },
+      select: { status: true },
+    });
+    if (!existing) notFound("Business Case");
+    if (existing.status !== "PENDING_GESTOR") {
+      invalidStatus("Este Business Case não está aguardando aprovação do Gestor.");
+    }
+    await tx.businessCase.update({
+      where: { id },
+      data: {
+        status: "PENDING_ADMIN",
+        gestorApprovedById: approverId,
+        gestorApprovedAt: new Date(),
+        gestorComment: input.comment ?? null,
+      },
+    });
+    await recordActivity(tx, {
+      organizationId,
+      entityType: "BUSINESS_CASE",
+      entityId: id,
+      actorId: approverId,
+      action: "APPROVED_GESTOR",
+      payload: { comment: input.comment ?? null },
+    });
   });
   return getBusinessCase(organizationId, id);
 }
@@ -254,6 +316,14 @@ export async function approveAsAdmin(
       },
       select: APPROVAL_SELECT,
     });
+    await recordActivity(tx, {
+      organizationId,
+      entityType: "BUSINESS_CASE",
+      entityId: id,
+      actorId: approverId,
+      action: "APPROVED_ADMIN",
+      payload: { comment: input.comment ?? null, listId: list.id },
+    });
     return { businessCase, list };
   });
 }
@@ -264,18 +334,32 @@ export async function rejectBusinessCase(
   rejectedById: string,
   input: RejectBusinessCaseInput,
 ) {
-  const existing = await getOwnStatus(organizationId, id);
-  if (existing.status !== "PENDING_GESTOR" && existing.status !== "PENDING_ADMIN") {
-    invalidStatus("Só é possível reprovar um Business Case aguardando aprovação.");
-  }
-  await db.businessCase.update({
-    where: { id },
-    data: {
-      status: "REJECTED",
-      rejectedById,
-      rejectedAt: new Date(),
-      rejectionReason: input.reason,
-    },
+  await db.$transaction(async (tx) => {
+    const existing = await tx.businessCase.findFirst({
+      where: { id, organizationId },
+      select: { status: true },
+    });
+    if (!existing) notFound("Business Case");
+    if (existing.status !== "PENDING_GESTOR" && existing.status !== "PENDING_ADMIN") {
+      invalidStatus("Só é possível reprovar um Business Case aguardando aprovação.");
+    }
+    await tx.businessCase.update({
+      where: { id },
+      data: {
+        status: "REJECTED",
+        rejectedById,
+        rejectedAt: new Date(),
+        rejectionReason: input.reason,
+      },
+    });
+    await recordActivity(tx, {
+      organizationId,
+      entityType: "BUSINESS_CASE",
+      entityId: id,
+      actorId: rejectedById,
+      action: "REJECTED",
+      payload: { reason: input.reason },
+    });
   });
   return getBusinessCase(organizationId, id);
 }
@@ -357,23 +441,38 @@ export async function recordBenefit(organizationId: string, recordedById: string
   }
 
   const period = new Date(input.period);
-  return db.benefitRecord.upsert({
-    where: { businessCaseId_period: { businessCaseId: input.businessCaseId, period } },
-    create: {
+  return db.$transaction(async (tx) => {
+    const record = await tx.benefitRecord.upsert({
+      where: { businessCaseId_period: { businessCaseId: input.businessCaseId, period } },
+      create: {
+        organizationId,
+        businessCaseId: input.businessCaseId,
+        period,
+        plannedAmount: bc.benefitMonthly,
+        actualAmount: input.actualAmount,
+        notes: input.notes ?? null,
+        recordedById,
+      },
+      update: {
+        actualAmount: input.actualAmount,
+        notes: input.notes ?? null,
+        recordedById,
+      },
+      include: { recordedBy: { select: { id: true, name: true, email: true } } },
+    });
+    await recordActivity(tx, {
       organizationId,
-      businessCaseId: input.businessCaseId,
-      period,
-      plannedAmount: bc.benefitMonthly,
-      actualAmount: input.actualAmount,
-      notes: input.notes ?? null,
-      recordedById,
-    },
-    update: {
-      actualAmount: input.actualAmount,
-      notes: input.notes ?? null,
-      recordedById,
-    },
-    include: { recordedBy: { select: { id: true, name: true, email: true } } },
+      entityType: "BUSINESS_CASE",
+      entityId: input.businessCaseId,
+      actorId: recordedById,
+      action: "BENEFIT_RECORDED",
+      payload: {
+        period: period.toISOString().slice(0, 7),
+        planned: record.plannedAmount,
+        actual: record.actualAmount,
+      },
+    });
+    return record;
   });
 }
 

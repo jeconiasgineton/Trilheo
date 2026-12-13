@@ -6,6 +6,7 @@ import { listComments } from "@/lib/modules/comment/service";
 import { listAttachments } from "@/lib/modules/attachment/service";
 import { listTools } from "@/lib/modules/tools/service";
 import { listBusinessCasesForIdea } from "@/lib/modules/business-case/service";
+import { listActivityForIdea } from "@/lib/modules/activity/service";
 import { can } from "@/lib/modules/permissions";
 import { IdeaDetailClient } from "./idea-detail-client";
 
@@ -26,11 +27,12 @@ export default async function IdeaDetailPage({
     throw err;
   }
 
-  const [comments, attachments, tools, businessCases] = await Promise.all([
+  const [comments, attachments, tools, businessCases, activity] = await Promise.all([
     listComments(organizationId, "Idea", params.ideaId),
     listAttachments(organizationId, "Idea", params.ideaId),
     listTools(organizationId, "Idea", params.ideaId),
     listBusinessCasesForIdea(organizationId, params.ideaId),
+    listActivityForIdea(organizationId, params.ideaId),
   ]);
 
   return (
@@ -41,6 +43,7 @@ export default async function IdeaDetailPage({
       initialAttachments={attachments}
       initialTools={tools}
       initialBusinessCases={businessCases}
+      activity={activity}
       currentUserId={session.user.id}
       role={session.user.role}
       canUpdate={can(session.user.role, "idea:update")}

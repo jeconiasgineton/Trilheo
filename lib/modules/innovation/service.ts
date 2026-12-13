@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { recordActivity } from "../activity/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import {
   listBenefitRecordsForPainel,
@@ -460,19 +461,30 @@ export async function createIdea(
     throw new InnovationError("Origem da ideia inválida.", "INVALID_SOURCE");
   }
 
-  return db.idea.create({
-    data: {
+  return db.$transaction(async (tx) => {
+    const idea = await tx.idea.create({
+      data: {
+        organizationId,
+        boardId: input.boardId,
+        pipelineStageId: stageId,
+        title: input.title,
+        description: input.description ?? null,
+        authorId,
+        source,
+      },
+      include: {
+        author: { select: { id: true, name: true, email: true } },
+      },
+    });
+    await recordActivity(tx, {
       organizationId,
-      boardId: input.boardId,
-      pipelineStageId: stageId,
-      title: input.title,
-      description: input.description ?? null,
-      authorId,
-      source,
-    },
-    include: {
-      author: { select: { id: true, name: true, email: true } },
-    },
+      entityType: "IDEA",
+      entityId: idea.id,
+      actorId: authorId,
+      action: "CREATED",
+      payload: { title: idea.title, source },
+    });
+    return idea;
   });
 }
 
@@ -480,24 +492,41 @@ export async function updateIdea(
   organizationId: string,
   id: string,
   input: UpdateIdeaInput,
+  actorId?: string | null,
 ) {
-  const existing = await db.idea.findFirst({
-    where: { id, organizationId },
-    select: { id: true },
-  });
-  if (!existing) notFound("Ideia");
+  return db.$transaction(async (tx) => {
+    const existing = await tx.idea.findFirst({
+      where: { id, organizationId },
+      select: { id: true },
+    });
+    if (!existing) notFound("Ideia");
 
-  const { count } = await db.idea.updateMany({
-    where: { id, organizationId },
-    data: {
-      ...(input.title !== undefined && { title: input.title }),
-      ...(input.description !== undefined && { description: input.description }),
-    },
-  });
-  if (count === 0) notFound("Ideia");
-  return db.idea.findUniqueOrThrow({
-    where: { id },
-    include: { author: { select: { id: true, name: true, email: true } } },
+    const changed = [
+      ...(input.title !== undefined ? ["title"] : []),
+      ...(input.description !== undefined ? ["description"] : []),
+    ];
+    const { count } = await tx.idea.updateMany({
+      where: { id, organizationId },
+      data: {
+        ...(input.title !== undefined && { title: input.title }),
+        ...(input.description !== undefined && { description: input.description }),
+      },
+    });
+    if (count === 0) notFound("Ideia");
+
+    await recordActivity(tx, {
+      organizationId,
+      entityType: "IDEA",
+      entityId: id,
+      actorId: actorId ?? null,
+      action: "UPDATED",
+      payload: { fields: changed.join(",") },
+    });
+
+    return tx.idea.findUniqueOrThrow({
+      where: { id },
+      include: { author: { select: { id: true, name: true, email: true } } },
+    });
   });
 }
 
@@ -516,12 +545,13 @@ export async function moveIdea(
   organizationId: string,
   id: string,
   input: MoveIdeaInput,
+  actorId?: string | null,
 ) {
   const idea = await db.idea.findFirst({
     where: { id, organizationId },
     include: {
       board: { select: { pipelineId: true } },
-      pipelineStage: { select: { id: true, isFinal: true } },
+      pipelineStage: { select: { id: true, isFinal: true, name: true, stageType: true } },
     },
   });
   if (!idea) notFound("Ideia");
@@ -532,7 +562,7 @@ export async function moveIdea(
       organizationId,
       pipelineId: idea.board.pipelineId,
     },
-    select: { id: true, isFinal: true },
+    select: { id: true, isFinal: true, name: true, stageType: true },
   });
   if (!target) notFound("Estágio de destino");
 
@@ -557,14 +587,33 @@ export async function moveIdea(
     );
   }
 
-  const { count } = await db.idea.updateMany({
-    where: { id, organizationId },
-    data: { pipelineStageId: target.id },
-  });
-  if (count === 0) notFound("Ideia");
-  return db.idea.findUniqueOrThrow({
-    where: { id },
-    include: { author: { select: { id: true, name: true, email: true } } },
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.idea.updateMany({
+      where: { id, organizationId },
+      data: { pipelineStageId: target.id },
+    });
+    if (count === 0) notFound("Ideia");
+
+    // Mover para o mesmo estágio não é uma mudança: não gera evento.
+    if (idea.pipelineStage.id !== target.id) {
+      await recordActivity(tx, {
+        organizationId,
+        entityType: "IDEA",
+        entityId: id,
+        actorId: actorId ?? null,
+        action: "STAGE_CHANGED",
+        payload: {
+          from: idea.pipelineStage.name,
+          to: target.name,
+          stageType: target.stageType,
+        },
+      });
+    }
+
+    return tx.idea.findUniqueOrThrow({
+      where: { id },
+      include: { author: { select: { id: true, name: true, email: true } } },
+    });
   });
 }
 
@@ -658,18 +707,29 @@ export async function submitPublicIdea(input: SubmitPublicIdeaInput) {
   if (!first) {
     throw new InnovationError("O pipeline deste board não tem estágios.", "PIPELINE_HAS_NO_STAGES");
   }
-  return db.idea.create({
-    data: {
+  return db.$transaction(async (tx) => {
+    const idea = await tx.idea.create({
+      data: {
+        organizationId: board.organizationId,
+        boardId: board.id,
+        pipelineStageId: first.id,
+        title: input.title,
+        description: input.description ?? null,
+        authorId: null,
+        submitterName: input.submitterName?.trim() || null,
+        submitterEmail: input.submitterEmail?.trim() || null,
+        source: input.source,
+      },
+    });
+    await recordActivity(tx, {
       organizationId: board.organizationId,
-      boardId: board.id,
-      pipelineStageId: first.id,
-      title: input.title,
-      description: input.description ?? null,
-      authorId: null,
-      submitterName: input.submitterName?.trim() || null,
-      submitterEmail: input.submitterEmail?.trim() || null,
-      source: input.source,
-    },
+      entityType: "IDEA",
+      entityId: idea.id,
+      actorId: null,
+      action: "CREATED",
+      payload: { title: idea.title, source: input.source, public: true },
+    });
+    return idea;
   });
 }
 

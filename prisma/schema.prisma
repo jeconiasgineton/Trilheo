@@ -76,6 +76,7 @@ model Organization {
   taskDependencies   TaskDependency[]
   businessCases      BusinessCase[]
   benefitRecords     BenefitRecord[]
+  activityEvents     ActivityEvent[]
   formTemplates      FormTemplate[]
   formFields         FormField[]
   formSubmissions    FormSubmission[]
@@ -121,6 +122,7 @@ model User {
   adminApprovedBusinessCases  BusinessCase[]  @relation("BusinessCaseAdminApproval")
   rejectedBusinessCases       BusinessCase[]  @relation("BusinessCaseRejection")
   recordedBenefitRecords      BenefitRecord[]
+  activityEvents              ActivityEvent[] @relation("ActivityActor")
 
   // Fase 7 (coleta mobile)
   createdFormTemplates  FormTemplate[]
@@ -578,6 +580,26 @@ model BenefitRecord {
 
   @@unique([businessCaseId, period])
   @@index([organizationId])
+}
+
+// Log de atividade dos objetos de inovação (fase 4 do plano de melhorias).
+// Um evento por ação relevante, gravado na mesma transação da ação. Aditiva.
+// entityType: "IDEA" | "BUSINESS_CASE". Ator nulo = submissão pública ou sistema.
+model ActivityEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  entityType     String
+  entityId       String
+  actorId        String?
+  action         String
+  payload        Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("ActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([entityType, entityId])
 }
 
 // ───────────────────────────────────────────────────────────────────────────

@@ -191,9 +191,9 @@ export async function updateIdeaAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
+  return withSession(({ organizationId, role, id: userId }) => {
     assertCan(role, "idea:update");
-    return service.updateIdea(organizationId, parsed.data.id, parsed.data);
+    return service.updateIdea(organizationId, parsed.data.id, parsed.data, userId);
   });
 }
 
@@ -202,11 +202,11 @@ export async function moveIdeaAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
+  return withSession(({ organizationId, role, id: userId }) => {
     // approve=true exige idea:approve (LIDER+); senão idea:move (MEMBRO+).
     // Um MEMBRO que envie approve=true é barrado aqui (defesa em profundidade).
     assertCan(role, parsed.data.approve ? "idea:approve" : "idea:move");
-    return service.moveIdea(organizationId, parsed.data.ideaId, parsed.data);
+    return service.moveIdea(organizationId, parsed.data.ideaId, parsed.data, userId);
   });
 }
 
