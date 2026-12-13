@@ -38,8 +38,14 @@ describe("phaseDeleteSummary (confirmação de exclusão)", () => {
     expect(s.blockedReason).toContain("última fase");
   });
 
+  it("fase de conclusão só é protegida quando a regra vale (tarefas)", () => {
+    const fase = { id: "f1", name: "Final", itemCount: 0, isFinal: true };
+    expect(phaseDeleteSummary(fase, 4, "ideias").blockedReason).toBeNull();
+    expect(phaseDeleteSummary(fase, 4, "ideias", true).blockedReason).toContain("conclusão");
+  });
+
   it("não permite excluir a fase de conclusão", () => {
-    const s = phaseDeleteSummary({ id: "f1", name: "Concluído", itemCount: 0, isFinal: true }, 4, "tarefas");
+    const s = phaseDeleteSummary({ id: "f1", name: "Concluído", itemCount: 0, isFinal: true }, 4, "tarefas", true);
     expect(s.blockedReason).toContain("conclusão");
   });
 });

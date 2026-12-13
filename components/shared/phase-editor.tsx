@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhaseDeleteDialog } from "@/components/shared/phase-delete-dialog";
@@ -36,11 +36,19 @@ export function swapOrder(ids: string[], index: number, dir: -1 | 1): string[] |
   return out;
 }
 
-/** Resumo mostrado na confirmação de exclusão, montado a partir do que a tela já sabe. */
-export function phaseDeleteSummary(phase: EditorPhase, total: number, itemLabel: string): PhaseDeleteSummary {
+/**
+ * Resumo mostrado na confirmação de exclusão, montado a partir do que a tela já sabe.
+ * `protectFinal`: a fase de conclusão não pode ser excluída (tarefas). Ideias não têm essa regra.
+ */
+export function phaseDeleteSummary(
+  phase: EditorPhase,
+  total: number,
+  itemLabel: string,
+  protectFinal = false,
+): PhaseDeleteSummary {
   let blockedReason: string | null = null;
   if (total <= 1) blockedReason = "A última fase não pode ser excluída.";
-  else if (phase.isFinal) blockedReason = "A fase de conclusão não pode ser excluída.";
+  else if (protectFinal && phase.isFinal) blockedReason = "A fase de conclusão não pode ser excluída.";
   return {
     phaseName: phase.name,
     blockedReason,
@@ -56,14 +64,22 @@ export function PhaseEditor({
   actions,
   itemLabel,
   canManage = true,
+  finalLabel,
+  protectFinal = false,
+  renderRowExtra,
   onChanged,
 }: {
   phases: EditorPhase[];
   actions: PhaseActions;
   itemLabel: string;
   canManage?: boolean;
-  /** Chamado depois de cada alteração bem-sucedida, para a tela recarregar os dados. */
-  onChanged: () => void;
+  /** Texto da marca de fase de conclusão. Sem ele, a marca não aparece. */
+  finalLabel?: string;
+  protectFinal?: boolean;
+  /** Controles extras por fase (ex.: tipo de estágio na inovação). */
+  renderRowExtra?: (phase: EditorPhase) => ReactNode;
+  /** Chamado depois de cada alteração bem-sucedida, quando a tela precisa reagir além do refresh. */
+  onChanged?: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,7 +97,7 @@ export function PhaseEditor({
       setError(result.error ?? "Não foi possível concluir a alteração.");
       return false;
     }
-    onChanged();
+    onChanged?.();
     return true;
   }
 
@@ -162,12 +178,13 @@ export function PhaseEditor({
               <>
                 <span className="flex-1 text-sm">
                   {phase.name}
-                  {phase.isFinal && (
+                  {finalLabel && phase.isFinal && (
                     <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                      Concluída
+                      {finalLabel}
                     </span>
                   )}
                 </span>
+                {renderRowExtra?.(phase)}
                 <span className="text-xs text-muted-foreground">
                   {phase.itemCount} {itemLabel}
                 </span>
@@ -231,7 +248,7 @@ export function PhaseEditor({
 
       {deleting && (
         <PhaseDeleteDialog
-          summary={phaseDeleteSummary(deleting, phases.length, itemLabel)}
+          summary={phaseDeleteSummary(deleting, phases.length, itemLabel, protectFinal)}
           busy={busy}
           destinations={destinations}
           onCancel={() => setDeleting(null)}

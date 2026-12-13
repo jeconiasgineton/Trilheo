@@ -31,6 +31,7 @@ export default async function PipelinesPage({
           color: s.color,
           isFinal: s.isFinal,
           order: s.order,
+          itemCount: s.itemCount,
         })),
       }))}
     />

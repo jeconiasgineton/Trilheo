@@ -6,8 +6,10 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { PhaseDeleteDialog } from "@/components/shared/phase-delete-dialog";
-import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
+import {
+  PhaseEditor,
+  type PhaseActionResult,
+} from "@/components/shared/phase-editor";
 import { Label } from "@/components/ui/label";
 import { can, type Role } from "@/lib/modules/permissions";
 import {
@@ -20,7 +22,6 @@ import {
   createIdeaPipelineStageAction,
   deleteIdeaPipelineAction,
   deleteIdeaPipelineStageAction,
-  getIdeaPipelineStageDeleteSummaryAction,
   reorderIdeaPipelineStagesAction,
   updateIdeaPipelineAction,
   updateIdeaPipelineStageAction,
@@ -33,6 +34,7 @@ type StageSummary = {
   color: string | null;
   isFinal: boolean;
   order: number;
+  itemCount: number;
 };
 
 type PipelineSummary = {
@@ -61,8 +63,6 @@ export function PipelinesClient({
   const router = useRouter();
   const canManage = can(role, "pipeline:manage");
   const [error, setError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; summary: PhaseDeleteSummary } | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   function report(result: { ok: true; data: unknown } | { ok: false; error: string }) {
     if (!result.ok) setError(result.error);
@@ -81,8 +81,10 @@ export function PipelinesClient({
   async function handleDeletePipeline(id: string) {
     report(await deleteIdeaPipelineAction(id));
   }
-  async function handleReorderStages(pipelineId: string, orderedIds: string[]) {
-    report(await reorderIdeaPipelineStagesAction({ pipelineId, orderedIds }));
+  async function handleReorderStages(pipelineId: string, orderedIds: string[]): Promise<PhaseActionResult> {
+    const result = await reorderIdeaPipelineStagesAction({ pipelineId, orderedIds });
+    report(result);
+    return result;
   }
   async function handleCreateStage(input: {
     pipelineId: string;
@@ -90,8 +92,10 @@ export function PipelinesClient({
     stageType: string;
     color?: string;
     isFinal?: boolean;
-  }) {
-    report(await createIdeaPipelineStageAction(input));
+  }): Promise<PhaseActionResult> {
+    const result = await createIdeaPipelineStageAction(input);
+    report(result);
+    return result;
   }
   async function handleUpdateStage(input: {
     id: string;
@@ -99,38 +103,20 @@ export function PipelinesClient({
     stageType?: string;
     color?: string | null;
     isFinal?: boolean;
-  }) {
-    report(await updateIdeaPipelineStageAction(input));
-  }
-  /** Abre a confirmação com o resumo da fase. Nada é excluído aqui. */
-  async function handleDeleteStage(id: string) {
-    const result = await getIdeaPipelineStageDeleteSummaryAction(id);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    setDeleteTarget({ id, summary: result.data });
-  }
-
-  async function confirmDeleteStage() {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    const result = await deleteIdeaPipelineStageAction(deleteTarget.id);
-    setDeleting(false);
-    setDeleteTarget(null);
+  }): Promise<PhaseActionResult> {
+    const result = await updateIdeaPipelineStageAction(input);
     report(result);
+    return result;
+  }
+  /** Excluir fase: as ideias dela são movidas para `moveToId` (regra da fase unificada). */
+  async function handleDeleteStage(id: string, moveToId: string | null): Promise<PhaseActionResult> {
+    const result = await deleteIdeaPipelineStageAction(id, moveToId);
+    report(result);
+    return result;
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      {deleteTarget && (
-        <PhaseDeleteDialog
-          summary={deleteTarget.summary}
-          busy={deleting}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={confirmDeleteStage}
-        />
-      )}
       <div className="text-sm text-muted-foreground">
         <Link href={`/${orgSlug}/innovation`} className="hover:underline">
           Inovação
@@ -227,32 +213,19 @@ function PipelineCard({
   canManage: boolean;
   onRename: (name: string) => void;
   onDelete: () => void;
-  onReorderStages: (orderedIds: string[]) => void;
-  onCreateStage: (input: {
-    name: string;
-    stageType: string;
-    color?: string;
-    isFinal?: boolean;
-  }) => void;
+  onReorderStages: (orderedIds: string[]) => Promise<PhaseActionResult>;
+  onCreateStage: (input: { name: string; stageType: string }) => Promise<PhaseActionResult>;
   onUpdateStage: (input: {
     id: string;
     name?: string;
     stageType?: string;
     color?: string | null;
     isFinal?: boolean;
-  }) => void;
-  onDeleteStage: (id: string) => void;
+  }) => Promise<PhaseActionResult>;
+  onDeleteStage: (id: string, moveToId: string | null) => Promise<PhaseActionResult>;
 }) {
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState(pipeline.name);
-
-  function move(index: number, dir: -1 | 1) {
-    const next = index + dir;
-    if (next < 0 || next >= pipeline.stages.length) return;
-    const ids = pipeline.stages.map((s) => s.id);
-    [ids[index], ids[next]] = [ids[next], ids[index]];
-    onReorderStages(ids);
-  }
 
   return (
     <section className="rounded-md border border-border bg-background p-4">
@@ -306,263 +279,68 @@ function PipelineCard({
         )}
       </div>
 
-      <ul className="mt-3 space-y-1">
-        {pipeline.stages.map((s, index) => (
-          <li
-            key={s.id}
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
-          >
-            <span
-              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: s.color ?? "#94a3b8" }}
-            />
-            <span className="flex-1 text-sm">{s.name}</span>
-            <span className="text-xs text-muted-foreground">
-              {STAGE_TYPE_LABELS[s.stageType as StageType] ?? s.stageType}
-            </span>
-            {s.isFinal && (
-              <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">
-                final
-              </span>
-            )}
-            {canManage && (
-              <>
-                <button
-                  type="button"
-                  className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                  onClick={() => move(index, -1)}
-                  disabled={index === 0}
-                  title="Mover para cima"
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                  onClick={() => move(index, 1)}
-                  disabled={index === pipeline.stages.length - 1}
-                  title="Mover para baixo"
-                >
-                  ↓
-                </button>
-                <StageEdit
-                  stage={s}
-                  onUpdate={onUpdateStage}
-                  onDelete={() => onDeleteStage(s.id)}
-                />
-              </>
-            )}
-          </li>
-        ))}
-        {pipeline.stages.length === 0 && (
-          <li className="px-2 py-1 text-sm text-muted-foreground">
-            Sem estágios.
-          </li>
-        )}
-      </ul>
-
-      {canManage && <NewStage onCreate={onCreateStage} />}
+      <div className="mt-3">
+        <PhaseEditor
+          phases={pipeline.stages.map((st) => ({
+            id: st.id,
+            name: st.name,
+            itemCount: st.itemCount,
+            isFinal: st.isFinal,
+          }))}
+          actions={{
+            create: (name) => onCreateStage({ name, stageType: STAGE_TYPES[0] }),
+            rename: (id, name) => onUpdateStage({ id, name }),
+            reorder: onReorderStages,
+            remove: onDeleteStage,
+          }}
+          itemLabel="ideias"
+          renderRowExtra={(phase) => {
+            const stage = pipeline.stages.find((st) => st.id === phase.id);
+            return stage ? (
+              <StageTypeControls stage={stage} canManage={canManage} onUpdate={onUpdateStage} />
+            ) : null;
+          }}
+          canManage={canManage}
+        />
+      </div>
     </section>
   );
 }
 
-function NewStage({
-  onCreate,
+/** Tipo de estágio e marca de final, editados na própria linha da fase. */
+function StageTypeControls({
+  stage,
+  canManage,
+  onUpdate,
 }: {
-  onCreate: (input: {
-    name: string;
-    stageType: string;
-    color?: string;
-    isFinal?: boolean;
-  }) => void;
+  stage: StageSummary;
+  canManage: boolean;
+  onUpdate: (input: { id: string; stageType?: string; isFinal?: boolean }) => Promise<PhaseActionResult>;
 }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [stageType, setStageType] = useState<string>(STAGE_TYPES[0]);
-  const [isFinal, setIsFinal] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return;
-    setSaving(true);
-    await onCreate({ name: name.trim(), stageType, isFinal });
-    setSaving(false);
-    setName("");
-    setIsFinal(false);
-    setOpen(false);
-  }
-
-  if (!open) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-3"
-        onClick={() => setOpen(true)}
-      >
-        Adicionar estágio
-      </Button>
-    );
-  }
   return (
-    <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
-      <div className="space-y-1">
-        <Label htmlFor="stage-name">Nome</Label>
-        <Input
-          id="stage-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoFocus
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="stage-type">Tipo</Label>
-        <Select
-          id="stage-type"
-          value={stageType}
-          onChange={(e) => setStageType(e.target.value)}
-        >
-          {STAGE_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {STAGE_TYPE_LABELS[t]}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <label className="flex items-center gap-1.5 text-sm">
+    <div className="flex items-center gap-2 text-xs">
+      <Select
+        aria-label={`Tipo de ${stage.name}`}
+        value={stage.stageType}
+        disabled={!canManage}
+        onChange={(e) => onUpdate({ id: stage.id, stageType: e.target.value })}
+        className="w-auto"
+      >
+        {STAGE_TYPES.map((t) => (
+          <option key={t} value={t}>
+            {STAGE_TYPE_LABELS[t]}
+          </option>
+        ))}
+      </Select>
+      <label className="flex items-center gap-1">
         <input
           type="checkbox"
-          checked={isFinal}
-          onChange={(e) => setIsFinal(e.target.checked)}
+          checked={stage.isFinal}
+          disabled={!canManage}
+          onChange={(e) => onUpdate({ id: stage.id, isFinal: e.target.checked })}
         />
         Final
       </label>
-      <Button type="submit" disabled={saving}>
-        {saving ? "..." : "Adicionar"}
-      </Button>
-      <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-        Cancelar
-      </Button>
-    </form>
-  );
-}
-
-function StageEdit({
-  stage,
-  onUpdate,
-  onDelete,
-}: {
-  stage: StageSummary;
-  onUpdate: (input: {
-    id: string;
-    name?: string;
-    stageType?: string;
-    isFinal?: boolean;
-  }) => void;
-  onDelete: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState(stage.name);
-  const [stageType, setStageType] = useState(stage.stageType);
-  const [isFinal, setIsFinal] = useState(stage.isFinal);
-  const [saving, setSaving] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return;
-    setSaving(true);
-    await onUpdate({
-      id: stage.id,
-      name: name.trim(),
-      stageType,
-      isFinal,
-    });
-    setSaving(false);
-    setOpen(false);
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        className="px-1 text-muted-foreground hover:text-foreground"
-        onClick={() => setOpen(true)}
-        title="Editar estágio"
-      >
-        ✎
-      </button>
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-lg bg-background p-5 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="mb-3 font-semibold">Editar estágio</h3>
-            <form onSubmit={submit} className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="ed-name">Nome</Label>
-                <Input
-                  id="ed-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-type">Tipo</Label>
-                <Select
-                  id="ed-type"
-                  value={stageType}
-                  onChange={(e) => setStageType(e.target.value)}
-                >
-                  {STAGE_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {STAGE_TYPE_LABELS[t]}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <label className="flex items-center gap-1.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={isFinal}
-                  onChange={(e) => setIsFinal(e.target.checked)}
-                />
-                Final
-              </label>
-              <div className="flex justify-between pt-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={() => {
-                    setOpen(false);
-                    onDelete();
-                  }}
-                >
-                  Excluir
-                </Button>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setOpen(false)}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button type="submit" disabled={saving}>
-                    {saving ? "..." : "Salvar"}
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </>
+    </div>
   );
 }

@@ -132,10 +132,10 @@ export async function getIdeaPipelineStageDeleteSummaryAction(id: string) {
   });
 }
 
-export async function deleteIdeaPipelineStageAction(id: string) {
+export async function deleteIdeaPipelineStageAction(id: string, moveToId?: string | null) {
   return withSession(({ organizationId, role }) => {
     assertCan(role, "pipeline:manage");
-    return service.deleteStage(organizationId, id);
+    return service.deleteStage(organizationId, id, moveToId ?? null);
   });
 }
 

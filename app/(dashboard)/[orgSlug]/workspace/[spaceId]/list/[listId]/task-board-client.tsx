@@ -227,6 +227,8 @@ export function TaskBoardClient({
           actions={phaseActions}
           itemLabel="tarefas"
           canManage={canManagePhases}
+          finalLabel="Concluída"
+          protectFinal
           onChanged={() => router.refresh()}
         />
       )}

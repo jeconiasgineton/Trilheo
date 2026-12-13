@@ -53,7 +53,8 @@ export class InnovationError extends Error {
       | "EXIT_FINAL_REQUIRES_APPROVE"
       | "CROSS_PIPELINE"
       | "INVALID_ORDER_SET"
-      | "PUBLIC_CAPTURE_DISABLED",
+      | "PUBLIC_CAPTURE_DISABLED"
+      | "LAST_STAGE",
   ) {
     super(message);
     this.name = "InnovationError";
@@ -112,8 +113,9 @@ async function assertBoardInOrg(organizationId: string, boardId: string) {
 // ── Pipeline ────────────────────────────────────────────────────────
 
 /** Fase no formato das telas: `semantic` também aparece como `stageType`. */
-function asStage<T extends { semantic: string }>(phase: T) {
-  return { ...phase, stageType: phase.semantic };
+function asStage<T extends { semantic: string; _count: { ideas: number } }>(phase: T) {
+  const { _count, ...rest } = phase;
+  return { ...rest, stageType: rest.semantic, itemCount: _count.ideas };
 }
 
 /**
@@ -128,6 +130,7 @@ async function withStages<T extends { id: string }>(pipelines: T[]) {
       : await db.pipelinePhase.findMany({
           where: { pipelineId: { in: ids } },
           orderBy: { order: "asc" },
+          include: { _count: { select: { ideas: true } } },
         });
   return pipelines.map((p) => ({
     ...p,
@@ -286,9 +289,8 @@ export async function updateStage(
 }
 
 /**
- * Excluir estágio: `onDelete: Restrict` na relation com ideas — o
- * Postgres recusa se houver ideias nele. Antecipamos com checagem
- * amigável (STAGE_HAS_IDEAS).
+ * Resumo da exclusão de uma fase. Ideias na fase não bloqueiam: são movidas para
+ * a fase escolhida (regra da fase unificada). Só a última fase do pipeline bloqueia.
  */
 export async function getStageDeleteSummary(
   organizationId: string,
@@ -296,29 +298,56 @@ export async function getStageDeleteSummary(
 ): Promise<PhaseDeleteSummary> {
   const stage = await db.pipelinePhase.findFirst({
     where: { id, organizationId },
-    select: { name: true },
+    select: { name: true, pipelineId: true },
   });
   if (!stage) notFound("Estágio");
-  const ideas = await db.idea.count({ where: { pipelineStageId: id, organizationId } });
+  const [ideas, total] = await Promise.all([
+    db.idea.count({ where: { pipelineStageId: id, organizationId } }),
+    db.pipelinePhase.count({ where: { pipelineId: stage.pipelineId, organizationId } }),
+  ]);
   return {
     phaseName: stage.name,
-    blockedReason:
-      ideas > 0 ? `Esta fase tem ${ideas} ideia(s). Mova-as para outra fase antes de excluí-la.` : null,
+    blockedReason: total <= 1 ? "A última fase do pipeline não pode ser excluída." : null,
     itemCount: ideas,
     itemLabel: "ideias",
-    consequences: ideas === 0 ? ["Nenhuma ideia está nesta fase."] : [],
+    consequences:
+      ideas > 0 ? [`As ${ideas} ideia(s) desta fase serão movidas para a fase escolhida.`] : ["Nenhuma ideia está nesta fase."],
   };
 }
 
-export async function deleteStage(organizationId: string, id: string) {
-  const summary = await getStageDeleteSummary(organizationId, id);
-  if (summary.blockedReason) {
-    throw new InnovationError(summary.blockedReason, "STAGE_HAS_IDEAS");
-  }
-  const { count } = await db.pipelinePhase.deleteMany({
+/**
+ * Excluir fase. Com ideias, `moveToId` é obrigatório e precisa ser outra fase do
+ * mesmo pipeline; as ideias são movidas antes da exclusão, na mesma transação.
+ */
+export async function deleteStage(organizationId: string, id: string, moveToId?: string | null) {
+  const stage = await db.pipelinePhase.findFirst({
     where: { id, organizationId },
+    select: { id: true, pipelineId: true },
   });
-  if (count === 0) notFound("Estágio");
+  if (!stage) notFound("Estágio");
+  const summary = await getStageDeleteSummary(organizationId, id);
+  if (summary.blockedReason) throw new InnovationError(summary.blockedReason, "LAST_STAGE");
+
+  await db.$transaction(async (tx) => {
+    if (summary.itemCount > 0) {
+      if (!moveToId) {
+        throw new InnovationError("Escolha a fase para onde as ideias serão movidas.", "STAGE_HAS_IDEAS");
+      }
+      if (moveToId === id) {
+        throw new InnovationError("A fase de destino precisa ser outra fase.", "STAGE_HAS_IDEAS");
+      }
+      const target = await tx.pipelinePhase.findFirst({
+        where: { id: moveToId, organizationId, pipelineId: stage.pipelineId },
+        select: { id: true },
+      });
+      if (!target) notFound("Estágio de destino");
+      await tx.idea.updateMany({
+        where: { organizationId, pipelineStageId: id },
+        data: { pipelineStageId: moveToId },
+      });
+    }
+    await tx.pipelinePhase.delete({ where: { id } });
+  });
 }
 
 export async function reorderStages(
