@@ -111,24 +111,44 @@ async function assertBoardInOrg(organizationId: string, boardId: string) {
 
 // ── Pipeline ────────────────────────────────────────────────────────
 
-export function listPipelines(organizationId: string) {
-  return db.ideaPipeline.findMany({
+/** Fase no formato das telas: `semantic` também aparece como `stageType`. */
+function asStage<T extends { semantic: string }>(phase: T) {
+  return { ...phase, stageType: phase.semantic };
+}
+
+/**
+ * Anexa as fases (PipelinePhase, mesmo id do IdeaPipeline) a cada pipeline de
+ * ideias. Uma consulta só para o conjunto inteiro.
+ */
+async function withStages<T extends { id: string }>(pipelines: T[]) {
+  const ids = pipelines.map((p) => p.id);
+  const phases =
+    ids.length === 0
+      ? []
+      : await db.pipelinePhase.findMany({
+          where: { pipelineId: { in: ids } },
+          orderBy: { order: "asc" },
+        });
+  return pipelines.map((p) => ({
+    ...p,
+    stages: phases.filter((f) => f.pipelineId === p.id).map(asStage),
+  }));
+}
+
+export async function listPipelines(organizationId: string) {
+  const rows = await db.ideaPipeline.findMany({
     where: { organizationId },
     orderBy: { createdAt: "asc" },
-    include: {
-      stages: { orderBy: { order: "asc" } },
-      _count: { select: { boards: true } },
-    },
+    include: { _count: { select: { boards: true } } },
   });
+  return withStages(rows);
 }
 
 export async function getPipeline(organizationId: string, id: string) {
-  const pipeline = await db.ideaPipeline.findFirst({
-    where: { id, organizationId },
-    include: { stages: { orderBy: { order: "asc" } } },
-  });
+  const pipeline = await db.ideaPipeline.findFirst({ where: { id, organizationId } });
   if (!pipeline) notFound("Pipeline");
-  return pipeline;
+  const [withPhases] = await withStages([pipeline]);
+  return withPhases;
 }
 
 /**
@@ -146,12 +166,16 @@ export async function createPipeline(
     const pipeline = await tx.ideaPipeline.create({
       data: { organizationId, name: input.name },
     });
-    await tx.ideaPipelineStage.createMany({
+    // Mesmo id no pipeline unificado (kind IDEA): as fases ficam nele.
+    await tx.pipeline.create({
+      data: { id: pipeline.id, organizationId, kind: "IDEA", name: input.name },
+    });
+    await tx.pipelinePhase.createMany({
       data: defaults.map((s, index) => ({
         organizationId,
         pipelineId: pipeline.id,
         name: s.name,
-        stageType: s.stageType,
+        semantic: s.stageType,
         isFinal: s.isFinal,
         color: STAGE_TYPE_COLORS[s.stageType],
         order: index,
@@ -201,7 +225,7 @@ export async function deletePipeline(organizationId: string, id: string) {
 // ── Stage ────────────────────────────────────────────────────────────
 
 export function listStages(organizationId: string, pipelineId: string) {
-  return db.ideaPipelineStage.findMany({
+  return db.pipelinePhase.findMany({
     where: { organizationId, pipelineId },
     orderBy: { order: "asc" },
   });
@@ -215,17 +239,17 @@ export async function createStage(
   if (!isValidStageType(input.stageType)) {
     throw new InnovationError("Tipo de estágio inválido.", "INVALID_STAGE_TYPE");
   }
-  const last = await db.ideaPipelineStage.findFirst({
+  const last = await db.pipelinePhase.findFirst({
     where: { pipelineId: input.pipelineId },
     orderBy: { order: "desc" },
     select: { order: true },
   });
-  return db.ideaPipelineStage.create({
+  return db.pipelinePhase.create({
     data: {
       organizationId,
       pipelineId: input.pipelineId,
       name: input.name,
-      stageType: input.stageType,
+      semantic: input.stageType,
       color: input.color ?? STAGE_TYPE_COLORS[input.stageType],
       isFinal: input.isFinal ?? isFinalStageType(input.stageType),
       order: (last?.order ?? -1) + 1,
@@ -238,7 +262,7 @@ export async function updateStage(
   id: string,
   input: UpdateIdeaPipelineStageInput,
 ) {
-  const existing = await db.ideaPipelineStage.findFirst({
+  const existing = await db.pipelinePhase.findFirst({
     where: { id, organizationId },
     select: { id: true },
   });
@@ -248,17 +272,17 @@ export async function updateStage(
     throw new InnovationError("Tipo de estágio inválido.", "INVALID_STAGE_TYPE");
   }
 
-  const { count } = await db.ideaPipelineStage.updateMany({
+  const { count } = await db.pipelinePhase.updateMany({
     where: { id, organizationId },
     data: {
       ...(input.name !== undefined && { name: input.name }),
-      ...(input.stageType !== undefined && { stageType: input.stageType }),
+      ...(input.stageType !== undefined && { semantic: input.stageType }),
       ...(input.color !== undefined && { color: input.color }),
       ...(input.isFinal !== undefined && { isFinal: input.isFinal }),
     },
   });
   if (count === 0) notFound("Estágio");
-  return db.ideaPipelineStage.findUniqueOrThrow({ where: { id } });
+  return db.pipelinePhase.findUniqueOrThrow({ where: { id } });
 }
 
 /**
@@ -270,7 +294,7 @@ export async function getStageDeleteSummary(
   organizationId: string,
   id: string,
 ): Promise<PhaseDeleteSummary> {
-  const stage = await db.ideaPipelineStage.findFirst({
+  const stage = await db.pipelinePhase.findFirst({
     where: { id, organizationId },
     select: { name: true },
   });
@@ -291,7 +315,7 @@ export async function deleteStage(organizationId: string, id: string) {
   if (summary.blockedReason) {
     throw new InnovationError(summary.blockedReason, "STAGE_HAS_IDEAS");
   }
-  const { count } = await db.ideaPipelineStage.deleteMany({
+  const { count } = await db.pipelinePhase.deleteMany({
     where: { id, organizationId },
   });
   if (count === 0) notFound("Estágio");
@@ -302,7 +326,7 @@ export async function reorderStages(
   input: ReorderIdeaPipelineStagesInput,
 ) {
   await assertPipelineInOrg(organizationId, input.pipelineId);
-  const current = await db.ideaPipelineStage.findMany({
+  const current = await db.pipelinePhase.findMany({
     where: { organizationId, pipelineId: input.pipelineId },
     select: { id: true },
   });
@@ -315,7 +339,7 @@ export async function reorderStages(
   const updates = computeOrderUpdates(input.orderedIds);
   await db.$transaction(
     updates.map(({ id, order }) =>
-      db.ideaPipelineStage.updateMany({
+      db.pipelinePhase.updateMany({
         where: { id, organizationId, pipelineId: input.pipelineId },
         data: { order },
       }),
@@ -341,14 +365,13 @@ export async function getBoardWithStages(organizationId: string, boardId: string
   const board = await db.ideaBoard.findFirst({
     where: { id: boardId, organizationId },
     include: {
-      pipeline: {
-        include: { stages: { orderBy: { order: "asc" } } },
-      },
+      pipeline: true,
       space: { select: { id: true, name: true } },
     },
   });
   if (!board) notFound("Board");
-  return board;
+  const [pipeline] = await withStages([board.pipeline]);
+  return { ...board, pipeline };
 }
 
 export async function createBoard(
@@ -434,7 +457,7 @@ export async function listIdeasByStage(organizationId: string, boardId: string) 
 
 /** Primeiro estágio do pipeline (menor `order`) — estágio inicial de captura. */
 async function firstStageOfPipeline(pipelineId: string) {
-  return db.ideaPipelineStage.findFirst({
+  return db.pipelinePhase.findFirst({
     where: { pipelineId },
     orderBy: { order: "asc" },
     select: { id: true },
@@ -460,7 +483,7 @@ export async function createIdea(
     stageId = first.id;
   } else {
     // estágio informado precisa pertencer ao pipeline do board.
-    const stage = await db.ideaPipelineStage.findFirst({
+    const stage = await db.pipelinePhase.findFirst({
       where: { id: stageId, organizationId, pipelineId: board.pipelineId },
       select: { id: true },
     });
@@ -562,18 +585,18 @@ export async function moveIdea(
     where: { id, organizationId },
     include: {
       board: { select: { pipelineId: true } },
-      pipelineStage: { select: { id: true, isFinal: true, name: true, stageType: true } },
+      pipelineStage: { select: { id: true, isFinal: true, name: true, semantic: true } },
     },
   });
   if (!idea) notFound("Ideia");
 
-  const target = await db.ideaPipelineStage.findFirst({
+  const target = await db.pipelinePhase.findFirst({
     where: {
       id: input.targetStageId,
       organizationId,
       pipelineId: idea.board.pipelineId,
     },
-    select: { id: true, isFinal: true, name: true, stageType: true },
+    select: { id: true, isFinal: true, name: true, semantic: true },
   });
   if (!target) notFound("Estágio de destino");
 
@@ -616,7 +639,7 @@ export async function moveIdea(
         payload: {
           from: idea.pipelineStage.name,
           to: target.name,
-          stageType: target.stageType,
+          stageType: target.semantic,
         },
       });
       await enqueueWebhookEvent(tx, organizationId, "idea.stage_changed", {
@@ -704,10 +727,11 @@ export async function listIdeasByGutScore(organizationId: string, boardId: strin
 export async function getBoardByPublicToken(publicToken: string) {
   const board = await db.ideaBoard.findFirst({
     where: { publicToken, publicCaptureEnabled: true },
-    include: { pipeline: { include: { stages: { orderBy: { order: "asc" } } } } },
+    include: { pipeline: true },
   });
   if (!board) notFound("Formulário");
-  return board;
+  const [pipeline] = await withStages([board.pipeline]);
+  return { ...board, pipeline };
 }
 
 /**
@@ -820,7 +844,7 @@ export async function getPainelData(
       where: { organizationId, ...(boardId ? { boardId } : {}) },
       select: {
         updatedAt: true,
-        pipelineStage: { select: { stageType: true } },
+        pipelineStage: { select: { semantic: true } },
       },
     }),
     listBusinessCasesForPainel(organizationId, boardId),
@@ -833,7 +857,7 @@ export async function getPainelData(
     range,
     pipeline: summarizePipeline(
       ideas.map((idea) => ({
-        stageType: idea.pipelineStage.stageType,
+        stageType: idea.pipelineStage.semantic,
         updatedAt: idea.updatedAt,
       })),
       now,

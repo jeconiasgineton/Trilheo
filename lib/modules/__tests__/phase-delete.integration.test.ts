@@ -44,8 +44,8 @@ describe("Resumo de exclusão de fase (integração)", () => {
     pipelineId = pipeline.id;
     boardId = (await innovation.createBoard(oa(), { name: "Board", pipelineId })).id;
     emptyStageId = (
-      await db.ideaPipelineStage.create({
-        data: { organizationId: oa(), pipelineId, name: "Experimentos", order: 99, stageType: "ANALYSIS" },
+      await db.pipelinePhase.create({
+        data: { organizationId: oa(), pipelineId, name: "Experimentos", order: 99, semantic: "ANALYSIS" },
       })
     ).id;
     ideaId = (await innovation.createIdea(oa(), orgA.user.id, { boardId, title: "Ideia de teste" })).id;
@@ -90,18 +90,18 @@ describe("Resumo de exclusão de fase (integração)", () => {
     });
 
     it("depois de mover a ideia para fora, a fase pode ser excluída", async () => {
-      const other = (await db.ideaPipelineStage.findFirstOrThrow({
+      const other = (await db.pipelinePhase.findFirstOrThrow({
         where: { pipelineId, id: { not: emptyStageId }, isFinal: false },
       })).id;
       await innovation.moveIdea(oa(), ideaId, { ideaId, targetStageId: other }, orgA.user.id);
       const summary = await innovation.getStageDeleteSummary(oa(), emptyStageId);
       expect(summary.blockedReason).toBeNull();
       await innovation.deleteStage(oa(), emptyStageId);
-      expect(await db.ideaPipelineStage.findUnique({ where: { id: emptyStageId } })).toBeNull();
+      expect(await db.pipelinePhase.findUnique({ where: { id: emptyStageId } })).toBeNull();
     });
 
     it("isolamento: outra organização não vê o resumo da fase", async () => {
-      const stage = await db.ideaPipelineStage.findFirstOrThrow({ where: { pipelineId } });
+      const stage = await db.pipelinePhase.findFirstOrThrow({ where: { pipelineId } });
       await expect(innovation.getStageDeleteSummary(ob(), stage.id)).rejects.toThrow();
     });
   });

@@ -27,7 +27,7 @@ export default async function PipelinesPage({
         stages: p.stages.map((s) => ({
           id: s.id,
           name: s.name,
-          stageType: s.stageType,
+          stageType: s.semantic,
           color: s.color,
           isFinal: s.isFinal,
           order: s.order,

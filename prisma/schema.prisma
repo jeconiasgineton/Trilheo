@@ -413,6 +413,7 @@ model PipelinePhase {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   pipeline     Pipeline     @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   tasks        Task[]
+  ideas        Idea[]
 
   @@index([organizationId])
   @@index([pipelineId, order])
@@ -449,7 +450,6 @@ model IdeaPipelineStage {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   pipeline     IdeaPipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
-  ideas        Idea[]
 
   @@index([organizationId])
   @@index([pipelineId, order])
@@ -509,7 +509,7 @@ model Idea {
 
   organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   board           IdeaBoard           @relation(fields: [boardId], references: [id], onDelete: Cascade)
-  pipelineStage   IdeaPipelineStage   @relation(fields: [pipelineStageId], references: [id], onDelete: Restrict)
+  pipelineStage   PipelinePhase        @relation(fields: [pipelineStageId], references: [id], onDelete: Restrict)
   author          User?               @relation(fields: [authorId], references: [id], onDelete: SetNull)
   businessCases   BusinessCase[]
 

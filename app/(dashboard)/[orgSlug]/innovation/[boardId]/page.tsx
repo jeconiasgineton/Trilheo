@@ -43,7 +43,7 @@ export default async function BoardPage({
           name: c.stage.name,
           color: c.stage.color,
           isFinal: c.stage.isFinal,
-          stageType: c.stage.stageType,
+          stageType: c.stage.semantic,
         },
         ideas: c.ideas.map((i) => ({
           id: i.id,
