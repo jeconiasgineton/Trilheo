@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { notify } from "@/lib/modules/notification/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import { DEFAULT_TASK_STATUS } from "./constants";
 import type {
@@ -126,10 +128,11 @@ export async function updateTask(
   organizationId: string,
   id: string,
   input: UpdateTaskInput,
+  actorId?: string | null,
 ) {
   const existing = await db.task.findFirst({
     where: { id, organizationId },
-    select: { listId: true },
+    select: { listId: true, title: true, assigneeId: true },
   });
   if (!existing) notFound("Task");
 
@@ -137,7 +140,34 @@ export async function updateTask(
     await assertAssigneeInOrg(organizationId, input.assigneeId);
   }
 
-  const { count } = await db.task.updateMany({
+  return db.$transaction(async (tx) => {
+    const updated = await writeTaskUpdate(tx, organizationId, id, input);
+    // Atribuição nova avisa o novo responsável (ninguém avisa a si mesmo).
+    if (input.assigneeId && input.assigneeId !== existing.assigneeId) {
+      const actor = actorId
+        ? await tx.user.findUnique({ where: { id: actorId }, select: { name: true, email: true } })
+        : null;
+      await notify(tx, {
+        organizationId,
+        recipientIds: [input.assigneeId],
+        kind: "ASSIGNED",
+        entityType: "TASK",
+        entityId: id,
+        actorId: actorId ?? null,
+        message: `${actor?.name ?? actor?.email ?? "Alguém"} atribuiu você à tarefa "${existing.title}"`,
+      });
+    }
+    return updated;
+  });
+}
+
+async function writeTaskUpdate(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  id: string,
+  input: UpdateTaskInput,
+) {
+  const { count } = await tx.task.updateMany({
     where: { id, organizationId },
     data: {
       ...(input.title !== undefined && { title: input.title }),
@@ -155,7 +185,7 @@ export async function updateTask(
     },
   });
   if (count === 0) notFound("Task");
-  return db.task.findUniqueOrThrow({
+  return tx.task.findUniqueOrThrow({
     where: { id },
     include: { assignee: { select: ASSIGNEE_SELECT } },
   });

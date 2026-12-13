@@ -7,6 +7,7 @@ import { getLocale } from "@/lib/i18n/get-locale";
 import { getTranslator } from "@/lib/i18n/translate";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { can } from "@/lib/modules/permissions";
+import { countUnreadNotifications } from "@/lib/modules/notification/service";
 import { SignOutButton } from "./sign-out-button";
 
 /**
@@ -32,6 +33,7 @@ export default async function DashboardLayout({
 
   const orgSlug = session.user.organizationSlug;
   const t = getTranslator(getLocale());
+  const unreadCount = await countUnreadNotifications(session.user.organizationId, session.user.id);
 
   return (
     <div className="min-h-screen bg-muted">
@@ -50,6 +52,14 @@ export default async function DashboardLayout({
             </Link>
             <Link href={`/${orgSlug}/workflows`} className="hover:text-foreground">
               Workflows
+            </Link>
+            <Link href={`/${orgSlug}/avisos`} className="flex items-center gap-1 hover:text-foreground">
+              Avisos
+              {unreadCount > 0 && (
+                <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
             </Link>
             <Link href={`/${orgSlug}/settings/members`} className="hover:text-foreground">
               {t("nav.members")}

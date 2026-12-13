@@ -1,6 +1,13 @@
 import { db } from "@/lib/db";
 import { COMMENTABLE_TYPES, type CommentableType } from "./constants";
 import type { CreateCommentInput } from "./schemas";
+import {
+  eligibleMembers,
+  extractMentionTokens,
+  matchMentionedMembers,
+  notify,
+  type NotificationTx,
+} from "../notification";
 
 export class CommentError extends Error {
   constructor(
@@ -83,16 +90,82 @@ export async function createComment(
     input.commentableType,
     input.commentableId,
   );
-  return db.comment.create({
-    data: {
-      organizationId,
-      authorId,
-      commentableType: input.commentableType,
-      commentableId: input.commentableId,
-      body: input.body,
-    },
-    include: { author: { select: { id: true, name: true, email: true } } },
+  return db.$transaction(async (tx) => {
+    const comment = await tx.comment.create({
+      data: {
+        organizationId,
+        authorId,
+        commentableType: input.commentableType,
+        commentableId: input.commentableId,
+        body: input.body,
+      },
+      include: { author: { select: { id: true, name: true, email: true } } },
+    });
+    await notifyForComment(tx, organizationId, comment.author, input.commentableType, input.commentableId, input.body);
+    return comment;
   });
+}
+
+/**
+ * Avisos de um comentário (fase 5): menção gera aviso a quem foi citado;
+ * comentário numa tarefa avisa o responsável, se ele não foi citado (evita
+ * dois avisos para a mesma pessoa). Conteúdo do comentário não entra no aviso.
+ */
+async function notifyForComment(
+  tx: NotificationTx,
+  organizationId: string,
+  author: { id: string; name: string | null; email: string },
+  commentableType: string,
+  commentableId: string,
+  body: string,
+) {
+  const actorName = author.name ?? author.email;
+  let entityType: "TASK" | "IDEA";
+  let title: string;
+  let assigneeId: string | null = null;
+
+  if (commentableType === "Task") {
+    const task = await tx.task.findFirst({
+      where: { id: commentableId, organizationId },
+      select: { title: true, assigneeId: true },
+    });
+    if (!task) return;
+    entityType = "TASK";
+    title = task.title;
+    assigneeId = task.assigneeId;
+  } else {
+    const idea = await tx.idea.findFirst({
+      where: { id: commentableId, organizationId },
+      select: { title: true },
+    });
+    if (!idea) return;
+    entityType = "IDEA";
+    title = idea.title;
+  }
+
+  const members = await eligibleMembers(tx, organizationId);
+  const mentioned = matchMentionedMembers(extractMentionTokens(body), members);
+  await notify(tx, {
+    organizationId,
+    recipientIds: mentioned,
+    kind: "MENTION",
+    entityType,
+    entityId: commentableId,
+    actorId: author.id,
+    message: `${actorName} mencionou você em "${title}"`,
+  });
+
+  if (entityType === "TASK" && assigneeId && !mentioned.includes(assigneeId)) {
+    await notify(tx, {
+      organizationId,
+      recipientIds: [assigneeId],
+      kind: "TASK_COMMENT",
+      entityType: "TASK",
+      entityId: commentableId,
+      actorId: author.id,
+      message: `${actorName} comentou na sua tarefa "${title}"`,
+    });
+  }
 }
 
 export async function deleteComment(organizationId: string, id: string) {

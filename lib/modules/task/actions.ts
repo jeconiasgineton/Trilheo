@@ -62,10 +62,10 @@ export async function updateTaskAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
+  return withSession(({ organizationId, role, id: userId }) => {
     requirePermission(role, "task:update");
     if (parsed.data.assigneeId !== undefined) requirePermission(role, "task:assign");
-    return service.updateTask(organizationId, parsed.data.id, parsed.data);
+    return service.updateTask(organizationId, parsed.data.id, parsed.data, userId);
   });
 }
 
