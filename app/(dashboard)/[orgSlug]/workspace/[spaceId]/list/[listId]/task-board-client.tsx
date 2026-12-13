@@ -21,6 +21,7 @@ import {
 import { TaskKanban, type TaskItem } from "./task-kanban";
 import { TaskDialog, type MemberOption, type TaskDetail } from "./task-dialog";
 import { GanttChart } from "./gantt-chart";
+import { CalendarChart } from "./calendar-chart";
 
 type ListSummary = {
   id: string;
@@ -52,7 +53,7 @@ export function TaskBoardClient({
   canExport: boolean;
 }) {
   const router = useRouter();
-  const [view, setView] = useState<"kanban" | "list" | "gantt">("kanban");
+  const [view, setView] = useState<"kanban" | "list" | "gantt" | "calendar">("kanban");
   const [tasks, setTasks] = useState(initialTasks);
   const [editing, setEditing] = useState<TaskDetail | null | "new">(null);
   const [error, setError] = useState<string | null>(null);
@@ -144,9 +145,9 @@ export function TaskBoardClient({
         <span className="text-foreground">{list.name}</span>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{list.name}</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canExport && <CsvExportLink href={`/api/export?type=tasks&id=${list.id}`} />}
           <div className="flex rounded-md border border-border p-0.5">
             <button
@@ -169,6 +170,13 @@ export function TaskBoardClient({
               onClick={() => setView("gantt")}
             >
               Gantt
+            </button>
+            <button
+              type="button"
+              className={`rounded px-3 py-1 text-sm ${view === "calendar" ? "bg-muted font-medium" : "text-muted-foreground"}`}
+              onClick={() => setView("calendar")}
+            >
+              Calendário
             </button>
           </div>
           {canCreate && <Button onClick={() => setEditing("new")}>Nova task</Button>}
@@ -212,6 +220,17 @@ export function TaskBoardClient({
 
       {view === "kanban" && (
         <TaskKanban tasks={tasks} onMove={handleMove} onEdit={handleEditTask} />
+      )}
+
+      {view === "calendar" && (
+        <CalendarChart
+          orgSlug={orgSlug}
+          spaceId={spaceId}
+          listId={list.id}
+          members={members}
+          canAssign={canAssign}
+          canEdit={canCreate}
+        />
       )}
 
       {view === "gantt" && (
