@@ -1,6 +1,6 @@
 # Design: condições compostas (E/OU) nos gatilhos de campo (fase d)
 
-Status: **proposta — aguardando aprovação antes de implementar.**
+Status: **aprovada e implementada (working tree, ainda não commitada).**
 Depende de: fase (b) (automações) e fase (c) (mapa e simulação), ambas em `main`.
 
 ## Problema

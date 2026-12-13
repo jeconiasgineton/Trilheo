@@ -15,6 +15,7 @@ type SimResult = {
   outcome: Outcome;
   detail: string;
   winner: { id: string; name: string } | null;
+  conditions?: { label: string; matched: boolean }[];
 };
 
 const OUTCOME_LABEL: Record<Outcome, string> = {
@@ -162,6 +163,15 @@ function SimulatePanel({ automationId, cases }: { automationId: string; cases: M
           <p>
             {result.fires ? "Dispara" : "Não dispara"}: {result.trigger}
           </p>
+          {result.conditions && (
+            <ul className="space-y-0.5">
+              {result.conditions.map((c, i) => (
+                <li key={i}>
+                  <span aria-hidden>{c.matched ? "✓" : "✗"}</span> {c.label}: {c.matched ? "bateu" : "não bateu"}
+                </li>
+              ))}
+            </ul>
+          )}
           {result.fires && (
             <p>
               <span className="font-medium">{OUTCOME_LABEL[result.outcome]}.</span> {result.detail}

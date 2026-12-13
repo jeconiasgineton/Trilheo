@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FIELD_OPS, FLAG_COLORS } from "./automations";
+import { COMBINATORS, FIELD_OPS, FLAG_COLORS, MAX_CONDITIONS } from "./automations";
 
 const idSchema = z.string().min(1);
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida.");
@@ -86,18 +86,40 @@ export const completeCaseSchema = z.object({ caseId: idSchema });
 
 // ── Automações (fase b) ─────────────────────────────────────────────
 
-const triggerSchema = z.discriminatedUnion("triggerType", [
-  z.object({
-    triggerType: z.literal("FIELD_VALUE"),
-    stageId: idSchema,
-    templateId: idSchema,
-    fieldId: idSchema,
-    op: z.enum(FIELD_OPS),
-    // Comparação com valor fixo OU com outro campo do mesmo formulário; sem nenhum,
-    // o operador tem que ser de presença (filled/empty). A regra é checada no service.
-    value: z.union([z.string().min(1).max(200), z.number(), z.boolean()]).optional(),
-    otherFieldId: idSchema.optional(),
-  }),
+const valueSchema = z.union([z.string().min(1).max(200), z.number(), z.boolean()]);
+
+const conditionSchema = z.object({
+  fieldId: idSchema,
+  op: z.enum(FIELD_OPS),
+  // Comparação com valor fixo OU com outro campo do mesmo formulário; sem nenhum,
+  // o operador tem que ser de presença (filled/empty). A regra é checada no service.
+  value: valueSchema.optional(),
+  otherFieldId: idSchema.optional(),
+});
+
+// Forma atual: várias condições do mesmo formulário, combinadas com E ou OU.
+const fieldConditionsTriggerSchema = z.object({
+  triggerType: z.literal("FIELD_VALUE"),
+  stageId: idSchema,
+  templateId: idSchema,
+  combinator: z.enum(COMBINATORS).default("AND"),
+  conditions: z.array(conditionSchema).min(1, "Adicione ao menos uma condição.").max(MAX_CONDITIONS, `No máximo ${MAX_CONDITIONS} condições.`),
+});
+
+// Forma antiga (uma condição): continua aceita para não quebrar chamadas existentes.
+const fieldSingleTriggerSchema = z.object({
+  triggerType: z.literal("FIELD_VALUE"),
+  stageId: idSchema,
+  templateId: idSchema,
+  fieldId: idSchema,
+  op: z.enum(FIELD_OPS),
+  value: valueSchema.optional(),
+  otherFieldId: idSchema.optional(),
+});
+
+const triggerSchema = z.union([
+  fieldConditionsTriggerSchema,
+  fieldSingleTriggerSchema,
   z.object({
     triggerType: z.literal("STAGE_ENTERED"),
     stageId: idSchema,

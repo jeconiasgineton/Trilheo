@@ -116,3 +116,67 @@ export function isPermutationOf(current: readonly string[], ordered: readonly st
   if (orderedSet.size !== ordered.length) return false;
   return ordered.every((id) => currentSet.has(id));
 }
+
+// ── Condições compostas (fase d) ─────────────────────────────────────
+
+export const COMBINATORS = ["AND", "OR"] as const;
+export type Combinator = (typeof COMBINATORS)[number];
+export const MAX_CONDITIONS = 5;
+
+/** Uma condição de um gatilho de campo: campo, operador e valor fixo ou outro campo do mesmo formulário. */
+export type StoredCondition = {
+  fieldId: string;
+  op: FieldOp;
+  value?: FieldValue;
+  otherFieldId?: string;
+};
+
+export type FieldTrigger = {
+  stageId: string;
+  templateId: string;
+  combinator: Combinator;
+  conditions: StoredCondition[];
+};
+
+/**
+ * Lê a configuração de um gatilho de campo nas duas formas: a lista de condições (atual)
+ * e a condição única (regras criadas antes da fase d). A condição única vira uma lista de uma.
+ */
+export function fieldTriggerOf(config: unknown): FieldTrigger {
+  const c = config as Record<string, unknown>;
+  if (Array.isArray(c.conditions)) {
+    return {
+      stageId: String(c.stageId),
+      templateId: String(c.templateId),
+      combinator: c.combinator === "OR" ? "OR" : "AND",
+      conditions: c.conditions as StoredCondition[],
+    };
+  }
+  const single: StoredCondition = { fieldId: String(c.fieldId), op: c.op as FieldOp };
+  if (c.value !== undefined) single.value = c.value as FieldValue;
+  if (c.otherFieldId !== undefined) single.otherFieldId = String(c.otherFieldId);
+  return {
+    stageId: String(c.stageId),
+    templateId: String(c.templateId),
+    combinator: "AND",
+    conditions: [single],
+  };
+}
+
+/** Uma condição bate com as respostas do envio. */
+export function conditionMatches(condition: StoredCondition, answers: Record<string, unknown>): boolean {
+  const expected = condition.otherFieldId !== undefined ? answers[condition.otherFieldId] : condition.value;
+  return fieldMatches(condition.op, answers[condition.fieldId], expected);
+}
+
+/** E: todas as condições batem. OU: pelo menos uma. Sem condições, nunca dispara. */
+export function conditionsMatch(
+  conditions: readonly StoredCondition[],
+  combinator: Combinator,
+  answers: Record<string, unknown>,
+): boolean {
+  if (conditions.length === 0) return false;
+  return combinator === "OR"
+    ? conditions.some((c) => conditionMatches(c, answers))
+    : conditions.every((c) => conditionMatches(c, answers));
+}

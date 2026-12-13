@@ -2,15 +2,18 @@ import { Prisma, type WorkflowAutomation } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertAreaInOrg, getViewerGroups } from "@/lib/modules/access/service";
 import {
-  fieldMatches,
   idleTriggerKey,
   isCompareOp,
   isIdleFor,
+  conditionMatches,
+  conditionsMatch,
+  fieldTriggerOf,
   isPermutationOf,
+  MAX_CONDITIONS,
   OPS_BY_FIELD_TYPE,
   originStageIdOf,
-  type FieldOp,
-  type FieldValue,
+  type FieldTrigger,
+  type StoredCondition,
   type FlagColor,
 } from "./automations";
 import {
@@ -846,14 +849,6 @@ export async function describeCase(organizationId: string, viewer: Viewer, caseI
 
 // ── Automações (fase b) ──────────────────────────────────────────────
 
-type FieldTriggerConfig = {
-  stageId: string;
-  templateId: string;
-  fieldId: string;
-  op: FieldOp;
-  value?: FieldValue;
-  otherFieldId?: string;
-};
 type StageTriggerConfig = { stageId: string };
 type IdleTriggerConfig = { stageId: string; days: number };
 type ActionConfigStored =
@@ -875,6 +870,57 @@ function optionsOf(options: unknown): string[] {
 }
 
 /** Confere que as referências de gatilho e ação pertencem ao workflow e à organização. */
+async function assertCondition(organizationId: string, templateId: string, c: StoredCondition) {
+  const field = await db.formField.findFirst({
+    where: { id: c.fieldId, templateId: templateId, organizationId },
+    select: { type: true, options: true },
+  });
+  if (!field) throw new WorkflowError("O campo não pertence a este formulário.", "INVALID");
+  const ops = OPS_BY_FIELD_TYPE[field.type];
+  if (!ops) throw new WorkflowError("Este tipo de campo não pode disparar automações.", "INVALID");
+  if (!ops.includes(c.op)) throw new WorkflowError("Esta comparação não se aplica ao campo.", "INVALID");
+
+  const hasValue = c.value !== undefined;
+  const hasOther = c.otherFieldId !== undefined;
+  if (isCompareOp(c.op)) {
+    if (hasValue === hasOther) {
+      throw new WorkflowError("Informe um valor ou outro campo para comparar.", "INVALID");
+    }
+  } else if (hasValue || hasOther) {
+    throw new WorkflowError("Verificação de presença não recebe valor nem outro campo.", "INVALID");
+  }
+
+  if (hasOther) {
+    if (c.otherFieldId === c.fieldId) {
+      throw new WorkflowError("Compare o campo com outro campo, não com ele mesmo.", "INVALID");
+    }
+    const other = await db.formField.findFirst({
+      where: { id: c.otherFieldId, templateId: templateId, organizationId },
+      select: { type: true },
+    });
+    if (!other) throw new WorkflowError("O campo de comparação não pertence a este formulário.", "INVALID");
+    if (other.type !== field.type) {
+      throw new WorkflowError("Os dois campos precisam ser do mesmo tipo.", "INVALID");
+    }
+  }
+
+  if (hasValue) {
+    const value = c.value;
+    const bad = (msg: string) => new WorkflowError(msg, "INVALID");
+    if (field.type === "YES_NO" && typeof value !== "boolean") throw bad("Para Sim/Não, escolha Sim ou Não.");
+    if (field.type === "NUMBER" && typeof value !== "number") throw bad("Para campos numéricos, informe um número.");
+    if (field.type === "DATE" && (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))) {
+      throw bad("Informe uma data válida.");
+    }
+    if (field.type === "TEXT" && typeof value !== "string") throw bad("Informe um texto.");
+    if (field.type === "SINGLE_CHOICE" || field.type === "MULTI_CHOICE") {
+      if (typeof value !== "string" || !optionsOf(field.options).includes(value)) {
+        throw bad("Escolha uma das opções do campo.");
+      }
+    }
+  }
+}
+
 async function assertAutomationRefs(
   organizationId: string,
   workflowId: string,
@@ -890,56 +936,15 @@ async function assertAutomationRefs(
   if (!triggerStage) throw new WorkflowError("A etapa do gatilho não pertence a este workflow.", "INVALID");
 
   if (trigger.triggerType === "FIELD_VALUE") {
-    if (!triggerStage.forms.some((f) => f.templateId === trigger.templateId)) {
+    const cfg = fieldTriggerOf(trigger);
+    if (!triggerStage.forms.some((f) => f.templateId === cfg.templateId)) {
       throw new WorkflowError("Este formulário não está na etapa do gatilho.", "INVALID");
     }
-    const field = await db.formField.findFirst({
-      where: { id: trigger.fieldId, templateId: trigger.templateId, organizationId },
-      select: { type: true, options: true },
-    });
-    if (!field) throw new WorkflowError("O campo não pertence a este formulário.", "INVALID");
-    const ops = OPS_BY_FIELD_TYPE[field.type];
-    if (!ops) throw new WorkflowError("Este tipo de campo não pode disparar automações.", "INVALID");
-    if (!ops.includes(trigger.op)) throw new WorkflowError("Esta comparação não se aplica ao campo.", "INVALID");
-
-    const hasValue = trigger.value !== undefined;
-    const hasOther = trigger.otherFieldId !== undefined;
-    if (isCompareOp(trigger.op)) {
-      if (hasValue === hasOther) {
-        throw new WorkflowError("Informe um valor ou outro campo para comparar.", "INVALID");
-      }
-    } else if (hasValue || hasOther) {
-      throw new WorkflowError("Verificação de presença não recebe valor nem outro campo.", "INVALID");
+    if (cfg.conditions.length === 0 || cfg.conditions.length > MAX_CONDITIONS) {
+      throw new WorkflowError(`Use de 1 a ${MAX_CONDITIONS} condições.`, "INVALID");
     }
-
-    if (hasOther) {
-      if (trigger.otherFieldId === trigger.fieldId) {
-        throw new WorkflowError("Compare o campo com outro campo, não com ele mesmo.", "INVALID");
-      }
-      const other = await db.formField.findFirst({
-        where: { id: trigger.otherFieldId, templateId: trigger.templateId, organizationId },
-        select: { type: true },
-      });
-      if (!other) throw new WorkflowError("O campo de comparação não pertence a este formulário.", "INVALID");
-      if (other.type !== field.type) {
-        throw new WorkflowError("Os dois campos precisam ser do mesmo tipo.", "INVALID");
-      }
-    }
-
-    if (hasValue) {
-      const value = trigger.value;
-      const bad = (msg: string) => new WorkflowError(msg, "INVALID");
-      if (field.type === "YES_NO" && typeof value !== "boolean") throw bad("Para Sim/Não, escolha Sim ou Não.");
-      if (field.type === "NUMBER" && typeof value !== "number") throw bad("Para campos numéricos, informe um número.");
-      if (field.type === "DATE" && (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))) {
-        throw bad("Informe uma data válida.");
-      }
-      if (field.type === "TEXT" && typeof value !== "string") throw bad("Informe um texto.");
-      if (field.type === "SINGLE_CHOICE" || field.type === "MULTI_CHOICE") {
-        if (typeof value !== "string" || !optionsOf(field.options).includes(value)) {
-          throw bad("Escolha uma das opções do campo.");
-        }
-      }
+    for (const condition of cfg.conditions) {
+      await assertCondition(organizationId, cfg.templateId, condition);
     }
   }
 
@@ -963,12 +968,25 @@ async function loadManagedWorkflow(organizationId: string, workflowId: string) {
   return workflow;
 }
 
+/** Forma gravada do gatilho: gatilhos de campo sempre guardam a lista de condições. */
+function storedTrigger(trigger: CreateAutomationInput["trigger"]): { triggerType: string; config: Record<string, unknown> } {
+  if (trigger.triggerType === "FIELD_VALUE") {
+    const cfg = fieldTriggerOf(trigger);
+    return {
+      triggerType: "FIELD_VALUE",
+      config: { stageId: cfg.stageId, templateId: cfg.templateId, combinator: cfg.combinator, conditions: cfg.conditions },
+    };
+  }
+  const { triggerType, ...config } = trigger;
+  return { triggerType, config };
+}
+
 export async function createAutomation(organizationId: string, viewer: Viewer, input: CreateAutomationInput) {
   requireCan(viewer.role, "workflow:manage");
   await loadManagedWorkflow(organizationId, input.workflowId);
   await assertAutomationRefs(organizationId, input.workflowId, input.trigger, input.action);
 
-  const { triggerType, ...triggerConfig } = input.trigger;
+  const { triggerType, config: triggerConfig } = storedTrigger(input.trigger);
   const { actionType, ...actionConfig } = input.action;
   // Ordem nova = depois da última regra da mesma etapa de origem (ordem é por etapa).
   const siblings = await db.workflowAutomation.findMany({
@@ -1007,7 +1025,7 @@ export async function updateAutomation(organizationId: string, viewer: Viewer, i
     await assertAutomationRefs(organizationId, current.workflowId, trigger, action);
   }
 
-  const { triggerType, ...triggerConfig } = trigger;
+  const { triggerType, config: triggerConfig } = storedTrigger(trigger);
   const { actionType, ...actionConfig } = action;
   return db.workflowAutomation.update({
     where: { id: current.id },
@@ -1043,10 +1061,9 @@ async function collectFieldAutomations(
     orderBy: { order: "asc" },
   });
   return candidates.filter((a) => {
-    const t = a.triggerConfig as FieldTriggerConfig;
+    const t = fieldTriggerOf(a.triggerConfig);
     if (t.stageId !== stageId || t.templateId !== submission.templateId) return false;
-    const expected = t.otherFieldId !== undefined ? answers[t.otherFieldId] : t.value;
-    return fieldMatches(t.op, answers[t.fieldId], expected);
+    return conditionsMatch(t.conditions, t.combinator, answers);
   });
 }
 
@@ -1278,6 +1295,8 @@ export type SimulationResult = {
   outcome: SimulationOutcome;
   detail: string;
   winner: { id: string; name: string } | null;
+  /** Gatilhos de campo: cada condição e se bateu com a última resposta. */
+  conditions?: { label: string; matched: boolean }[];
 };
 
 type Evaluated = { outcome: SimulationOutcome; detail: string; moved: boolean };
@@ -1409,7 +1428,7 @@ export async function simulateAutomation(
   }
 
   // FIELD_VALUE: avalia a última resposta do formulário desta etapa.
-  const config = automation.triggerConfig as FieldTriggerConfig;
+  const config = fieldTriggerOf(automation.triggerConfig);
   if (row.currentStageId !== config.stageId) {
     return {
       ...base,
@@ -1436,16 +1455,21 @@ export async function simulateAutomation(
     };
   }
   const answers = (submission.answers ?? {}) as Record<string, unknown>;
-  const matches = (t: FieldTriggerConfig) =>
-    fieldMatches(t.op, answers[t.fieldId], t.otherFieldId !== undefined ? answers[t.otherFieldId] : t.value);
-  if (!matches(config)) {
+  const labels = await db.formField.findMany({
+    where: { templateId: config.templateId, id: { in: config.conditions.map((c) => c.fieldId) } },
+    select: { id: true, label: true },
+  });
+  const labelOf = (fieldId: string) => labels.find((f) => f.id === fieldId)?.label ?? "campo removido";
+  const conditions = config.conditions.map((c) => ({ label: labelOf(c.fieldId), matched: conditionMatches(c, answers) }));
+  if (!conditionsMatch(config.conditions, config.combinator, answers)) {
     return {
       ...base,
       fires: false,
-      trigger: "A última resposta não atende à condição.",
+      trigger: "As respostas do último envio não atendem à condição.",
       outcome: "none",
       detail: "Nada seria executado.",
       winner: null,
+      conditions,
     };
   }
   const candidates = await db.workflowAutomation.findMany({
@@ -1453,15 +1477,16 @@ export async function simulateAutomation(
     orderBy: { order: "asc" },
   });
   const sameEvent = candidates.filter((a) => {
-    const t = a.triggerConfig as FieldTriggerConfig;
-    return t.stageId === config.stageId && t.templateId === config.templateId && matches(t);
+    const t = fieldTriggerOf(a.triggerConfig);
+    return t.stageId === config.stageId && t.templateId === config.templateId && conditionsMatch(t.conditions, t.combinator, answers);
   });
   const round = await simulateRound(organizationId, automation, sameEvent, row);
   return {
     ...base,
     fires: true,
-    trigger: "A última resposta do formulário atende à condição.",
+    trigger: "As respostas do último envio atendem à condição.",
     ...round,
+    conditions,
   };
 }
 

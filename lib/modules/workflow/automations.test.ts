@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fieldMatches, idleTriggerKey, isIdleFor, isPermutationOf, originStageIdOf } from "./automations";
+import {
+  conditionsMatch,
+  fieldMatches,
+  fieldTriggerOf,
+  idleTriggerKey,
+  isIdleFor,
+  isPermutationOf,
+  originStageIdOf,
+} from "./automations";
 
 describe("fieldMatches: comparação com valor", () => {
   it("igual, diferente, maior e menor com números", () => {
@@ -90,5 +98,40 @@ describe("ordem das regras de uma etapa", () => {
     expect(originStageIdOf({ stageId: "s1", days: 3 })).toBe("s1");
     expect(originStageIdOf({})).toBeUndefined();
     expect(originStageIdOf(null)).toBeUndefined();
+  });
+});
+
+describe("condições compostas (E / OU)", () => {
+  const sim = { fieldId: "recusado", op: "eq" as const, value: true };
+  const doca = { fieldId: "doca", op: "eq" as const, value: false };
+  const answers = { recusado: true, doca: true };
+
+  it("E exige todas; OU exige pelo menos uma", () => {
+    expect(conditionsMatch([sim, doca], "AND", answers)).toBe(false);
+    expect(conditionsMatch([sim, doca], "OR", answers)).toBe(true);
+    expect(conditionsMatch([sim, doca], "AND", { recusado: true, doca: false })).toBe(true);
+    expect(conditionsMatch([sim, doca], "OR", { recusado: false, doca: true })).toBe(false);
+  });
+
+  it("sem condições nunca dispara", () => {
+    expect(conditionsMatch([], "AND", answers)).toBe(false);
+    expect(conditionsMatch([], "OR", answers)).toBe(false);
+  });
+
+  it("lê a forma antiga (condição única) como uma lista de uma condição", () => {
+    const legacy = { stageId: "s1", templateId: "t1", fieldId: "recusado", op: "eq", value: true };
+    expect(fieldTriggerOf(legacy)).toEqual({
+      stageId: "s1",
+      templateId: "t1",
+      combinator: "AND",
+      conditions: [{ fieldId: "recusado", op: "eq", value: true }],
+    });
+  });
+
+  it("lê a forma nova e preserva o conector", () => {
+    const current = { stageId: "s1", templateId: "t1", combinator: "OR", conditions: [sim, doca] };
+    const read = fieldTriggerOf(current);
+    expect(read.combinator).toBe("OR");
+    expect(read.conditions).toHaveLength(2);
   });
 });
