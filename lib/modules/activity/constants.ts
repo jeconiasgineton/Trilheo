@@ -17,6 +17,7 @@ export const ACTIVITY_ACTIONS = [
   "APPROVED_ADMIN",
   "REJECTED",
   "BENEFIT_RECORDED",
+  "PROJECT_CLOSED",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

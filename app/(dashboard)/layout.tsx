@@ -53,6 +53,9 @@ export default async function DashboardLayout({
             <Link href={`/${orgSlug}/workflows`} className="hover:text-foreground">
               Workflows
             </Link>
+            <Link href={`/${orgSlug}/knowledge`} className="hover:text-foreground">
+              Conhecimento
+            </Link>
             <Link href={`/${orgSlug}/avisos`} className="flex items-center gap-1 hover:text-foreground">
               Avisos
               {unreadCount > 0 && (

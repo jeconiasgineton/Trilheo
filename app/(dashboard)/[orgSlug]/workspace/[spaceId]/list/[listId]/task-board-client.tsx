@@ -22,6 +22,7 @@ import { TaskKanban, type TaskItem } from "./task-kanban";
 import { TaskDialog, type MemberOption, type TaskDetail } from "./task-dialog";
 import { GanttChart } from "./gantt-chart";
 import { CalendarChart } from "./calendar-chart";
+import { ProjectClosurePanel, type ProjectClosureData } from "./project-closure-panel";
 
 type ListSummary = {
   id: string;
@@ -40,6 +41,8 @@ export function TaskBoardClient({
   canDelete,
   canAssign,
   canExport,
+  closure,
+  canCloseProject,
 }: {
   orgSlug: string;
   spaceId: string;
@@ -51,6 +54,8 @@ export function TaskBoardClient({
   canDelete: boolean;
   canAssign: boolean;
   canExport: boolean;
+  closure: ProjectClosureData | null;
+  canCloseProject: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = useState<"kanban" | "list" | "gantt" | "calendar">("kanban");
@@ -187,6 +192,10 @@ export function TaskBoardClient({
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
+      )}
+
+      {closure && (
+        <ProjectClosurePanel orgSlug={orgSlug} listId={list.id} closure={closure} canClose={canCloseProject} />
       )}
 
       {view === "list" && (

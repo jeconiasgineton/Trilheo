@@ -78,6 +78,7 @@ model Organization {
   benefitRecords     BenefitRecord[]
   activityEvents     ActivityEvent[]
   notifications      Notification[]
+  projectRetrospectives ProjectRetrospective[]
   formTemplates      FormTemplate[]
   formFields         FormField[]
   formSubmissions    FormSubmission[]
@@ -126,6 +127,7 @@ model User {
   activityEvents              ActivityEvent[] @relation("ActivityActor")
   notificationsReceived       Notification[]  @relation("NotificationRecipient")
   notificationsSent           Notification[]  @relation("NotificationActor")
+  closedRetrospectives        ProjectRetrospective[] @relation("RetrospectiveClosedBy")
 
   // Fase 7 (coleta mobile)
   createdFormTemplates  FormTemplate[]
@@ -213,6 +215,7 @@ model List {
   organizationId String
   folderId       String
   name           String
+  retrospective   ProjectRetrospective?
   order          Int      @default(0)
   // Filtros/agrupamento/ordenação salvos. Kanban e Lista leem a
   // mesma tabela Task — a diferença é só renderização + este config.
@@ -554,6 +557,7 @@ model BusinessCase {
   adminApprovedBy  User?          @relation("BusinessCaseAdminApproval", fields: [adminApprovedById], references: [id], onDelete: SetNull)
   rejectedBy       User?          @relation("BusinessCaseRejection", fields: [rejectedById], references: [id], onDelete: SetNull)
   generatedList    List?          @relation(fields: [generatedListId], references: [id], onDelete: SetNull)
+  retrospectives   ProjectRetrospective[]
   benefitRecords   BenefitRecord[]
 
   @@index([organizationId])
@@ -1008,5 +1012,30 @@ model Notification {
 
   @@index([organizationId, recipientId, readAt])
   @@index([recipientId])
+}
+
+// Encerramento de projeto com lições aprendidas (fase 6 do plano de melhorias).
+// Um por projeto (listId único). Projeto = lista gerada por business case.
+// outcome: "ATINGIDO" | "PARCIAL" | "NAO_ATINGIDO". Aditiva.
+model ProjectRetrospective {
+  id             String   @id @default(cuid())
+  organizationId String
+  listId         String   @unique
+  businessCaseId String
+  outcome        String
+  problemType    String?
+  whatWorked     String
+  whatDidnt      String
+  replicate      String
+  closedById     String?
+  closedAt       DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  list         List         @relation(fields: [listId], references: [id], onDelete: Cascade)
+  businessCase BusinessCase @relation(fields: [businessCaseId], references: [id], onDelete: Cascade)
+  closedBy     User?        @relation("RetrospectiveClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([businessCaseId])
 }
 

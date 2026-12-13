@@ -1,5 +1,11 @@
 import type { ActivityAction, ActivityEntityType, ActivityPayload } from "./constants";
 
+const OUTCOME_TEXT: Record<string, string> = {
+  ATINGIDO: "atingido",
+  PARCIAL: "parcial",
+  NAO_ATINGIDO: "não atingido",
+};
+
 export type ActivityRow = {
   entityType: string;
   action: string;
@@ -58,6 +64,8 @@ export function describeActivity(row: ActivityRow): string {
       return `${actor} reprovou o business case`;
     case "BENEFIT_RECORDED":
       return `${actor} registrou o benefício de ${formatPeriod(String(p.period ?? ""))}`;
+    case "PROJECT_CLOSED":
+      return `${actor} encerrou o projeto com resultado ${OUTCOME_TEXT[String(p.outcome ?? "")] ?? "não informado"}`;
     default:
       return `${actor} registrou uma ação no business case`;
   }

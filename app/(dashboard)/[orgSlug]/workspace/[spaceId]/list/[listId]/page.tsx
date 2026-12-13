@@ -6,6 +6,8 @@ import { getListSummary, WorkspaceError } from "@/lib/modules/workspace";
 import { listTasksByStatus } from "@/lib/modules/task";
 import { can } from "@/lib/modules/permissions";
 import { TaskBoardClient } from "./task-board-client";
+import { getProjectClosure } from "@/lib/modules/knowledge/service";
+import { can as canDo } from "@/lib/modules/permissions";
 
 export default async function ListBoardPage({
   params,
@@ -23,10 +25,32 @@ export default async function ListBoardPage({
     throw err;
   }
 
-  const [tasks, members] = await Promise.all([
+  const [tasks, members, closureRaw] = await Promise.all([
     listTasksByStatus(session.user.organizationId, params.listId),
     listOrganizationMembers(session.user.organizationId),
+    getProjectClosure(session.user.organizationId, params.listId),
   ]);
+
+  const closure =
+    closureRaw.isProject && closureRaw.businessCase
+      ? {
+          businessCaseTitle: closureRaw.businessCase.title,
+          total: closureRaw.total,
+          done: closureRaw.done,
+          concluded: closureRaw.concluded,
+          retrospective: closureRaw.retrospective
+            ? {
+                outcome: closureRaw.retrospective.outcome,
+                problemType: closureRaw.retrospective.problemType,
+                whatWorked: closureRaw.retrospective.whatWorked,
+                whatDidnt: closureRaw.retrospective.whatDidnt,
+                replicate: closureRaw.retrospective.replicate,
+                closedAt: closureRaw.retrospective.closedAt.toISOString(),
+                closedByName: closureRaw.retrospective.closedBy?.name ?? closureRaw.retrospective.closedBy?.email ?? null,
+              }
+            : null,
+        }
+      : null;
 
   return (
     <TaskBoardClient
@@ -40,6 +64,8 @@ export default async function ListBoardPage({
       canDelete={can(session.user.role, "task:delete")}
       canAssign={can(session.user.role, "task:assign")}
       canExport={can(session.user.role, "export:data")}
+      closure={closure}
+      canCloseProject={canDo(session.user.role, "project:close")}
     />
   );
 }

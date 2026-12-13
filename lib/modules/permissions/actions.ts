@@ -92,6 +92,7 @@ export const ACTIONS = {
   "businesscase:approve_admin": "ADMIN",
   "businesscase:delete": "LIDER",
   "businesscase:record_benefit": "MEMBRO",
+  "project:close": "GESTOR", // encerra projeto e registra lições aprendidas
   "export:data": "MEMBRO", // exporta CSV do que a tela já mostra; CONVIDADO fica de fora
 
   // Fase 6 (IA / Innovation Copilot) — mesma faixa de acesso de
