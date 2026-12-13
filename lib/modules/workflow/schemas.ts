@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FLAG_COLORS } from "./automations";
+import { FIELD_OPS, FLAG_COLORS } from "./automations";
 
 const idSchema = z.string().min(1);
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida.");
@@ -92,8 +92,11 @@ const triggerSchema = z.discriminatedUnion("triggerType", [
     stageId: idSchema,
     templateId: idSchema,
     fieldId: idSchema,
-    op: z.enum(["eq", "neq", "gt", "lt"]),
-    value: z.union([z.string().min(1).max(200), z.number(), z.boolean()]),
+    op: z.enum(FIELD_OPS),
+    // Comparação com valor fixo OU com outro campo do mesmo formulário; sem nenhum,
+    // o operador tem que ser de presença (filled/empty). A regra é checada no service.
+    value: z.union([z.string().min(1).max(200), z.number(), z.boolean()]).optional(),
+    otherFieldId: idSchema.optional(),
   }),
   z.object({
     triggerType: z.literal("STAGE_ENTERED"),

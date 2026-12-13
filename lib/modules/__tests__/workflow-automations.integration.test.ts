@@ -26,6 +26,7 @@ describe("Workflows: automações por gatilho", () => {
   let docaTpl: string;
   let placaId: string;
   let recusadoId: string;
+  let conferidaId: string;
   let docaLimpaId: string;
 
   let wfA: string;
@@ -78,6 +79,7 @@ describe("Workflows: automações por gatilho", () => {
       fields: [
         { type: "TEXT", label: "Placa", required: false },
         { type: "YES_NO", label: "Recusado?", required: false },
+        { type: "TEXT", label: "Conferida", required: false },
       ],
     });
     await forms.replaceFields(orgId, {
@@ -100,6 +102,7 @@ describe("Workflows: automações por gatilho", () => {
     const pf = await db.formField.findMany({ where: { templateId: portariaTpl }, select: { id: true, label: true } });
     placaId = pf.find((f) => f.label === "Placa")!.id;
     recusadoId = pf.find((f) => f.label === "Recusado?")!.id;
+    conferidaId = pf.find((f) => f.label === "Conferida")!.id;
     docaLimpaId = (await db.formField.findFirst({ where: { templateId: docaTpl }, select: { id: true } }))!.id;
 
     // Workflow A
@@ -368,5 +371,79 @@ describe("Workflows: automações por gatilho", () => {
     });
     await expect(wf.deleteStage(org.organization.id, gestor, s4)).rejects.toMatchObject({ code: "INVALID" });
     await disable(guard.id);
+  });
+
+  it("contém: texto que contém o trecho dispara a automação, sem diferenciar maiúsculas", async () => {
+    const a = await automate({
+      workflowId: wfA,
+      name: "Placa contém d23",
+      trigger: { triggerType: "FIELD_VALUE", stageId: stPortaria, templateId: portariaTpl, fieldId: placaId, op: "contains", value: "d23" },
+      action: { actionType: "MOVE_CASE", targetStageId: stDoca },
+    });
+    const c = await wf.startCase(org.organization.id, membro, {
+      workflowId: wfA,
+      templateId: portariaTpl,
+      answers: { [placaId]: "abc1D23" },
+    });
+    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } })).currentStageId).toBe(stDoca);
+    await disable(a.id);
+  });
+
+  it("compara com outro campo do mesmo formulário: só dispara quando as respostas são iguais", async () => {
+    const a = await automate({
+      workflowId: wfA,
+      name: "Placa = conferida",
+      trigger: { triggerType: "FIELD_VALUE", stageId: stPortaria, templateId: portariaTpl, fieldId: placaId, op: "eq", otherFieldId: conferidaId },
+      action: { actionType: "MOVE_CASE", targetStageId: stDoca },
+    });
+    const igual = await wf.startCase(org.organization.id, membro, {
+      workflowId: wfA,
+      templateId: portariaTpl,
+      answers: { [placaId]: "ABC1D23", [conferidaId]: "ABC1D23" },
+    });
+    const diferente = await wf.startCase(org.organization.id, membro, {
+      workflowId: wfA,
+      templateId: portariaTpl,
+      answers: { [placaId]: "ABC1D23", [conferidaId]: "XYZ9999" },
+    });
+    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: igual.id } })).currentStageId).toBe(stDoca);
+    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: diferente.id } })).currentStageId).toBe(stPortaria);
+    await disable(a.id);
+  });
+
+  it("sem valor de comparação: verifica só se o campo está vazio", async () => {
+    const a = await automate({
+      workflowId: wfA,
+      name: "Conferida vazia",
+      trigger: { triggerType: "FIELD_VALUE", stageId: stPortaria, templateId: portariaTpl, fieldId: conferidaId, op: "empty" },
+      action: { actionType: "MOVE_CASE", targetStageId: stDoca },
+    });
+    const vazio = await wf.startCase(org.organization.id, membro, { workflowId: wfA, templateId: portariaTpl, answers: {} });
+    const preenchido = await wf.startCase(org.organization.id, membro, {
+      workflowId: wfA,
+      templateId: portariaTpl,
+      answers: { [conferidaId]: "ok" },
+    });
+    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: vazio.id } })).currentStageId).toBe(stDoca);
+    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: preenchido.id } })).currentStageId).toBe(stPortaria);
+    await disable(a.id);
+  });
+
+  it("valida a combinação de operador, valor e campo de comparação", async () => {
+    const base = { workflowId: wfA, name: "x", enabled: true, action: { actionType: "FLAG" as const, color: "blue" as const } };
+    const trig = (extra: object) => ({ triggerType: "FIELD_VALUE" as const, stageId: stPortaria, templateId: portariaTpl, fieldId: placaId, ...extra });
+
+    // presença não recebe valor
+    await expect(wf.createAutomation(org.organization.id, gestor, { ...base, trigger: trig({ op: "filled", value: "x" }) } as never)).rejects.toMatchObject({ code: "INVALID" });
+    // comparação sem valor nem campo
+    await expect(wf.createAutomation(org.organization.id, gestor, { ...base, trigger: trig({ op: "eq" }) } as never)).rejects.toMatchObject({ code: "INVALID" });
+    // valor e campo ao mesmo tempo
+    await expect(wf.createAutomation(org.organization.id, gestor, { ...base, trigger: trig({ op: "eq", value: "x", otherFieldId: conferidaId }) } as never)).rejects.toMatchObject({ code: "INVALID" });
+    // operador que não existe para o tipo (contém em Sim/Não)
+    await expect(wf.createAutomation(org.organization.id, gestor, { ...base, trigger: { triggerType: "FIELD_VALUE", stageId: stPortaria, templateId: portariaTpl, fieldId: recusadoId, op: "contains", value: true } } as never)).rejects.toMatchObject({ code: "INVALID" });
+    // campo de comparação de outro tipo
+    await expect(wf.createAutomation(org.organization.id, gestor, { ...base, trigger: trig({ op: "eq", otherFieldId: recusadoId }) } as never)).rejects.toMatchObject({ code: "INVALID" });
+    // campo comparado com ele mesmo
+    await expect(wf.createAutomation(org.organization.id, gestor, { ...base, trigger: trig({ op: "eq", otherFieldId: placaId }) } as never)).rejects.toMatchObject({ code: "INVALID" });
   });
 });

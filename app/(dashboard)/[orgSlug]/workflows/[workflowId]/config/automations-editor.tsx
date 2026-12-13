@@ -7,7 +7,7 @@ import {
   deleteAutomationAction,
   updateAutomationAction,
 } from "@/lib/modules/workflow/actions";
-import { OPS_BY_FIELD_TYPE, type FieldOp } from "@/lib/modules/workflow/automations";
+import { isCompareOp, OPS_BY_FIELD_TYPE, type FieldOp } from "@/lib/modules/workflow/automations";
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
 
@@ -30,7 +30,18 @@ type Props = {
   automations: AutomationView[];
 };
 
-const OP_LABEL: Record<FieldOp, string> = { eq: "for igual a", neq: "for diferente de", gt: "for maior que", lt: "for menor que" };
+const OP_LABEL: Record<FieldOp, string> = {
+  eq: "igual a",
+  neq: "diferente de",
+  gt: "maior que",
+  lt: "menor que",
+  contains: "contém",
+  notContains: "não contém",
+  filled: "tem valor",
+  empty: "não tem valor",
+};
+/** Campos que aceitam um valor digitado ou escolhido na configuração. */
+const VALUE_TYPES = ["TEXT", "NUMBER", "DATE", "YES_NO", "SINGLE_CHOICE", "MULTI_CHOICE"];
 const COLOR_LABEL = { red: "vermelho", amber: "âmbar", green: "verde", blue: "azul" } as const;
 
 function optionsOf(options: unknown): string[] {
@@ -52,8 +63,11 @@ export function AutomationsEditor({ workflowId, stages, templates, groups, autom
     let trigger = "";
     if (a.triggerType === "FIELD_VALUE") {
       const f = fieldInfo.get(String(t.fieldId));
+      const op = t.op as FieldOp;
+      const other = t.otherFieldId !== undefined ? fieldInfo.get(String(t.otherFieldId)) : undefined;
       const value = typeof t.value === "boolean" ? (t.value ? "Sim" : "Não") : String(t.value);
-      trigger = `quando "${f?.label ?? "campo removido"}" ${OP_LABEL[t.op as FieldOp]} ${value} em ${stageName(t.stageId)}`;
+      const right = !isCompareOp(op) ? "" : other ? ` "${other.label}"` : ` ${value}`;
+      trigger = `quando "${f?.label ?? "campo removido"}" ${OP_LABEL[op]}${right} em ${stageName(t.stageId)}`;
     } else if (a.triggerType === "STAGE_ENTERED") {
       trigger = `quando o caso entra em ${stageName(t.stageId)}`;
     } else {
@@ -158,6 +172,7 @@ function NewAutomationForm({
   const [fieldId, setFieldId] = useState("");
   const [op, setOp] = useState<FieldOp>("eq");
   const [value, setValue] = useState("");
+  const [otherFieldId, setOtherFieldId] = useState("");
   const [days, setDays] = useState("3");
   const [actionType, setActionType] = useState<AutomationView["actionType"]>("MOVE_CASE");
   const [targetStageId, setTargetStageId] = useState("");
@@ -169,7 +184,14 @@ function NewAutomationForm({
   const template = stageTemplates.find((t) => t.id === templateId);
   const fields = (template?.fields ?? []).filter((f) => OPS_BY_FIELD_TYPE[f.type]);
   const field = fields.find((f) => f.id === fieldId);
-  const ops = field ? OPS_BY_FIELD_TYPE[field.type] : [];
+  const typeOps = field ? OPS_BY_FIELD_TYPE[field.type] ?? [] : [];
+  // Sem valor nem outro campo para comparar, o gatilho só verifica presença.
+  const compareReady = value !== "" || otherFieldId !== "";
+  const allowedOps = typeOps.filter((o) => (compareReady ? isCompareOp(o) : !isCompareOp(o)));
+  const effectiveOp: FieldOp = allowedOps.includes(op) ? op : (allowedOps[0] ?? "filled");
+  const otherChoices = field ? fields.filter((f) => f.id !== field.id && f.type === field.type) : [];
+  const actionReady =
+    actionType === "MOVE_CASE" ? targetStageId !== "" : actionType === "NOTIFY" ? groupId !== "" : true;
   const targetChoices = stages.filter((s) => {
     const current = stages.find((x) => x.id === stageId);
     return current && stages.indexOf(s) > stages.indexOf(current);
@@ -178,16 +200,25 @@ function NewAutomationForm({
   const inputClass = "rounded-md border border-input bg-background px-2 py-1 text-sm";
 
   function buildValue(): string | number | boolean | undefined {
-    if (!field) return undefined;
+    if (!field || value === "") return undefined;
     if (field.type === "YES_NO") return value === "true";
-    if (field.type === "NUMBER") return value === "" ? undefined : Number(value);
-    return value || undefined;
+    if (field.type === "NUMBER") return Number(value);
+    return value;
   }
 
   function submit() {
+    const compare = isCompareOp(effectiveOp);
     const trigger =
       triggerType === "FIELD_VALUE"
-        ? { triggerType, stageId, templateId, fieldId, op, value: buildValue() }
+        ? {
+            triggerType,
+            stageId,
+            templateId,
+            fieldId,
+            op: effectiveOp,
+            ...(compare && otherFieldId ? { otherFieldId } : {}),
+            ...(compare && !otherFieldId ? { value: buildValue() } : {}),
+          }
         : triggerType === "STAGE_ENTERED"
           ? { triggerType, stageId }
           : { triggerType, stageId, days: Number(days) };
@@ -232,57 +263,86 @@ function NewAutomationForm({
       </div>
 
       {triggerType === "FIELD_VALUE" && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-xs">
-            Formulário
-            <select className={inputClass + " mt-1 w-full"} value={templateId} onChange={(e) => { setTemplateId(e.target.value); setFieldId(""); }}>
-              <option value="">Escolha…</option>
-              {stageTemplates.map((t) => (
-                <option key={t.id} value={t.id}>{t.title}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs">
-            Campo
-            <select className={inputClass + " mt-1 w-full"} value={fieldId} onChange={(e) => { setFieldId(e.target.value); setValue(""); setOp("eq"); }}>
-              <option value="">Escolha…</option>
-              {fields.map((f) => (
-                <option key={f.id} value={f.id}>{f.label}</option>
-              ))}
-            </select>
-          </label>
+        <div className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-xs">
+              Formulário
+              <select className={inputClass + " mt-1 w-full"} value={templateId} onChange={(e) => { setTemplateId(e.target.value); setFieldId(""); setValue(""); setOtherFieldId(""); }}>
+                <option value="">Escolha…</option>
+                {stageTemplates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.title}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs">
+              Campo
+              <select className={inputClass + " mt-1 w-full"} value={fieldId} onChange={(e) => { setFieldId(e.target.value); setValue(""); setOtherFieldId(""); setOp("eq"); }}>
+                <option value="">Escolha…</option>
+                {fields.map((f) => (
+                  <option key={f.id} value={f.id}>{f.label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           {field && (
-            <>
+            <div className="grid gap-2 sm:grid-cols-3">
               <label className="text-xs">
-                Condição
-                <select className={inputClass + " mt-1 w-full"} value={op} onChange={(e) => setOp(e.target.value as FieldOp)}>
-                  {ops.map((o) => (
+                Verificar se o campo
+                <select className={inputClass + " mt-1 w-full"} value={effectiveOp} onChange={(e) => setOp(e.target.value as FieldOp)}>
+                  {allowedOps.map((o) => (
                     <option key={o} value={o}>{OP_LABEL[o]}</option>
                   ))}
                 </select>
               </label>
-              <label className="text-xs">
-                Valor
-                {field.type === "YES_NO" && (
-                  <select className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => setValue(e.target.value)}>
-                    <option value="">Escolha…</option>
-                    <option value="true">Sim</option>
-                    <option value="false">Não</option>
-                  </select>
-                )}
-                {field.type === "SINGLE_CHOICE" && (
-                  <select className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => setValue(e.target.value)}>
-                    <option value="">Escolha…</option>
-                    {optionsOf(field.options).map((o) => (
-                      <option key={o} value={o}>{o}</option>
+              {VALUE_TYPES.includes(field.type) && (
+                <label className="text-xs">
+                  Comparar com valor
+                  {field.type === "YES_NO" && (
+                    <select className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => { setValue(e.target.value); setOtherFieldId(""); }}>
+                      <option value="">—</option>
+                      <option value="true">Sim</option>
+                      <option value="false">Não</option>
+                    </select>
+                  )}
+                  {(field.type === "SINGLE_CHOICE" || field.type === "MULTI_CHOICE") && (
+                    <select className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => { setValue(e.target.value); setOtherFieldId(""); }}>
+                      <option value="">—</option>
+                      {optionsOf(field.options).map((o) => (
+                        <option key={o} value={o}>{o}</option>
+                      ))}
+                    </select>
+                  )}
+                  {field.type === "NUMBER" && (
+                    <input type="number" className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => { setValue(e.target.value); setOtherFieldId(""); }} />
+                  )}
+                  {field.type === "DATE" && (
+                    <input type="date" className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => { setValue(e.target.value); setOtherFieldId(""); }} />
+                  )}
+                  {field.type === "TEXT" && (
+                    <input type="text" maxLength={200} className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => { setValue(e.target.value); setOtherFieldId(""); }} />
+                  )}
+                </label>
+              )}
+              {otherChoices.length > 0 && (
+                <label className="text-xs">
+                  Ou comparar com outro campo
+                  <select className={inputClass + " mt-1 w-full"} value={otherFieldId} onChange={(e) => { setOtherFieldId(e.target.value); setValue(""); }}>
+                    <option value="">—</option>
+                    {otherChoices.map((f) => (
+                      <option key={f.id} value={f.id}>{f.label}</option>
                     ))}
                   </select>
-                )}
-                {field.type === "NUMBER" && (
-                  <input type="number" className={inputClass + " mt-1 w-full"} value={value} onChange={(e) => setValue(e.target.value)} />
-                )}
-              </label>
-            </>
+                </label>
+              )}
+            </div>
+          )}
+          {field && (
+            <p className="text-[11px] text-muted-foreground">
+              {compareReady
+                ? "Comparando com o valor ou campo escolhido."
+                : "Sem valor nem campo de comparação: a regra só verifica se o campo tem valor ou está vazio."}
+            </p>
           )}
         </div>
       )}
@@ -340,7 +400,7 @@ function NewAutomationForm({
 
       <button
         type="submit"
-        disabled={busy || !name.trim()}
+        disabled={busy || !name.trim() || !actionReady}
         className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
       >
         Criar automação

@@ -1,5 +1,5 @@
 /**
- * Regras puras das automações (fase b). Sem banco: testáveis isoladamente.
+ * Regras puras das automações. Sem banco: testáveis isoladamente.
  */
 
 export const TRIGGER_TYPES = ["FIELD_VALUE", "STAGE_ENTERED", "CASE_IDLE"] as const;
@@ -7,38 +7,84 @@ export const ACTION_TYPES = ["MOVE_CASE", "NOTIFY", "FLAG"] as const;
 export const FLAG_COLORS = ["red", "amber", "green", "blue"] as const;
 export type FlagColor = (typeof FLAG_COLORS)[number];
 
-export type FieldOp = "eq" | "neq" | "gt" | "lt";
+/** Operadores de comparação (precisam de um valor ou de outro campo). */
+export const COMPARE_OPS = ["eq", "neq", "gt", "lt", "contains", "notContains"] as const;
+/** Operadores de presença (quando não há valor de comparação). */
+export const PRESENCE_OPS = ["filled", "empty"] as const;
+export const FIELD_OPS = [...COMPARE_OPS, ...PRESENCE_OPS] as const;
+export type FieldOp = (typeof FIELD_OPS)[number];
 export type FieldValue = string | number | boolean;
 
-/** Ops válidos por tipo de campo. YES_NO e escolha só comparam igualdade. */
+const COMPARE: FieldOp[] = [...COMPARE_OPS];
+const PRESENCE: FieldOp[] = [...PRESENCE_OPS];
+
+/** Operadores válidos por tipo de campo. */
 export const OPS_BY_FIELD_TYPE: Record<string, FieldOp[]> = {
-  YES_NO: ["eq", "neq"],
-  SINGLE_CHOICE: ["eq", "neq"],
-  NUMBER: ["eq", "neq", "gt", "lt"],
+  TEXT: ["eq", "neq", "contains", "notContains", ...PRESENCE],
+  NUMBER: ["eq", "neq", "gt", "lt", ...PRESENCE],
+  DATE: ["eq", "neq", "gt", "lt", ...PRESENCE],
+  YES_NO: ["eq", "neq", ...PRESENCE],
+  SINGLE_CHOICE: ["eq", "neq", ...PRESENCE],
+  MULTI_CHOICE: ["contains", "notContains", ...PRESENCE],
+  PHOTO: [...PRESENCE],
+  SIGNATURE: [...PRESENCE],
 };
 
+export function isCompareOp(op: FieldOp): boolean {
+  return (COMPARE as string[]).includes(op);
+}
+
+/** Valor preenchido: nem vazio, nem nulo, nem lista vazia. */
+export function isFilled(value: unknown): boolean {
+  if (value === undefined || value === null || value === "") return false;
+  if (Array.isArray(value) && value.length === 0) return false;
+  return true;
+}
+
 /**
- * Compara a resposta de um campo com o valor configurado.
- * Campo sem resposta nunca casa (nem `neq`): evita disparar automação
- * por campo opcional que o usuário deixou em branco.
+ * Avalia um operador sobre a resposta do campo.
+ * - Presença (`filled`/`empty`) ignora `expected`.
+ * - Comparação exige resposta no campo e no valor/campo comparado: se o
+ *   outro lado não estiver preenchido, nada casa (nem `neq`).
  */
-export function fieldMatches(op: FieldOp, actual: unknown, expected: FieldValue): boolean {
-  if (actual === undefined || actual === null || actual === "") return false;
+export function fieldMatches(op: FieldOp, actual: unknown, expected?: unknown): boolean {
+  const filled = isFilled(actual);
+  if (op === "filled") return filled;
+  if (op === "empty") return !filled;
+  if (!filled || !isFilled(expected)) return false;
   switch (op) {
     case "eq":
       return sameValue(actual, expected);
     case "neq":
       return !sameValue(actual, expected);
     case "gt":
-      return typeof actual === "number" && typeof expected === "number" && actual > expected;
+      return compareOrder(actual, expected) > 0;
     case "lt":
-      return typeof actual === "number" && typeof expected === "number" && actual < expected;
+      return compareOrder(actual, expected) < 0;
+    case "contains":
+      return containsValue(actual, expected);
+    case "notContains":
+      return !containsValue(actual, expected);
   }
 }
 
-function sameValue(actual: unknown, expected: FieldValue): boolean {
-  if (typeof expected === "number") return Number(actual) === expected && typeof actual !== "boolean";
-  return actual === expected;
+function sameValue(a: unknown, b: unknown): boolean {
+  if (typeof a === "boolean" || typeof b === "boolean") return a === b;
+  if (typeof a === "number" && typeof b === "number") return a === b;
+  return String(a).trim() === String(b).trim();
+}
+
+/** Ordem para números e datas (AAAA-MM-DD ordena como texto). NaN quando não é comparável. */
+function compareOrder(a: unknown, b: unknown): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
+  return Number.NaN;
+}
+
+function containsValue(actual: unknown, expected: unknown): boolean {
+  if (Array.isArray(actual)) return actual.some((item) => sameValue(item, expected));
+  if (typeof actual === "string") return actual.toLowerCase().includes(String(expected).trim().toLowerCase());
+  return false;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

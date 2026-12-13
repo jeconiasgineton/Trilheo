@@ -1,7 +1,16 @@
 import { Prisma, type WorkflowAutomation } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertAreaInOrg, getViewerGroups } from "@/lib/modules/access/service";
-import { fieldMatches, idleTriggerKey, isIdleFor, OPS_BY_FIELD_TYPE, type FieldOp, type FieldValue, type FlagColor } from "./automations";
+import {
+  fieldMatches,
+  idleTriggerKey,
+  isCompareOp,
+  isIdleFor,
+  OPS_BY_FIELD_TYPE,
+  type FieldOp,
+  type FieldValue,
+  type FlagColor,
+} from "./automations";
 import {
   assertTemplateVisible,
   countTemplatesInOrg,
@@ -835,7 +844,14 @@ export async function describeCase(organizationId: string, viewer: Viewer, caseI
 
 // ── Automações (fase b) ──────────────────────────────────────────────
 
-type FieldTriggerConfig = { stageId: string; templateId: string; fieldId: string; op: FieldOp; value: FieldValue };
+type FieldTriggerConfig = {
+  stageId: string;
+  templateId: string;
+  fieldId: string;
+  op: FieldOp;
+  value?: FieldValue;
+  otherFieldId?: string;
+};
 type StageTriggerConfig = { stageId: string };
 type IdleTriggerConfig = { stageId: string; days: number };
 type ActionConfigStored =
@@ -883,15 +899,44 @@ async function assertAutomationRefs(
     const ops = OPS_BY_FIELD_TYPE[field.type];
     if (!ops) throw new WorkflowError("Este tipo de campo não pode disparar automações.", "INVALID");
     if (!ops.includes(trigger.op)) throw new WorkflowError("Esta comparação não se aplica ao campo.", "INVALID");
-    if (field.type === "YES_NO" && typeof trigger.value !== "boolean") {
-      throw new WorkflowError("Para Sim/Não, escolha Sim ou Não.", "INVALID");
+
+    const hasValue = trigger.value !== undefined;
+    const hasOther = trigger.otherFieldId !== undefined;
+    if (isCompareOp(trigger.op)) {
+      if (hasValue === hasOther) {
+        throw new WorkflowError("Informe um valor ou outro campo para comparar.", "INVALID");
+      }
+    } else if (hasValue || hasOther) {
+      throw new WorkflowError("Verificação de presença não recebe valor nem outro campo.", "INVALID");
     }
-    if (field.type === "NUMBER" && typeof trigger.value !== "number") {
-      throw new WorkflowError("Para campos numéricos, informe um número.", "INVALID");
+
+    if (hasOther) {
+      if (trigger.otherFieldId === trigger.fieldId) {
+        throw new WorkflowError("Compare o campo com outro campo, não com ele mesmo.", "INVALID");
+      }
+      const other = await db.formField.findFirst({
+        where: { id: trigger.otherFieldId, templateId: trigger.templateId, organizationId },
+        select: { type: true },
+      });
+      if (!other) throw new WorkflowError("O campo de comparação não pertence a este formulário.", "INVALID");
+      if (other.type !== field.type) {
+        throw new WorkflowError("Os dois campos precisam ser do mesmo tipo.", "INVALID");
+      }
     }
-    if (field.type === "SINGLE_CHOICE") {
-      if (typeof trigger.value !== "string" || !optionsOf(field.options).includes(trigger.value)) {
-        throw new WorkflowError("Escolha uma das opções do campo.", "INVALID");
+
+    if (hasValue) {
+      const value = trigger.value;
+      const bad = (msg: string) => new WorkflowError(msg, "INVALID");
+      if (field.type === "YES_NO" && typeof value !== "boolean") throw bad("Para Sim/Não, escolha Sim ou Não.");
+      if (field.type === "NUMBER" && typeof value !== "number") throw bad("Para campos numéricos, informe um número.");
+      if (field.type === "DATE" && (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))) {
+        throw bad("Informe uma data válida.");
+      }
+      if (field.type === "TEXT" && typeof value !== "string") throw bad("Informe um texto.");
+      if (field.type === "SINGLE_CHOICE" || field.type === "MULTI_CHOICE") {
+        if (typeof value !== "string" || !optionsOf(field.options).includes(value)) {
+          throw bad("Escolha uma das opções do campo.");
+        }
       }
     }
   }
@@ -991,7 +1036,9 @@ async function collectFieldAutomations(
   });
   return candidates.filter((a) => {
     const t = a.triggerConfig as FieldTriggerConfig;
-    return t.stageId === stageId && t.templateId === submission.templateId && fieldMatches(t.op, answers[t.fieldId], t.value);
+    if (t.stageId !== stageId || t.templateId !== submission.templateId) return false;
+    const expected = t.otherFieldId !== undefined ? answers[t.otherFieldId] : t.value;
+    return fieldMatches(t.op, answers[t.fieldId], expected);
   });
 }
 
