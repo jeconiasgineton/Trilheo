@@ -50,9 +50,9 @@ export function BillingClient({ status, configured }: { status: BillingStatus; c
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-7">
       <div>
-        <h1 className="text-xl font-semibold">Billing</h1>
+        <h1 className="trilheo-heading text-2xl font-semibold">Billing</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Plano atual: <strong>{status.planLabel}</strong>
           {status.memberLimit != null && ` · ${status.memberCount}/${status.memberLimit} membros`}
@@ -67,7 +67,7 @@ export function BillingClient({ status, configured }: { status: BillingStatus; c
       </div>
 
       {!configured && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <p className="rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning">
           Billing ainda não está configurado (falta a chave secreta do Stripe) — os botões abaixo vão
           mostrar um erro até isso ser configurado.
         </p>
@@ -80,7 +80,7 @@ export function BillingClient({ status, configured }: { status: BillingStatus; c
 
       <div className="grid gap-4 sm:grid-cols-3">
         {(Object.entries(PLANS) as [PlanId, (typeof PLANS)[PlanId]][]).map(([id, plan]) => (
-          <div key={id} className="rounded-lg border border-border bg-background p-4">
+          <div key={id} className="rounded-lg border border-border bg-card p-4 shadow-sm">
             <h2 className="font-semibold">{plan.label}</h2>
             <p className="mt-1 text-xl font-bold">{formatPrice(plan.priceMonthlyCents)}</p>
             <p className="mt-1 text-xs text-muted-foreground">

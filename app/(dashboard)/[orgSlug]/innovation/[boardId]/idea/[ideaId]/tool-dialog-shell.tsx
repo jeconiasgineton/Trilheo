@@ -30,12 +30,12 @@ export function ToolDialogShell({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/65 p-4" onClick={onClose}>
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-background p-6 shadow-lg"
+        className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg bg-card p-6 shadow-dialog trilheo-dialog motion-safe:animate-surface-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-4 text-lg font-semibold">{heading}</h2>
+        <h2 className="mb-4 trilheo-heading text-xl font-semibold">{heading}</h2>
 
         {error && (
           <p role="alert" className="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -43,14 +43,14 @@ export function ToolDialogShell({
           </p>
         )}
 
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="tool-title">Título da análise</Label>
           <Input id="tool-title" value={title} onChange={(e) => onTitleChange(e.target.value)} autoFocus />
         </div>
 
         <div className="mt-4">{children}</div>
 
-        <div className="mt-5 flex items-center justify-between">
+        <div className="mt-5 flex min-w-0 flex-wrap items-center justify-between">
           <div>
             {isEdit && onDelete && (
               <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={onDelete}>

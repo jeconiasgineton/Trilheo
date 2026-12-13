@@ -61,9 +61,9 @@ export function WorkflowsListClient({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-7 p-4">
       <header>
-        <h1 className="text-xl font-semibold">Workflows</h1>
+        <h1 className="trilheo-heading text-2xl font-semibold">Workflows</h1>
         <p className="text-sm text-muted-foreground">
           Fluxos com etapas, formulários por etapa e casos que avançam pelo processo.
         </p>
@@ -79,9 +79,9 @@ export function WorkflowsListClient({
             <li key={w.id}>
               <Link
                 href={`/${orgSlug}/workflows/${w.id}`}
-                className="block rounded-lg border border-border bg-card px-4 py-3 hover:bg-muted"
+                className="block rounded-lg border border-border bg-card px-4 py-3 hover:bg-muted shadow-sm trilheo-row"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{w.name}</span>
                   {!w.isActive && (
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Desativado</span>
@@ -104,19 +104,19 @@ export function WorkflowsListClient({
           <Input placeholder="Descrição (opcional)" value={description} onChange={(e) => setDescription(e.target.value)} />
           <fieldset className="space-y-2 text-sm">
             <legend className="mb-1 text-xs font-medium text-muted-foreground">Regras de movimentação (padrão: desligadas)</legend>
-            <label className="flex items-center gap-2">
+            <label className="flex min-w-0 flex-wrap items-center gap-2">
               <input type="checkbox" checked={identifierUnique} onChange={(e) => setIdentifierUnique(e.target.checked)} />
               Não permitir dois casos abertos com a mesma identificação
             </label>
-            <label className="flex items-center gap-2">
+            <label className="flex min-w-0 flex-wrap items-center gap-2">
               <input type="checkbox" checked={allowBackward} onChange={(e) => setAllowBackward(e.target.checked)} />
               Permitir voltar casos para etapa anterior (gestor)
             </label>
-            <label className="flex items-center gap-2">
+            <label className="flex min-w-0 flex-wrap items-center gap-2">
               <input type="checkbox" checked={allowSkipStages} onChange={(e) => setAllowSkipStages(e.target.checked)} />
               Permitir pular etapas
             </label>
-            <label className="flex items-center gap-2">
+            <label className="flex min-w-0 flex-wrap items-center gap-2">
               <input type="checkbox" checked={allowReopen} onChange={(e) => setAllowReopen(e.target.checked)} />
               Permitir reabrir casos concluídos (gestor)
             </label>

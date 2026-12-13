@@ -74,12 +74,12 @@ export function BusinessCaseDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/65 p-4" onClick={onClose}>
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-background p-6 shadow-lg"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg bg-card p-6 shadow-dialog trilheo-dialog motion-safe:animate-surface-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-4 text-lg font-semibold">{isEdit ? "Editar Business Case" : "Novo Business Case"}</h2>
+        <h2 className="mb-4 trilheo-heading text-xl font-semibold">{isEdit ? "Editar Business Case" : "Novo Business Case"}</h2>
 
         {error && (
           <p role="alert" className="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -88,17 +88,17 @@ export function BusinessCaseDialog({
         )}
 
         <form onSubmit={submit} className="space-y-3">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="bc-title">Título</Label>
             <Input id="bc-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="bc-desc">Descrição</Label>
             <Textarea id="bc-desc" value={description ?? ""} onChange={(e) => setDescription(e.target.value)} rows={2} />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
               <Label htmlFor="bc-capex">CAPEX (investimento inicial)</Label>
               <Input
                 id="bc-capex"
@@ -109,7 +109,7 @@ export function BusinessCaseDialog({
                 onChange={(e) => setCapex(Number(e.target.value) || 0)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="bc-opex">OPEX mensal</Label>
               <Input
                 id="bc-opex"
@@ -120,7 +120,7 @@ export function BusinessCaseDialog({
                 onChange={(e) => setOpexMonthly(Number(e.target.value) || 0)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="bc-benefit">Benefício mensal esperado</Label>
               <Input
                 id="bc-benefit"
@@ -131,7 +131,7 @@ export function BusinessCaseDialog({
                 onChange={(e) => setBenefitMonthly(Number(e.target.value) || 0)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="bc-horizon">Horizonte (meses)</Label>
               <Input
                 id="bc-horizon"
@@ -144,10 +144,10 @@ export function BusinessCaseDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-md bg-muted/50 p-3 text-sm">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 rounded-md bg-muted/50 p-3 text-sm">
             <div>
               <span className="block text-xs text-muted-foreground">Benefício líquido</span>
-              <span className={financials.netBenefit >= 0 ? "text-emerald-600" : "text-destructive"}>
+              <span className={financials.netBenefit >= 0 ? "text-success" : "text-destructive"}>
                 {money(financials.netBenefit)}
               </span>
             </div>

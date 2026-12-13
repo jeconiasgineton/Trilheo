@@ -92,15 +92,15 @@ export function InnovationListClient({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="trilheo-page mx-auto max-w-4xl space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Inovação</h1>
+          <h1 className="trilheo-heading text-2xl font-semibold">Inovação</h1>
           <p className="text-sm text-muted-foreground">
             Boards de ideias e pipelines configuráveis.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {can(role, "export:data") && (
             <>
               <CsvExportLink href="/api/export?type=business-cases" label="Exportar business cases" />
@@ -153,7 +153,7 @@ export function InnovationListClient({
         {boards.map((b) => (
           <li
             key={b.id}
-            className="flex items-center justify-between rounded-md border border-border bg-background px-4 py-3"
+            className="flex min-w-0 flex-wrap items-center justify-between rounded-md border border-border bg-card px-4 py-3 shadow-sm trilheo-row"
           >
             <Link
               href={`/${orgSlug}/innovation/${b.id}`}
@@ -186,16 +186,16 @@ export function InnovationListClient({
 
       {dialogOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/65 p-4"
           onClick={() => setDialogOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-lg bg-background p-6 shadow-lg"
+            className="w-full max-w-lg rounded-lg bg-card p-6 shadow-dialog max-h-[90dvh] overflow-y-auto trilheo-dialog motion-safe:animate-surface-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="mb-4 text-lg font-semibold">Novo board</h2>
+            <h2 className="mb-4 trilheo-heading text-xl font-semibold">Novo board</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label htmlFor="board-name">Nome</Label>
                 <Input
                   id="board-name"
@@ -204,7 +204,7 @@ export function InnovationListClient({
                   required
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label htmlFor="board-desc">Descrição</Label>
                 <Textarea
                   id="board-desc"
@@ -212,7 +212,7 @@ export function InnovationListClient({
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label htmlFor="board-pipeline">Pipeline</Label>
                 <Select
                   id="board-pipeline"

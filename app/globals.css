@@ -4,52 +4,127 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    color-scheme: light;
+    --background: 210 25% 98%;
+    --foreground: 222 32% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 32% 15%;
+    --gantt-shade: 222 40% 8%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --primary: 221 83% 53%;
+    --card-foreground: 222 32% 15%;
+    --primary: 215 78% 42%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 221 83% 53%;
+    --secondary: 214 25% 94%;
+    --secondary-foreground: 222 28% 24%;
+    --muted: 214 25% 94%;
+    --muted-foreground: 215 18% 40%;
+    --accent: 213 55% 94%;
+    --accent-foreground: 215 78% 34%;
+    --destructive: 0 72% 43%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 23% 87%;
+    --input: 215 20% 65%;
+    --ring: 215 78% 42%;
+    --overlay: 222 38% 10%;
+    --success: 160 72% 27%;
+    --success-subtle: 155 40% 94%;
+    --warning: 35 90% 30%;
+    --warning-subtle: 42 90% 95%;
+    --info: 202 80% 33%;
+    --info-subtle: 202 65% 94%;
+    --danger-subtle: 0 70% 96%;
     --radius: 0.5rem;
+    --shadow-sm: 0 1px 2px hsl(222 35% 15% / 0.04);
+    --shadow-surface: 0 2px 6px hsl(222 35% 15% / 0.04), 0 10px 24px hsl(222 35% 15% / 0.03);
+    --shadow-raised: 0 3px 8px hsl(222 35% 15% / 0.07), 0 12px 28px hsl(222 35% 15% / 0.05);
+    --shadow-dialog: 0 12px 32px hsl(222 35% 15% / 0.12), 0 32px 80px hsl(222 35% 15% / 0.12);
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 217 91% 60%;
+    color-scheme: dark;
+    --background: 222 38% 10%;
+    --foreground: 214 30% 94%;
+    --popover: 220 28% 18%;
+    --popover-foreground: 214 30% 94%;
+    --gantt-shade: 222 40% 8%;
+    --card: 222 30% 14%;
+    --card-foreground: 214 30% 94%;
+    --primary: 212 92% 72%;
+    --primary-foreground: 222 40% 12%;
+    --secondary: 220 25% 20%;
+    --secondary-foreground: 214 30% 94%;
+    --muted: 222 26% 18%;
+    --muted-foreground: 215 19% 72%;
+    --accent: 216 34% 24%;
+    --accent-foreground: 212 92% 80%;
+    --destructive: 0 90% 78%;
+    --destructive-foreground: 0 45% 12%;
+    --border: 219 21% 29%;
+    --input: 216 18% 48%;
+    --ring: 212 92% 72%;
+    --overlay: 222 45% 4%;
+    --success: 158 65% 70%;
+    --success-subtle: 160 34% 16%;
+    --warning: 42 90% 74%;
+    --warning-subtle: 35 40% 16%;
+    --info: 199 85% 76%;
+    --info-subtle: 204 40% 18%;
+    --danger-subtle: 0 36% 19%;
+    --shadow-sm: 0 1px 3px hsl(222 45% 4% / 0.2);
+    --shadow-surface: 0 2px 8px hsl(222 45% 4% / 0.2), 0 12px 28px hsl(222 45% 4% / 0.12);
+    --shadow-raised: 0 4px 12px hsl(222 45% 4% / 0.28), 0 16px 32px hsl(222 45% 4% / 0.18);
+    --shadow-dialog: 0 12px 32px hsl(222 45% 4% / 0.4), 0 32px 80px hsl(222 45% 4% / 0.3);
   }
+
+  * { @apply border-border; }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    letter-spacing: 0;
+  }
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+  :where(input, textarea, select) { accent-color: hsl(var(--primary)); }
+  :where(select, input, textarea)::placeholder { opacity: 1; }
+  :where(select) option { background-color: hsl(var(--card)); color: hsl(var(--foreground)); }
+  :where(th, td) { font-variant-numeric: tabular-nums; }
+  ::selection { background: hsl(var(--primary) / 0.2); }
 }
 
-@layer base {
-  * {
-    @apply border-border;
+@layer components {
+  .trilheo-page { min-width: 0; }
+  .trilheo-heading { color: hsl(var(--foreground)); line-height: 1.3; overflow-wrap: anywhere; }
+  .trilheo-row {
+    background: hsl(var(--card));
+    box-shadow: var(--shadow-sm);
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
   }
-  body {
-    @apply bg-background text-foreground;
+  .trilheo-row:hover { border-color: hsl(var(--primary) / 0.35); box-shadow: var(--shadow-surface); }
+  .trilheo-dialog { border: 1px solid hsl(var(--border)); box-shadow: var(--shadow-dialog); }
+  .trilheo-kanban-card { box-shadow: var(--shadow-sm); }
+  .trilheo-kanban-card:hover { box-shadow: var(--shadow-raised); }
+  .trilheo-drop-over { box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.5); }
+  .trilheo-table { font-variant-numeric: tabular-nums; }
+  .trilheo-table thead { background: hsl(var(--muted) / 0.7); }
+  .trilheo-table tbody tr { transition: background-color 160ms ease; }
+  .trilheo-table tbody tr:hover { background: hsl(var(--accent) / 0.55); }
+  .trilheo-table :where(th, td) { overflow-wrap: anywhere; }
+  .trilheo-auth { box-shadow: var(--shadow-surface); }
+  .trilheo-nav { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+}
+
+@media (hover: none) {
+  .group > button.opacity-0 { opacity: 1; }
+  .group button.group-hover\:opacity-100 { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

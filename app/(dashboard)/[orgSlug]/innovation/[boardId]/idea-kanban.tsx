@@ -99,7 +99,7 @@ function GutBadge({ idea }: { idea: IdeaItem }) {
 
 function IdeaCardView({ idea }: { idea: IdeaItem }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
+    <div className="rounded-lg border border-border bg-card p-3 shadow-sm trilheo-kanban-card">
       <p className="text-sm font-medium leading-snug">{idea.title}</p>
       {idea.description && (
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
@@ -153,7 +153,7 @@ function DraggableIdeaCard({
       className={isDragging ? "opacity-40" : ""}
     >
       <div
-        className={`group cursor-grab rounded-lg border bg-card p-3 shadow-sm transition active:cursor-grabbing hover:shadow-md ${isFinalStage ? "border-l-2" : "border-border"} hover:border-primary/30 ${isDragging ? "ring-2 ring-primary/40" : ""}`}
+        className={`group cursor-grab rounded-lg border bg-card p-3 shadow-sm transition active:cursor-grabbing hover:shadow-md ${isFinalStage ? "border-l-2" : "border-border"} hover:border-primary/50 ${isDragging ? "ring-2 ring-primary/60" : ""}`}
         style={isFinalStage ? { borderLeftColor: stageColor } : undefined}
         onClick={() => {
           // PointerSensor com distance 8px: clique sem arrastar chega aqui.
@@ -178,7 +178,7 @@ function DraggableIdeaCard({
             <span className="truncate text-xs text-muted-foreground">
               {displayName(idea)}
               {isOwn && (
-                <span className="ml-1 text-[10px] font-normal text-primary/70">
+                <span className="ml-1 text-[10px] font-normal text-primary">
                   (você)
                 </span>
               )}
@@ -187,7 +187,7 @@ function DraggableIdeaCard({
           {(canDelete || isOwn) && (
             <button
               type="button"
-              className="shrink-0 text-xs text-destructive opacity-0 transition group-hover:opacity-100 hover:underline"
+              className="shrink-0 text-xs text-destructive opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:underline"
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete(idea);
@@ -241,7 +241,7 @@ function IdeaColumn({
       </div>
       <div
         ref={setNodeRef}
-        className={`flex min-h-[140px] flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${isOver ? "border-primary bg-muted" : "border-border bg-muted/40"}`}
+        className={`flex min-h-[140px] flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${isOver ? "border-primary bg-accent trilheo-drop-over" : "border-border bg-muted/60"}`}
       >
         {column.ideas.map((idea) => (
           <DraggableIdeaCard
@@ -257,7 +257,7 @@ function IdeaColumn({
           />
         ))}
         {column.ideas.length === 0 && (
-          <p className="px-2 py-6 text-center text-xs text-muted-foreground/70">
+          <p className="px-2 py-6 text-center text-xs text-muted-foreground">
             Solte ideias aqui
           </p>
         )}

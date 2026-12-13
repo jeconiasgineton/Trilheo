@@ -96,8 +96,8 @@ export function MembersClient({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-xl font-semibold">Membros da organização</h1>
+    <div className="trilheo-page mx-auto max-w-3xl space-y-7">
+      <h1 className="trilheo-heading text-2xl font-semibold">Membros da organização</h1>
 
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -109,7 +109,7 @@ export function MembersClient({
       )}
 
       <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full text-sm">
+        <table className="trilheo-table w-full text-sm">
           <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Membro</th>
@@ -244,10 +244,10 @@ function InviteForm({
   }
 
   return (
-    <section className="rounded-md border border-border bg-background p-4">
+    <section className="rounded-md border border-border bg-card p-4 shadow-sm">
       <h2 className="font-semibold">Convidar membro</h2>
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="invite-email">Email</Label>
           <Input
             id="invite-email"
@@ -257,11 +257,11 @@ function InviteForm({
             required
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="invite-name">Nome (opcional)</Label>
           <Input id="invite-name" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="invite-role">Papel</Label>
           <Select id="invite-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
             {INVITE_ROLES.map((r) => (

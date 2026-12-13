@@ -57,10 +57,10 @@ export function FormsListClient({
   const inactive = templates.filter((t) => !t.isActive);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="trilheo-page mx-auto max-w-3xl space-y-7">
+      <div className="flex min-w-0 flex-wrap items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Formulários (coleta mobile)</h1>
+          <h1 className="trilheo-heading text-2xl font-semibold">Formulários (coleta mobile)</h1>
           <p className="text-sm text-muted-foreground">
             Monte formulários aqui; colete em campo pelo celular — funciona offline.
           </p>
@@ -79,7 +79,7 @@ export function FormsListClient({
       )}
 
       {creating && (
-        <form onSubmit={handleCreate} className="flex items-center gap-2 rounded-md border border-border bg-background p-3">
+        <form onSubmit={handleCreate} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border bg-card p-3 shadow-sm">
           <Input
             placeholder="Título do formulário (ex.: Inspeção de segurança)"
             value={title}
@@ -97,7 +97,7 @@ export function FormsListClient({
 
       <ul className="space-y-2">
         {active.map((t) => (
-          <li key={t.id} className="flex items-center justify-between rounded-md border border-border bg-background p-4">
+          <li key={t.id} className="flex min-w-0 flex-wrap items-center justify-between rounded-md border border-border bg-card p-4 shadow-sm trilheo-row">
             <div>
               <Link href={`/${orgSlug}/forms/${t.id}`} className="font-medium hover:underline">
                 {t.title}

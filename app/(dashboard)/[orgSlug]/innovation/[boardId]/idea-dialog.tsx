@@ -101,15 +101,15 @@ export function IdeaDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/65 p-4"
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-background p-6 shadow-lg"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg bg-card p-6 shadow-dialog trilheo-dialog motion-safe:animate-surface-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{isEdit ? "Editar ideia" : "Nova ideia"}</h2>
+        <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between">
+          <h2 className="trilheo-heading text-xl font-semibold">{isEdit ? "Editar ideia" : "Nova ideia"}</h2>
           {isEdit && showDetailLink && orgSlug && (
             <Link
               href={`/${orgSlug}/innovation/${boardId}/idea/${idea!.id}`}
@@ -130,7 +130,7 @@ export function IdeaDialog({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="idea-title">Título</Label>
             <Input
               id="idea-title"
@@ -139,7 +139,7 @@ export function IdeaDialog({
               required
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="idea-desc">Descrição</Label>
             <Textarea
               id="idea-desc"
@@ -148,7 +148,7 @@ export function IdeaDialog({
             />
           </div>
           {!isEdit && (
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="idea-stage">Estágio inicial</Label>
               <Select
                 id="idea-stage"
@@ -167,8 +167,8 @@ export function IdeaDialog({
           {isEdit && (
             <div className="space-y-2 rounded-md border border-border p-3">
               <Label>Matriz GUT (priorização)</Label>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="space-y-1">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="space-y-2">
                   <Label htmlFor="gut-gravity" className="text-xs font-normal text-muted-foreground">
                     Gravidade
                   </Label>
@@ -184,7 +184,7 @@ export function IdeaDialog({
                     ))}
                   </Select>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <Label htmlFor="gut-urgency" className="text-xs font-normal text-muted-foreground">
                     Urgência
                   </Label>
@@ -200,7 +200,7 @@ export function IdeaDialog({
                     ))}
                   </Select>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <Label htmlFor="gut-trend" className="text-xs font-normal text-muted-foreground">
                     Tendência
                   </Label>
@@ -213,7 +213,7 @@ export function IdeaDialog({
                   </Select>
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex min-w-0 flex-wrap items-center justify-between pt-1">
                 <span className="text-sm text-muted-foreground">
                   Score: <strong className="text-foreground">{computeGutScore(gravity, urgency, trend)}</strong>
                   {" "}/ 125
