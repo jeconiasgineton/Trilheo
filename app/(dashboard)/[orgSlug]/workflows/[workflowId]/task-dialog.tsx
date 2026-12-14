@@ -12,6 +12,7 @@ import {
   TASK_PRIORITY_LABELS,
 } from "@/lib/modules/task";
 import type { TaskPhase } from "./task-kanban";
+import { PhaseFormsFiller, type PhaseFormSummary } from "./phase-forms-filler";
 import {
   createTaskAction,
   deleteTaskAction,
@@ -73,6 +74,8 @@ export function TaskDialog({
   showDetailLink?: boolean;
 }) {
   const isEdit = !!task;
+  // Depois de criar, se a fase tem formulários, o diálogo fica aberto para preenchê-los.
+  const [created, setCreated] = useState<{ id: string; phaseName: string; forms: PhaseFormSummary[] } | null>(null);
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [phaseId, setPhaseId] = useState(task?.phaseId ?? phases[0]?.id ?? "");
@@ -143,6 +146,14 @@ export function TaskDialog({
       setError(result.error);
       return;
     }
+    if (!isEdit) {
+      const createdTask = result.data as { id: string; phaseId: string };
+      const phase = phases.find((p) => p.id === createdTask.phaseId);
+      if (phase?.forms && phase.forms.length > 0) {
+        setCreated({ id: createdTask.id, phaseName: phase.name, forms: phase.forms });
+        return;
+      }
+    }
     onSaved();
   }
 
@@ -194,6 +205,19 @@ export function TaskDialog({
           </p>
         )}
 
+        {created ? (
+          <div className="space-y-4">
+            <p className="text-sm">
+              Tarefa criada na fase <strong>{created.phaseName}</strong>. Preencha os formulários desta fase.
+            </p>
+            <PhaseFormsFiller taskId={created.id} forms={created.forms} defaultOpen />
+            <div className="flex justify-end pt-2">
+              <Button type="button" onClick={onSaved}>
+                Concluir
+              </Button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={submit} className="space-y-3">
           <div className="space-y-2">
             <Label htmlFor="task-title">Título</Label>
@@ -389,6 +413,7 @@ export function TaskDialog({
             </Button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

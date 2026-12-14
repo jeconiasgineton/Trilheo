@@ -61,6 +61,10 @@ export default async function TaskDetailPage({
       canModerateComments={can(session.user.role, "comment:delete")}
       canModerateAttachments={can(session.user.role, "attachment:delete")}
       workflowView={workflowView}
+      currentPhaseForms={pipeline.phases.find((p) => p.id === task.phaseId)?.forms ?? []}
+      currentPhaseDoneIds={workflowView.submissions
+        .filter((s) => s.stageId === task.phaseId)
+        .map((s) => s.templateId)}
     />
   );
 }

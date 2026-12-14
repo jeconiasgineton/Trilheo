@@ -11,6 +11,7 @@ import { CommentSection, type CommentItem } from "@/components/shared/comment-se
 import { AttachmentSection, type AttachmentItem } from "@/components/shared/attachment-section";
 import { CopilotWidget } from "@/components/shared/copilot-widget";
 import { WorkflowPanel, type CaseView } from "./workflow-panel";
+import { PhaseFormsFiller, type PhaseFormSummary } from "../../phase-forms-filler";
 
 type SubtaskItem = { id: string; title: string; status: string };
 type TaskFull = {
@@ -41,6 +42,8 @@ export function TaskDetailClient({
   canModerateComments,
   canModerateAttachments,
   workflowView,
+  currentPhaseForms,
+  currentPhaseDoneIds,
 }: {
   orgSlug: string;
   list: { id: string; name: string; folder: { id: string; name: string; space: { id: string; name: string } } };
@@ -55,6 +58,8 @@ export function TaskDetailClient({
   canModerateComments: boolean;
   canModerateAttachments: boolean;
   workflowView: CaseView;
+  currentPhaseForms: PhaseFormSummary[];
+  currentPhaseDoneIds: string[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -157,6 +162,7 @@ export function TaskDetailClient({
 
       <section className="space-y-3 border-t border-border pt-6">
         <h2 className="text-sm font-semibold">Workflow</h2>
+        <PhaseFormsFiller taskId={task.id} forms={currentPhaseForms} defaultOpen={false} doneTemplateIds={currentPhaseDoneIds} />
         <WorkflowPanel orgSlug={orgSlug} view={workflowView} />
       </section>
 

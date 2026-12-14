@@ -30,6 +30,15 @@ export type PhaseView = {
   semantic: string;
   isFinal: boolean;
   itemCount: number;
+  /** Formulários vinculados à fase (só templates ativos), com os campos para preencher. */
+  forms: PhaseFormView[];
+};
+
+export type PhaseFormView = {
+  templateId: string;
+  title: string;
+  required: boolean;
+  fields: { id: string; order: number; type: string; label: string; required: boolean; options: unknown }[];
 };
 
 /**
@@ -47,6 +56,25 @@ export async function getTaskPipelineForList(
   const phases = await db.pipelinePhase.findMany({
     where: { pipelineId, organizationId },
     orderBy: { order: "asc" },
+    include: {
+      forms: {
+        where: { template: { isActive: true } },
+        orderBy: { order: "asc" },
+        select: {
+          templateId: true,
+          required: true,
+          template: {
+            select: {
+              title: true,
+              fields: {
+                orderBy: { order: "asc" },
+                select: { id: true, order: true, type: true, label: true, required: true, options: true },
+              },
+            },
+          },
+        },
+      },
+    },
   });
   const counts = await Promise.all(
     phases.map((p) => db.task.count({ where: { organizationId, workflowId, phaseId: p.id } })),
@@ -61,6 +89,12 @@ export async function getTaskPipelineForList(
       semantic: p.semantic,
       isFinal: p.isFinal,
       itemCount: counts[i],
+      forms: p.forms.map((f) => ({
+        templateId: f.templateId,
+        title: f.template.title,
+        required: f.required,
+        fields: f.template.fields,
+      })),
     })),
   };
 }

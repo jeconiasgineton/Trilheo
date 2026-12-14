@@ -29,7 +29,17 @@ const FLAG_DOT_CLASS: Record<string, string> = {
   blue: "bg-blue-500",
 };
 
-export type TaskPhase = { id: string; name: string; color: string | null; itemCount: number; isFinal: boolean };
+import type { PhaseFormSummary } from "./phase-forms-filler";
+
+export type TaskPhase = {
+  id: string;
+  name: string;
+  color: string | null;
+  itemCount: number;
+  isFinal: boolean;
+  /** Formulários da fase, com os campos para preencher. */
+  forms?: PhaseFormSummary[];
+};
 
 const PRIORITY_STYLES: Record<string, string> = {
   low: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",

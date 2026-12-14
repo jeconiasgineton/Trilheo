@@ -22,7 +22,7 @@ import {
 import { flushPendingQueue } from "@/lib/offline-form-queue-flush";
 import { sendQueuedItem, type QueueActions } from "@/lib/offline-form-queue-send";
 
-type FieldItem = {
+export type FieldItem = {
   id: string;
   order: number;
   type: string;
@@ -397,7 +397,7 @@ export function FillFormClient({
   );
 }
 
-function FieldInput({
+export function FieldInput({
   field,
   value,
   onChange,
