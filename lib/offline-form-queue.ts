@@ -30,7 +30,7 @@ export type QueuedSubmission = {
   status: QueueStatus;
   kind?: QueueKind;
   /** Preenchido quando kind = "caseStage". */
-  caseId?: string;
+  taskId?: string;
   /** Preenchido quando kind = "caseStart". */
   workflowId?: string;
   reason?: string;
@@ -42,7 +42,7 @@ export type NewQueuedSubmission = Pick<
   QueuedSubmission,
   "ownerKey" | "templateId" | "templateTitle" | "answers" | "clientSubmittedAt"
 > &
-  Partial<Pick<QueuedSubmission, "kind" | "caseId" | "workflowId">>;
+  Partial<Pick<QueuedSubmission, "kind" | "taskId" | "workflowId">>;
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

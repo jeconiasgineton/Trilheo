@@ -36,53 +36,20 @@ export type PhaseView = {
  * Cria o pipeline de tarefas de uma lista com as fases padrão. Deve rodar na
  * mesma transação que a criação da lista, para nenhuma lista ficar sem fases.
  */
-export async function createTaskPipelineForList(
-  tx: Prisma.TransactionClient,
-  organizationId: string,
-  listId: string,
-  listName: string,
-): Promise<string> {
-  const pipeline = await tx.pipeline.create({
-    data: { organizationId, kind: "TASK", name: `Tarefas: ${listName}` },
-    select: { id: true },
-  });
-  await tx.pipelinePhase.createMany({
-    data: DEFAULT_TASK_PHASES.map((phase, order) => ({
-      organizationId,
-      pipelineId: pipeline.id,
-      name: phase.name,
-      order,
-      semantic: phase.semantic,
-      isFinal: phase.isFinal,
-    })),
-  });
-  await tx.list.update({ where: { id: listId }, data: { pipelineId: pipeline.id } });
-  return pipeline.id;
-}
-
-/** Pipeline de tarefas da lista, com as fases e a contagem de tarefas em cada uma. */
+/** Fases do workflow (o pipeline tem o mesmo id), com a contagem de tarefas em cada uma. */
 export async function getTaskPipelineForList(
   organizationId: string,
-  listId: string,
+  workflowId: string,
 ): Promise<{ pipelineId: string; phases: PhaseView[] }> {
-  const list = await db.list.findFirst({
-    where: { id: listId, organizationId },
-    select: { id: true, name: true, pipelineId: true },
-  });
-  if (!list) throw new PhaseError("Lista não encontrada.", "NOT_FOUND");
-  let pipelineId = list.pipelineId;
-  if (!pipelineId) {
-    // Listas criadas antes da migração de fases: cria o pipeline na primeira leitura.
-    pipelineId = await db.$transaction((tx) =>
-      createTaskPipelineForList(tx, organizationId, list.id, list.name),
-    );
-  }
+  const workflow = await db.workflow.findFirst({ where: { id: workflowId, organizationId }, select: { id: true } });
+  if (!workflow) throw new PhaseError("Workflow não encontrado.", "NOT_FOUND");
+  const pipelineId = workflow.id;
   const phases = await db.pipelinePhase.findMany({
     where: { pipelineId, organizationId },
     orderBy: { order: "asc" },
   });
   const counts = await Promise.all(
-    phases.map((p) => db.task.count({ where: { organizationId, listId, phaseId: p.id } })),
+    phases.map((p) => db.task.count({ where: { organizationId, workflowId, phaseId: p.id } })),
   );
   return {
     pipelineId,
@@ -104,7 +71,7 @@ async function loadTaskPhase(organizationId: string, phaseId: string) {
     include: { pipeline: { select: { id: true, kind: true } } },
   });
   if (!phase) throw new PhaseError("Fase não encontrada.", "NOT_FOUND");
-  if (phase.pipeline.kind !== "TASK") {
+  if (phase.pipeline.kind !== "WORKFLOW") {
     throw new PhaseError("Esta fase ainda não pode ser editada por aqui.", "NOT_SUPPORTED");
   }
   return phase;
@@ -137,7 +104,7 @@ export async function createTaskPhase(
   requirePermission(role, "list:update");
   const pipeline = await db.pipeline.findFirst({ where: { id: pipelineId, organizationId }, select: { kind: true } });
   if (!pipeline) throw new PhaseError("Pipeline não encontrado.", "NOT_FOUND");
-  if (pipeline.kind !== "TASK") throw new PhaseError("Esta fase ainda não pode ser editada por aqui.", "NOT_SUPPORTED");
+  if (pipeline.kind !== "WORKFLOW") throw new PhaseError("Esta fase ainda não pode ser editada por aqui.", "NOT_SUPPORTED");
   const name = cleanName(input.name);
   await assertNameFree(organizationId, pipelineId, name);
   // Nova coluna entra antes da fase de conclusão (que continua por último).
@@ -272,22 +239,18 @@ export async function listTaskPhaseTargets(organizationId: string, pipelineId: s
 export async function resolveTaskPhase(
   tx: Prisma.TransactionClient,
   organizationId: string,
-  listId: string,
+  workflowId: string,
   input: { phaseId?: string | null; status?: string | null; fallback?: string },
 ) {
-  const list = await tx.list.findFirst({
-    where: { id: listId, organizationId },
-    select: { id: true, name: true, pipelineId: true },
-  });
-  if (!list) throw new PhaseError("Lista não encontrada.", "NOT_FOUND");
-  const pipelineId =
-    list.pipelineId ?? (await createTaskPipelineForList(tx, organizationId, list.id, list.name));
+  const workflow = await tx.workflow.findFirst({ where: { id: workflowId, organizationId }, select: { id: true } });
+  if (!workflow) throw new PhaseError("Workflow não encontrado.", "NOT_FOUND");
+  const pipelineId = workflow.id;
 
   if (input.phaseId) {
     const explicit = await tx.pipelinePhase.findFirst({
       where: { id: input.phaseId, organizationId, pipelineId },
     });
-    if (!explicit) throw new PhaseError("A fase não pertence a esta lista.", "INVALID_TARGET");
+    if (!explicit) throw new PhaseError("A fase não pertence a este workflow.", "INVALID_TARGET");
     return explicit;
   }
 
@@ -295,7 +258,7 @@ export async function resolveTaskPhase(
     where: { pipelineId, organizationId },
     orderBy: { order: "asc" },
   });
-  if (phases.length === 0) throw new PhaseError("A lista não tem fases.", "NOT_FOUND");
+  if (phases.length === 0) throw new PhaseError("O workflow não tem fases.", "NOT_FOUND");
   const bySemantic = (value?: string | null) =>
     value ? phases.find((p) => p.semantic === value) : undefined;
   return (

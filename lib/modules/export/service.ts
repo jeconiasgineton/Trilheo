@@ -43,8 +43,8 @@ function today(): string {
 
 type Built = { header: string[]; rows: CsvCell[][] };
 
-async function tasksRows(organizationId: string, listId: string): Promise<Built> {
-  const tasks = await listAllTasksForExport(organizationId, listId);
+async function tasksRows(organizationId: string, workflowId: string): Promise<Built> {
+  const tasks = await listAllTasksForExport(organizationId, workflowId);
   const titleById = new Map(tasks.map((t) => [t.id, t.title]));
   return {
     header: ["Título", "Tarefa pai", "Status", "Prioridade", "Responsável", "Início", "Prazo", "Marco"],

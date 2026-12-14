@@ -260,15 +260,15 @@ async function buildBenefitContext(organizationId: string, bcId: string): Promis
   ].join("\n");
 }
 
-async function buildProjectContext(organizationId: string, listId: string): Promise<string> {
+async function buildProjectContext(organizationId: string, workflowId: string): Promise<string> {
   let closure;
   try {
-    closure = await getProjectClosure(organizationId, listId);
+    closure = await getProjectClosure(organizationId, workflowId);
   } catch (err) {
     rethrowNotFound("Lista", err);
   }
   const tasks = await db.task.findMany({
-    where: { organizationId, listId, parentTaskId: null },
+    where: { organizationId, workflowId, parentTaskId: null },
     orderBy: { order: "asc" },
     take: 500,
     select: {
@@ -285,11 +285,11 @@ async function buildProjectContext(organizationId: string, listId: string): Prom
 
   const lines: string[] = [];
   lines.push("=== PROJETO ===");
-  lines.push(`Lista: ${closure.list.name}`);
+  lines.push(`Lista: ${closure.workflow.name}`);
   lines.push(
     closure.isProject && closure.businessCase
       ? `Business case de origem: ${closure.businessCase.title}`
-      : "Esta lista não é um projeto gerado por business case.",
+      : "Este workflow não é um projeto gerado por business case.",
   );
   // Progresso calculado sobre as tarefas carregadas aqui (getProjectClosure só conta para projetos).
   const doneCount = tasks.filter((t) => t.status === "done").length;
@@ -309,7 +309,7 @@ async function buildProjectContext(organizationId: string, listId: string): Prom
   }
   lines.push("");
   lines.push(`=== TAREFAS (até ${MAX_PROJECT_TASKS}) ===`);
-  if (tasks.length === 0) lines.push("Nenhuma tarefa nesta lista.");
+  if (tasks.length === 0) lines.push("Nenhuma tarefa neste workflow.");
   for (const t of tasks.slice(0, MAX_PROJECT_TASKS)) {
     const who = t.assignee ? t.assignee.name ?? t.assignee.email : "sem responsável";
     const due = t.dueDate ? t.dueDate.toLocaleDateString("pt-BR") : "sem prazo";
@@ -359,7 +359,7 @@ export async function recordCopilotUsage(
     bcId = input.contextId;
   } else if (input.contextType === "Project") {
     const bc = await db.businessCase.findFirst({
-      where: { organizationId, generatedListId: input.contextId },
+      where: { organizationId, generatedWorkflowId: input.contextId },
       select: { id: true },
     });
     bcId = bc?.id ?? null;

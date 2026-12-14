@@ -1,6 +1,7 @@
 import { PrismaClient, MemberRole } from "@prisma/client";
-import { createTaskPipelineForList, resolveTaskPhase } from "../lib/modules/phase/service";
 import bcrypt from "bcryptjs";
+import { resolveTaskPhase } from "../lib/modules/phase/service";
+import { createWorkflow } from "../lib/modules/workflow/service";
 
 /**
  * Seed de desenvolvimento — popula o banco com uma organização de
@@ -77,23 +78,22 @@ async function main() {
     },
   });
 
-  const list = await db.list.create({
-    data: {
-      organizationId: org.id,
-      folderId: folder.id,
-      name: "Sprint Atual",
-      order: 0,
-    },
+  const wf = await createWorkflow(org.id, { userId: owner.id, role: "OWNER" }, {
+    folderId: folder.id,
+    name: "Sprint Atual",
+    identifierUnique: false,
+    allowBackward: false,
+    allowSkipStages: false,
+    allowReopen: false,
   });
-  await createTaskPipelineForList(db, org.id, list.id, list.name);
   const phaseOf = async (status: string) =>
-    (await resolveTaskPhase(db, org.id, list.id, { status, fallback: "backlog" })).id;
+    (await resolveTaskPhase(db, org.id, wf.id, { status, fallback: "backlog" })).id;
 
   // Tasks em status variados (para o Kanban mostrar colunas diferentes).
   const t1 = await db.task.create({
     data: {
       organizationId: org.id,
-      listId: list.id,
+      workflowId: wf.id,
       phaseId: await phaseOf("in_progress"),
       title: "Definir critérios de GUT",
       description: "Mapear gravidade/urgência/tendência das ideias do pipeline.",
@@ -106,7 +106,7 @@ async function main() {
   const t2 = await db.task.create({
     data: {
       organizationId: org.id,
-      listId: list.id,
+      workflowId: wf.id,
       phaseId: await phaseOf("todo"),
       title: "Revisar backlog de inovação",
       status: "todo",
@@ -118,7 +118,7 @@ async function main() {
   const t3 = await db.task.create({
     data: {
       organizationId: org.id,
-      listId: list.id,
+      workflowId: wf.id,
       phaseId: await phaseOf("backlog"),
       title: "Preparar demo do MVP",
       status: "backlog",
@@ -131,7 +131,7 @@ async function main() {
   await db.task.create({
     data: {
       organizationId: org.id,
-      listId: list.id,
+      workflowId: wf.id,
       phaseId: await phaseOf("done"),
       parentTaskId: t1.id,
       title: "Coletar ideias do time",

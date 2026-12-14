@@ -5,6 +5,7 @@ const idSchema = z.string().min(1);
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida.");
 
 export const createWorkflowSchema = z.object({
+  folderId: idSchema.optional(),
   name: z.string().trim().min(1, "Informe o nome.").max(120),
   description: z.string().trim().max(500).nullable().optional(),
   areaId: idSchema.nullable().optional(),
@@ -69,7 +70,7 @@ export const startCaseSchema = z.object({
 export type StartCaseInput = z.infer<typeof startCaseSchema>;
 
 export const submitCaseFormSchema = z.object({
-  caseId: idSchema,
+  taskId: idSchema,
   templateId: idSchema,
   answers: z.record(z.string(), z.unknown()),
   clientSubmittedAt: z.string().datetime().optional(),
@@ -77,12 +78,12 @@ export const submitCaseFormSchema = z.object({
 export type SubmitCaseFormInput = z.infer<typeof submitCaseFormSchema>;
 
 export const moveCaseSchema = z.object({
-  caseId: idSchema,
+  taskId: idSchema,
   targetStageId: idSchema,
 });
 export type MoveCaseInput = z.infer<typeof moveCaseSchema>;
 
-export const completeCaseSchema = z.object({ caseId: idSchema });
+export const completeCaseSchema = z.object({ taskId: idSchema });
 
 // ── Automações (fase b) ─────────────────────────────────────────────
 
@@ -163,5 +164,5 @@ export const reorderAutomationsSchema = z.object({
 
 export const simulateAutomationSchema = z.object({
   automationId: idSchema,
-  caseId: idSchema,
+  taskId: idSchema,
 });

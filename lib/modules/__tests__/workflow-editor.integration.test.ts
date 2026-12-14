@@ -5,6 +5,13 @@ import * as forms from "@/lib/modules/forms/service";
 import * as wf from "@/lib/modules/workflow/service";
 import type { Role } from "@/lib/modules/permissions";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /**
  * Editor visual de regras (fase c) — integração real contra Postgres.
  * Reordenar as regras de uma etapa e simular uma regra sobre um caso, sem gravar.
@@ -63,7 +70,7 @@ describe("Workflows: ordem das regras e simulação", () => {
   async function newWorkflow(label: string) {
     const orgId = org.organization.id;
     const workflowId = (
-      await wf.createWorkflow(orgId, gestor, {
+      await createEmptyWorkflow(orgId, gestor, {
         name: `${label} ${suffix}`,
         identifierUnique: false,
         allowBackward: false,
@@ -95,13 +102,13 @@ describe("Workflows: ordem das regras e simulação", () => {
     });
   }
 
-  async function countsFor(workflowId: string, caseId: string, automationId: string) {
+  async function countsFor(workflowId: string, taskId: string, automationId: string) {
     const orgId = org.organization.id;
     return {
-      cases: await db.workflowCase.count({ where: { workflowId, organizationId: orgId } }),
-      caseStage: (await db.workflowCase.findUniqueOrThrow({ where: { id: caseId } })).currentStageId,
-      transitions: await db.workflowCaseTransition.count({ where: { caseId, organizationId: orgId } }),
-      submissions: await db.formSubmission.count({ where: { caseId, organizationId: orgId } }),
+      cases: await db.task.count({ where: { workflowId, organizationId: orgId } }),
+      caseStage: (await db.task.findUniqueOrThrow({ where: { id: taskId } })).phaseId,
+      transitions: await db.workflowCaseTransition.count({ where: { taskId, organizationId: orgId } }),
+      submissions: await db.formSubmission.count({ where: { taskId, organizationId: orgId } }),
       runs: await db.workflowAutomationRun.count({ where: { automationId, organizationId: orgId } }),
       notifications: await db.workflowNotification.count({ where: { workflowId, organizationId: orgId } }),
     };
@@ -126,10 +133,10 @@ describe("Workflows: ordem das regras e simulação", () => {
       templateId: tplId,
       answers: { [aprovadoId]: true },
     });
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id }, include: { transitions: true } });
-    expect(row.currentStageId).toBe(w.s3);
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id }, include: { transitions: true } });
+    expect(row.phaseId).toBe(w.s3);
     expect(row.transitions.find((t) => t.automationId === r2.id)).toBeDefined();
-    const runR1 = await db.workflowAutomationRun.findFirst({ where: { caseId: c.id, automationId: r1.id } });
+    const runR1 = await db.workflowAutomationRun.findFirst({ where: { taskId: c.id, automationId: r1.id } });
     expect(runR1?.result).toBe("skipped");
   });
 
@@ -175,7 +182,7 @@ describe("Workflows: ordem das regras e simulação", () => {
     const before = await countsFor(w.workflowId, c.id, r1.id);
     expect(before.caseStage).toBe(w.s1);
 
-    const result = await wf.simulateAutomation(orgId, gestor, { automationId: r1.id, caseId: c.id });
+    const result = await wf.simulateAutomation(orgId, gestor, { automationId: r1.id, taskId: c.id });
     expect(result).toMatchObject({ enabled: false, fires: true, outcome: "ok", winner: null });
     expect(result.detail).toContain("S2");
 
@@ -195,20 +202,20 @@ describe("Workflows: ordem das regras e simulação", () => {
     await wf.updateAutomation(orgId, gestor, { id: r1.id, enabled: true });
     await wf.updateAutomation(orgId, gestor, { id: r2.id, enabled: true });
 
-    const sim1 = await wf.simulateAutomation(orgId, gestor, { automationId: r1.id, caseId: c.id });
-    const sim2 = await wf.simulateAutomation(orgId, gestor, { automationId: r2.id, caseId: c.id });
+    const sim1 = await wf.simulateAutomation(orgId, gestor, { automationId: r1.id, taskId: c.id });
+    const sim2 = await wf.simulateAutomation(orgId, gestor, { automationId: r2.id, taskId: c.id });
     expect(sim1).toMatchObject({ fires: true, outcome: "ok", winner: null });
     expect(sim2).toMatchObject({ fires: true, outcome: "skipped", winner: { id: r1.id, name: "Vai para S2" } });
     expect(sim2.detail).toContain("Vai para S2");
 
     // A execução real segue a simulação: a primeira regra move, a segunda fica "skipped".
-    await wf.submitCaseForm(orgId, gestor, { caseId: c.id, templateId: tplId, answers: { [aprovadoId]: true } });
-    const run1 = await db.workflowAutomationRun.findFirst({ where: { caseId: c.id, automationId: r1.id } });
-    const run2 = await db.workflowAutomationRun.findFirst({ where: { caseId: c.id, automationId: r2.id } });
+    await wf.submitCaseForm(orgId, gestor, { taskId: c.id, templateId: tplId, answers: { [aprovadoId]: true } });
+    const run1 = await db.workflowAutomationRun.findFirst({ where: { taskId: c.id, automationId: r1.id } });
+    const run2 = await db.workflowAutomationRun.findFirst({ where: { taskId: c.id, automationId: r2.id } });
     expect(run1?.result).toBe("ok");
     expect(run2?.result).toBe("skipped");
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } });
-    expect(row.currentStageId).toBe(w.s2);
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id } });
+    expect(row.phaseId).toBe(w.s2);
   });
 
   it("regra de outra etapa não dispara, e caso de outra organização não pode ser simulado", async () => {
@@ -223,14 +230,14 @@ describe("Workflows: ordem das regras e simulação", () => {
     await wf.updateAutomation(orgId, gestor, { id: r1.id, enabled: true }); // já está na S1
     await wf.moveCase(orgId, gestor, c.id, w.s2);
 
-    const sim = await wf.simulateAutomation(orgId, gestor, { automationId: r1.id, caseId: c.id });
+    const sim = await wf.simulateAutomation(orgId, gestor, { automationId: r1.id, taskId: c.id });
     expect(sim).toMatchObject({ fires: false, outcome: "none" });
 
     await expect(
-      wf.simulateAutomation(other.organization.id, otherOwner, { automationId: r1.id, caseId: c.id }),
+      wf.simulateAutomation(other.organization.id, otherOwner, { automationId: r1.id, taskId: c.id }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(
-      wf.simulateAutomation(orgId, membro, { automationId: r1.id, caseId: c.id }),
+      wf.simulateAutomation(orgId, membro, { automationId: r1.id, taskId: c.id }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

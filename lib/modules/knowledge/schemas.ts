@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PROJECT_OUTCOMES } from "./constants";
 
 export const closeProjectSchema = z.object({
-  listId: z.string().min(1, "Projeto inválido."),
+  workflowId: z.string().min(1, "Projeto inválido."),
   outcome: z.enum(PROJECT_OUTCOMES, { errorMap: () => ({ message: "Escolha o resultado do projeto." }) }),
   problemType: z.string().trim().max(60, "Tipo de problema muito longo.").optional().nullable(),
   whatWorked: z.string().trim().min(3, "Descreva o que funcionou.").max(2000),

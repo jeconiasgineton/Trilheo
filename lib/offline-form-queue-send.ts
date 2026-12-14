@@ -8,7 +8,7 @@ export type SendActionInput = { templateId: string; answers: Record<string, unkn
 
 export type QueueActions = {
   submitForm: (input: SendActionInput) => Promise<SendActionResult>;
-  submitCaseForm: (input: SendActionInput & { caseId: string }) => Promise<SendActionResult>;
+  submitCaseForm: (input: SendActionInput & { taskId: string }) => Promise<SendActionResult>;
   startCase: (input: SendActionInput & { workflowId: string }) => Promise<SendActionResult>;
 };
 
@@ -29,8 +29,8 @@ export async function sendQueuedItem(
   try {
     let result: SendActionResult;
     if (item.kind === "caseStage") {
-      if (!item.caseId) return { kind: "rejected", reason: "Coleta de caso sem identificação do caso." };
-      result = await actions.submitCaseForm({ ...base, caseId: item.caseId });
+      if (!item.taskId) return { kind: "rejected", reason: "Coleta de caso sem identificação do caso." };
+      result = await actions.submitCaseForm({ ...base, taskId: item.taskId });
     } else if (item.kind === "caseStart") {
       if (!item.workflowId) return { kind: "rejected", reason: "Coleta de caso sem identificação do workflow." };
       result = await actions.startCase({ ...base, workflowId: item.workflowId });

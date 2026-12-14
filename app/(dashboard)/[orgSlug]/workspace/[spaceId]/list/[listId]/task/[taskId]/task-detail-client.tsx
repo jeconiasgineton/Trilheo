@@ -132,7 +132,7 @@ export function TaskDetailClient({
           phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
-          listId={list.id}
+          workflowId={list.id}
           task={{
             id: task.id,
             title: task.title,

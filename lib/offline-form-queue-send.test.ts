@@ -34,10 +34,10 @@ describe("sendQueuedItem", () => {
     expect(a.submitCaseForm).not.toHaveBeenCalled();
   });
 
-  it("envio para caso existente usa o caseId", async () => {
+  it("envio para caso existente usa o taskId", async () => {
     const a = actions();
-    expect(await sendQueuedItem(item({ kind: "caseStage", caseId: "c1" }), a, true)).toEqual({ kind: "sent" });
-    expect(a.submitCaseForm).toHaveBeenCalledWith(expect.objectContaining({ caseId: "c1", templateId: "t1" }));
+    expect(await sendQueuedItem(item({ kind: "caseStage", taskId: "c1" }), a, true)).toEqual({ kind: "sent" });
+    expect(a.submitCaseForm).toHaveBeenCalledWith(expect.objectContaining({ taskId: "c1", templateId: "t1" }));
     expect(a.submitForm).not.toHaveBeenCalled();
   });
 
@@ -49,7 +49,7 @@ describe("sendQueuedItem", () => {
 
   it("recusa do servidor é definitiva e leva o motivo", async () => {
     const a = actions({ submitCaseForm: vi.fn(async () => ({ ok: false as const, error: "O caso já está concluído." })) });
-    expect(await sendQueuedItem(item({ kind: "caseStage", caseId: "c1" }), a, true)).toEqual({
+    expect(await sendQueuedItem(item({ kind: "caseStage", taskId: "c1" }), a, true)).toEqual({
       kind: "rejected",
       reason: "O caso já está concluído.",
     });
@@ -59,7 +59,7 @@ describe("sendQueuedItem", () => {
     const a = actions({
       submitCaseForm: vi.fn(async () => ({ ok: false as const, error: "Sessão expirada.", retryable: true })),
     });
-    expect(await sendQueuedItem(item({ kind: "caseStage", caseId: "c1" }), a, true)).toEqual({
+    expect(await sendQueuedItem(item({ kind: "caseStage", taskId: "c1" }), a, true)).toEqual({
       kind: "retry",
       countsAsFailure: false,
     });

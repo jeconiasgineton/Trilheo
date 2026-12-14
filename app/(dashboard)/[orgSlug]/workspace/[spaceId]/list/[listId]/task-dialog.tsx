@@ -54,7 +54,7 @@ function toDateInputValue(value: string | Date | null | undefined): string {
 export function TaskDialog({
   orgSlug,
   spaceId,
-  listId,
+  workflowId,
   task,
   phases,
   members,
@@ -65,7 +65,7 @@ export function TaskDialog({
 }: {
   orgSlug: string;
   spaceId: string;
-  listId: string;
+  workflowId: string;
   task: TaskDetail | null;
   phases: TaskPhase[];
   members: MemberOption[];
@@ -128,7 +128,7 @@ export function TaskDialog({
           ...(canAssign && { assigneeId: assigneeId || null }),
         })
       : await createTaskAction({
-          listId,
+          workflowId,
           title: title.trim(),
           description: description.trim() || undefined,
           phaseId: phaseId || undefined,
@@ -151,7 +151,7 @@ export function TaskDialog({
   async function addSubtask() {
     if (!newSubtask.trim() || !task) return;
     const result = await createTaskAction({
-      listId,
+      workflowId,
       parentTaskId: task.id,
       title: newSubtask.trim(),
     });
@@ -182,7 +182,7 @@ export function TaskDialog({
           <h3 className="font-semibold">{isEdit ? "Editar task" : "Nova task"}</h3>
           {isEdit && showDetailLink && (
             <Link
-              href={`/${orgSlug}/workspace/${spaceId}/list/${listId}/task/${task!.id}`}
+              href={`/${orgSlug}/workspace/${spaceId}/list/${workflowId}/task/${task!.id}`}
               className="text-xs text-primary hover:underline"
             >
               Ver detalhes & comentários ↗

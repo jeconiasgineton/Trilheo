@@ -12,7 +12,7 @@ describe("Gantt: gravação das datas em lote (integração)", () => {
   const suffix = Date.now();
   let orgA: Awaited<ReturnType<typeof createOrganizationWithOwner>>;
   let orgB: Awaited<ReturnType<typeof createOrganizationWithOwner>>;
-  let listId: string;
+  let workflowId: string;
   let t1: string;
   let t2: string;
   let foreign: string;
@@ -35,15 +35,15 @@ describe("Gantt: gravação das datas em lote (integração)", () => {
     const ws = await workspace.createWorkspace(oa, { name: "WS" });
     const sp = await workspace.createSpace(oa, { workspaceId: ws.id, name: "Sp" });
     const fd = await workspace.createFolder(oa, { spaceId: sp.id, name: "F" });
-    listId = (await workspace.createList(oa, { folderId: fd.id, name: "L" })).id;
-    t1 = (await createTask(oa, { listId, title: "Um", startDate: utc("2026-05-01").toISOString(), dueDate: utc("2026-05-03").toISOString() })).id;
-    t2 = (await createTask(oa, { listId, title: "Dois", startDate: utc("2026-05-04").toISOString(), dueDate: utc("2026-05-06").toISOString() })).id;
+    workflowId = (await workspace.createWorkflowInFolder(oa, { folderId: fd.id, name: "L" })).id;
+    t1 = (await createTask(oa, { workflowId, title: "Um", startDate: utc("2026-05-01").toISOString(), dueDate: utc("2026-05-03").toISOString() })).id;
+    t2 = (await createTask(oa, { workflowId, title: "Dois", startDate: utc("2026-05-04").toISOString(), dueDate: utc("2026-05-06").toISOString() })).id;
 
     const wsB = await workspace.createWorkspace(orgB.organization.id, { name: "WS B" });
     const spB = await workspace.createSpace(orgB.organization.id, { workspaceId: wsB.id, name: "SpB" });
     const fdB = await workspace.createFolder(orgB.organization.id, { spaceId: spB.id, name: "FB" });
-    const listB = await workspace.createList(orgB.organization.id, { folderId: fdB.id, name: "LB" });
-    foreign = (await createTask(orgB.organization.id, { listId: listB.id, title: "Alheia" })).id;
+    const listB = await workspace.createWorkflowInFolder(orgB.organization.id, { folderId: fdB.id, name: "LB" });
+    foreign = (await createTask(orgB.organization.id, { workflowId: listB.id, title: "Alheia" })).id;
   }, 60000);
 
   afterAll(async () => {

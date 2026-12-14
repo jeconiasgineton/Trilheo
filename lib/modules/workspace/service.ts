@@ -1,13 +1,13 @@
-import { createTaskPipelineForList } from "@/lib/modules/phase/service";
 import { db } from "@/lib/db";
+import { insertWorkflow } from "@/lib/modules/workflow/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "./reorder";
 import type {
   CreateFolderInput,
-  CreateListInput,
+  CreateWorkflowInFolderInput,
   CreateSpaceInput,
   CreateWorkspaceInput,
   UpdateFolderInput,
-  UpdateListInput,
+  UpdateWorkflowInSpaceInput,
   UpdateSpaceInput,
   UpdateWorkspaceInput,
 } from "./schemas";
@@ -128,7 +128,7 @@ export async function getSpaceWithFolders(organizationId: string, id: string) {
       workspace: { select: { id: true, name: true } },
       folders: {
         orderBy: { order: "asc" },
-        include: { lists: { orderBy: { order: "asc" } } },
+        include: { workflows: { orderBy: { order: "asc" } } },
       },
     },
   });
@@ -248,52 +248,50 @@ export async function reorderFolders(
 
 // ── List ───────────────────────────────────────────────────────────
 
-export async function createList(organizationId: string, input: CreateListInput) {
+export async function createWorkflowInFolder(organizationId: string, input: CreateWorkflowInFolderInput) {
   await assertFolderInOrg(organizationId, input.folderId);
-  const last = await db.list.findFirst({
-    where: { folderId: input.folderId },
-    orderBy: { order: "desc" },
-    select: { order: true },
-  });
-  return db.$transaction(async (tx) => {
-    const list = await tx.list.create({
-      data: {
-        organizationId,
-        folderId: input.folderId,
-        name: input.name,
-        order: (last?.order ?? -1) + 1,
-      },
-    });
-    await createTaskPipelineForList(tx, organizationId, list.id, list.name);
-    return list;
-  });
+  return db.$transaction((tx) =>
+    insertWorkflow(tx, organizationId, {
+      folderId: input.folderId,
+      name: input.name,
+      identifierUnique: false,
+      allowBackward: false,
+      allowSkipStages: false,
+      allowReopen: false,
+    }),
+  );
 }
 
-export async function updateList(
+export async function updateWorkflowInSpace(
   organizationId: string,
   id: string,
-  input: UpdateListInput,
+  input: UpdateWorkflowInSpaceInput,
 ) {
-  const { count } = await db.list.updateMany({
+  const { count } = await db.workflow.updateMany({
     where: { id, organizationId },
     data: { name: input.name },
   });
   if (count === 0) notFound("List");
-  return db.list.findUniqueOrThrow({ where: { id } });
+  return db.workflow.findUniqueOrThrow({ where: { id } });
 }
 
-export async function deleteList(organizationId: string, id: string) {
-  const { count } = await db.list.deleteMany({ where: { id, organizationId } });
-  if (count === 0) notFound("List");
+export async function deleteWorkflowInSpace(organizationId: string, id: string) {
+  // Apaga o workflow com as tarefas (casos incluídos) e o pipeline de mesmo id.
+  const found = await db.workflow.findFirst({ where: { id, organizationId }, select: { id: true } });
+  if (!found) notFound("Workflow");
+  await db.$transaction(async (tx) => {
+    await tx.workflow.delete({ where: { id } });
+    await tx.pipeline.deleteMany({ where: { id, organizationId, kind: "WORKFLOW" } });
+  });
 }
 
-export async function reorderLists(
+export async function reorderWorkflows(
   organizationId: string,
   folderId: string,
   orderedIds: string[],
 ) {
   await assertFolderInOrg(organizationId, folderId);
-  const current = await db.list.findMany({
+  const current = await db.workflow.findMany({
     where: { organizationId, folderId },
     select: { id: true },
   });
@@ -301,7 +299,7 @@ export async function reorderLists(
   const updates = computeOrderUpdates(orderedIds);
   await db.$transaction(
     updates.map(({ id, order }) =>
-      db.list.updateMany({ where: { id, organizationId, folderId }, data: { order } }),
+      db.workflow.updateMany({ where: { id, organizationId, folderId }, data: { order } }),
     ),
   );
 }
@@ -312,8 +310,8 @@ export async function reorderLists(
  * ferramentas de Melhoria Contínua (Fase 3) para escolher onde
  * lançar a Task gerada a partir de uma causa/ação identificada.
  */
-export async function listListsForPicker(organizationId: string) {
-  const lists = await db.list.findMany({
+export async function listWorkflowsForPicker(organizationId: string) {
+  const lists = await db.workflow.findMany({
     where: { organizationId },
     orderBy: { name: "asc" },
     include: {
@@ -352,9 +350,9 @@ export async function listFoldersForPicker(organizationId: string) {
 }
 
 /** Resumo de uma List (breadcrumb da página de tasks) — usado pelo módulo `task`. */
-export async function getListSummary(organizationId: string, listId: string) {
-  const list = await db.list.findFirst({
-    where: { id: listId, organizationId },
+export async function getWorkflowSummary(organizationId: string, workflowId: string) {
+  const list = await db.workflow.findFirst({
+    where: { id: workflowId, organizationId },
     include: {
       folder: {
         select: {

@@ -21,27 +21,27 @@ function notFound(entity: string): never {
  * Situação de encerramento de uma lista. `isProject` é falso quando a lista
  * não nasceu de um business case aprovado (não há projeto para encerrar).
  */
-export async function getProjectClosure(organizationId: string, listId: string) {
-  const list = await db.list.findFirst({
-    where: { id: listId, organizationId },
+export async function getProjectClosure(organizationId: string, workflowId: string) {
+  const workflow = await db.workflow.findFirst({
+    where: { id: workflowId, organizationId },
     select: { id: true, name: true },
   });
-  if (!list) notFound("Lista");
+  if (!workflow) notFound("Workflow");
 
   const businessCase = await db.businessCase.findFirst({
-    where: { organizationId, generatedListId: listId },
+    where: { organizationId, generatedWorkflowId: workflowId },
     select: { id: true, title: true },
   });
   if (!businessCase) {
-    return { isProject: false as const, list, businessCase: null, total: 0, done: 0, concluded: false, retrospective: null };
+    return { isProject: false as const, workflow, businessCase: null, total: 0, done: 0, concluded: false, retrospective: null };
   }
 
   const tasks = await db.task.findMany({
-    where: { organizationId, listId },
+    where: { organizationId, workflowId },
     select: { status: true },
   });
   const retrospective = await db.projectRetrospective.findFirst({
-    where: { organizationId, listId },
+    where: { organizationId, workflowId },
     select: {
       id: true,
       outcome: true,
@@ -56,7 +56,7 @@ export async function getProjectClosure(organizationId: string, listId: string) 
 
   return {
     isProject: true as const,
-    list,
+    workflow,
     businessCase,
     total: tasks.length,
     done: tasks.filter((t) => t.status === "done").length,
@@ -66,7 +66,7 @@ export async function getProjectClosure(organizationId: string, listId: string) 
 }
 
 export type CloseProjectInput = {
-  listId: string;
+  workflowId: string;
   outcome: ProjectOutcome;
   problemType?: string | null;
   whatWorked: string;
@@ -76,20 +76,20 @@ export type CloseProjectInput = {
 
 /**
  * Encerra um projeto concluído, com lições aprendidas. Uma vez só por projeto
- * (listId é único). Grava o evento PROJECT_CLOSED no business case de origem,
+ * (workflowId é único). Grava o evento PROJECT_CLOSED no business case de origem,
  * na mesma transação.
  */
 export async function closeProject(organizationId: string, actorId: string, input: CloseProjectInput) {
   try {
     return await db.$transaction(async (tx) => {
-      const list = await tx.list.findFirst({
-        where: { id: input.listId, organizationId },
+      const workflow = await tx.workflow.findFirst({
+        where: { id: input.workflowId, organizationId },
         select: { id: true },
       });
-      if (!list) notFound("Lista");
+      if (!workflow) notFound("Workflow");
 
       const businessCase = await tx.businessCase.findFirst({
-        where: { organizationId, generatedListId: input.listId },
+        where: { organizationId, generatedWorkflowId: input.workflowId },
         select: { id: true, title: true },
       });
       if (!businessCase) {
@@ -97,7 +97,7 @@ export async function closeProject(organizationId: string, actorId: string, inpu
       }
 
       const existing = await tx.projectRetrospective.findFirst({
-        where: { organizationId, listId: input.listId },
+        where: { organizationId, workflowId: input.workflowId },
         select: { id: true },
       });
       if (existing) {
@@ -105,7 +105,7 @@ export async function closeProject(organizationId: string, actorId: string, inpu
       }
 
       const tasks = await tx.task.findMany({
-        where: { organizationId, listId: input.listId },
+        where: { organizationId, workflowId: input.workflowId },
         select: { status: true },
       });
       if (!isProjectConcluded(tasks)) {
@@ -115,7 +115,7 @@ export async function closeProject(organizationId: string, actorId: string, inpu
       const retrospective = await tx.projectRetrospective.create({
         data: {
           organizationId,
-          listId: input.listId,
+          workflowId: input.workflowId,
           businessCaseId: businessCase.id,
           outcome: input.outcome,
           problemType: input.problemType?.trim() || null,
@@ -132,13 +132,13 @@ export async function closeProject(organizationId: string, actorId: string, inpu
         entityId: businessCase.id,
         actorId,
         action: "PROJECT_CLOSED",
-        payload: { outcome: input.outcome, listId: input.listId },
+        payload: { outcome: input.outcome, workflowId: input.workflowId },
       });
 
       return retrospective;
     });
   } catch (err) {
-    // Dois encerramentos simultâneos: o índice único em listId barra o segundo.
+    // Dois encerramentos simultâneos: o índice único em workflowId barra o segundo.
     if (typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002") {
       throw new ProjectError("Este projeto já foi encerrado.", "ALREADY_CLOSED");
     }
@@ -184,7 +184,7 @@ export function listRetrospectives(organizationId: string, filters: KnowledgeFil
       whatDidnt: true,
       replicate: true,
       closedAt: true,
-      list: { select: { id: true, name: true } },
+      workflow: { select: { id: true, name: true } },
       businessCase: { select: { id: true, title: true, idea: { select: { id: true, boardId: true, title: true } } } },
       closedBy: { select: { name: true, email: true } },
     },

@@ -3,6 +3,13 @@ import { db } from "@/lib/db";
 import { createOrganizationWithOwner } from "@/lib/modules/auth/service";
 import * as wf from "@/lib/modules/workflow/service";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /**
  * Exclusão de etapas de workflow: a configuração informa a contagem de casos e o motivo
  * de bloqueio, e o servidor recusa a exclusão pela mesma regra (stageDeleteBlockReason).
@@ -30,7 +37,7 @@ describe("Exclusão de etapas de workflow (integração)", () => {
   });
 
   async function newWorkflowWithStages(name: string, stageNames: string[]) {
-    const created = await wf.createWorkflow(orgId(), viewer, {
+    const created = await createEmptyWorkflow(orgId(), viewer, {
       name,
       identifierUnique: false,
       allowBackward: false,
@@ -57,8 +64,8 @@ describe("Exclusão de etapas de workflow (integração)", () => {
     const workflowId = await newWorkflowWithStages("Fluxo com caso", ["Triagem", "Conclusao"]);
     const config = await wf.getWorkflowConfig(orgId(), viewer, workflowId);
     const [triagem] = config.workflow.stages;
-    await db.workflowCase.create({
-      data: { organizationId: orgId(), workflowId, currentStageId: triagem.id, identifier: `CASO-${suffix}` },
+    await db.task.create({
+      data: { organizationId: orgId(), workflowId, phaseId: triagem.id, identifier: `CASO-${suffix}`, title: `CASO-${suffix}`, status: "todo" },
     });
 
     const after = await wf.getWorkflowConfig(orgId(), viewer, workflowId);

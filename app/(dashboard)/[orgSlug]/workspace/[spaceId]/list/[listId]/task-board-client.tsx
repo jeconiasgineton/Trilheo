@@ -71,9 +71,9 @@ export function TaskBoardClient({
   // Após router.refresh() chegam tarefas novas do servidor: o estado local acompanha.
   useEffect(() => setTasks(initialTasks), [initialTasks]);
   const phaseActions: PhaseActions = {
-    create: (name) => createTaskPhaseAction({ listId: list.id, name }),
+    create: (name) => createTaskPhaseAction({ workflowId: list.id, name }),
     rename: (phaseId, name) => renameTaskPhaseAction({ phaseId, name }),
-    reorder: (orderedIds) => reorderTaskPhasesAction({ listId: list.id, orderedIds }),
+    reorder: (orderedIds) => reorderTaskPhasesAction({ workflowId: list.id, orderedIds }),
     remove: (phaseId, moveToPhaseId) => deleteTaskPhaseAction({ phaseId, moveToPhaseId }),
   };
   const [editing, setEditing] = useState<TaskDetail | null | "new">(null);
@@ -147,7 +147,7 @@ export function TaskBoardClient({
     if (next < 0 || next >= tasks.length) return;
     const ids = tasks.map((t) => t.id);
     [ids[index], ids[next]] = [ids[next], ids[index]];
-    reorderTasksAction({ listId: list.id, orderedIds: ids }).then(report).then(() => router.refresh());
+    reorderTasksAction({ workflowId: list.id, orderedIds: ids }).then(report).then(() => router.refresh());
   }
 
   const filteredTasks = useMemo(() => {
@@ -234,7 +234,7 @@ export function TaskBoardClient({
       )}
 
       {closure && (
-        <ProjectClosurePanel orgSlug={orgSlug} listId={list.id} closure={closure} canClose={canCloseProject} />
+        <ProjectClosurePanel orgSlug={orgSlug} workflowId={list.id} closure={closure} canClose={canCloseProject} />
       )}
       {closure && (
         <div className="pt-1"><CopilotWidget inline contextType="Project" contextId={list.id} title={list.name} /></div>
@@ -278,7 +278,7 @@ export function TaskBoardClient({
           phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
-          listId={list.id}
+          workflowId={list.id}
           members={members}
           canAssign={canAssign}
           canEdit={canCreate}
@@ -290,7 +290,7 @@ export function TaskBoardClient({
           phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
-          listId={list.id}
+          workflowId={list.id}
           members={members}
           canAssign={canAssign}
           canEdit={canCreate}
@@ -374,7 +374,7 @@ export function TaskBoardClient({
         <TaskDialog
           orgSlug={orgSlug}
           spaceId={spaceId}
-          listId={list.id}
+          workflowId={list.id}
           task={editing === "new" ? null : editing}
           phases={phases}
           members={members}

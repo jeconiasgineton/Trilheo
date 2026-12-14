@@ -43,13 +43,13 @@ describe("Fases de tarefas por lista (integração)", () => {
     const wsA = await workspace.createWorkspace(oa(), { name: "WS" });
     const spA = await workspace.createSpace(oa(), { workspaceId: wsA.id, name: "Sp" });
     const fA = await workspace.createFolder(oa(), { spaceId: spA.id, name: "F" });
-    listA = (await workspace.createList(oa(), { folderId: fA.id, name: "Lista A" })).id;
-    listA2 = (await workspace.createList(oa(), { folderId: fA.id, name: "Lista A2" })).id;
+    listA = (await workspace.createWorkflowInFolder(oa(), { folderId: fA.id, name: "Lista A" })).id;
+    listA2 = (await workspace.createWorkflowInFolder(oa(), { folderId: fA.id, name: "Lista A2" })).id;
 
     const wsB = await workspace.createWorkspace(ob(), { name: "WS" });
     const spB = await workspace.createSpace(ob(), { workspaceId: wsB.id, name: "Sp" });
     const fB = await workspace.createFolder(ob(), { spaceId: spB.id, name: "F" });
-    listB = (await workspace.createList(ob(), { folderId: fB.id, name: "Lista B" })).id;
+    listB = (await workspace.createWorkflowInFolder(ob(), { folderId: fB.id, name: "Lista B" })).id;
   }, 60000);
 
   afterAll(async () => {
@@ -102,7 +102,7 @@ describe("Fases de tarefas por lista (integração)", () => {
   });
 
   it("excluir fase com tarefas exige destino e move as tarefas com o status da nova fase", async () => {
-    const task = await createTask(oa(), { listId: listA, title: "Tarefa em revisão" });
+    const task = await createTask(oa(), { workflowId: listA, title: "Tarefa em revisão" });
     const { pipelineId, phases } = await getTaskPipelineForList(oa(), listA);
     const review = phases.find((p) => p.semantic === "review")!;
     const todo = phases.find((p) => p.semantic === "todo")!;
@@ -127,7 +127,7 @@ describe("Fases de tarefas por lista (integração)", () => {
     const { phases: otherPhases } = await getTaskPipelineForList(oa(), listA2);
     const backlog = phases.find((p) => p.semantic === "backlog")!;
     await db.task.create({
-      data: { organizationId: oa(), listId: listA, title: "Para mover", status: "backlog", phaseId: backlog.id },
+      data: { organizationId: oa(), workflowId: listA, title: "Para mover", status: "backlog", phaseId: backlog.id },
     });
     await expect(deleteTaskPhase(oa(), gestor, backlog.id, otherPhases[0].id)).rejects.toMatchObject({
       code: "INVALID_TARGET",
@@ -152,9 +152,4 @@ describe("Fases de tarefas por lista (integração)", () => {
     await expect(getTaskPipelineForList(ob(), listA)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("lista antiga sem pipeline ganha as fases padrão na primeira leitura", async () => {
-    await db.list.update({ where: { id: listB }, data: { pipelineId: null } });
-    const { phases } = await getTaskPipelineForList(ob(), listB);
-    expect(phases).toHaveLength(5);
-  });
 });

@@ -5,6 +5,13 @@ import * as forms from "@/lib/modules/forms/service";
 import * as wf from "@/lib/modules/workflow/service";
 import type { Role } from "@/lib/modules/permissions";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /**
  * Condições compostas (fase d) — integração real contra Postgres.
  * Uma regra de campo pode ter até cinco condições do mesmo formulário, combinadas com E ou OU.
@@ -79,7 +86,7 @@ describe("Workflows: condições compostas (E / OU)", () => {
   async function newWorkflow(label: string) {
     const orgId = org.organization.id;
     const workflowId = (
-      await wf.createWorkflow(orgId, gestor, {
+      await createEmptyWorkflow(orgId, gestor, {
         name: `${label} ${suffix}`,
         identifierUnique: false,
         allowBackward: false,
@@ -118,14 +125,14 @@ describe("Workflows: condições compostas (E / OU)", () => {
       templateId: tplId,
       answers: { [recusadoId]: true, [docaId]: true },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } })).currentStageId).toBe(w.s1);
+    expect((await db.task.findUniqueOrThrow({ where: { id: c.id } })).phaseId).toBe(w.s1);
 
     await wf.submitCaseForm(orgId, gestor, {
-      caseId: c.id,
+      taskId: c.id,
       templateId: tplId,
       answers: { [recusadoId]: true, [docaId]: false },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } })).currentStageId).toBe(w.s2);
+    expect((await db.task.findUniqueOrThrow({ where: { id: c.id } })).phaseId).toBe(w.s2);
   });
 
   it("OU: dispara quando pelo menos uma condição bate", async () => {
@@ -152,14 +159,14 @@ describe("Workflows: condições compostas (E / OU)", () => {
       templateId: tplId,
       answers: { [recusadoId]: false, [docaId]: true },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } })).currentStageId).toBe(w.s1);
+    expect((await db.task.findUniqueOrThrow({ where: { id: c.id } })).phaseId).toBe(w.s1);
 
     await wf.submitCaseForm(orgId, gestor, {
-      caseId: c.id,
+      taskId: c.id,
       templateId: tplId,
       answers: { [recusadoId]: false, [docaId]: false },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } })).currentStageId).toBe(w.s2);
+    expect((await db.task.findUniqueOrThrow({ where: { id: c.id } })).phaseId).toBe(w.s2);
   });
 
   it("regra de condição única continua valendo e é gravada na forma de lista", async () => {
@@ -181,7 +188,7 @@ describe("Workflows: condições compostas (E / OU)", () => {
       templateId: tplId,
       answers: { [recusadoId]: true },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } })).currentStageId).toBe(w.s2);
+    expect((await db.task.findUniqueOrThrow({ where: { id: c.id } })).phaseId).toBe(w.s2);
   });
 
   it("valida o número de condições e as regras de cada uma", async () => {
@@ -267,7 +274,7 @@ describe("Workflows: condições compostas (E / OU)", () => {
       templateId: tplId,
       answers: { [recusadoId]: true, [docaId]: true },
     });
-    const result = await wf.simulateAutomation(orgId, gestor, { automationId: rule.id, caseId: c.id });
+    const result = await wf.simulateAutomation(orgId, gestor, { automationId: rule.id, taskId: c.id });
     expect(result.fires).toBe(false);
     expect(result.conditions).toEqual([
       { label: "Recusado?", matched: true },
@@ -299,7 +306,7 @@ describe("Workflows: condições compostas (E / OU)", () => {
       templateId: tplId,
       answers: { [placaId]: "ABC1D23", [recusadoId]: false },
     });
-    const result = await wf.simulateAutomation(orgId, gestor, { automationId: rule.id, caseId: c.id });
+    const result = await wf.simulateAutomation(orgId, gestor, { automationId: rule.id, taskId: c.id });
     expect(result.fires).toBe(true);
     expect(result.conditions).toEqual([
       { label: "Placa", matched: true },
@@ -327,7 +334,7 @@ describe("Workflows: condições compostas (E / OU)", () => {
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(
-      wf.simulateAutomation(other.organization.id, { userId: other.user.id, role: "OWNER" }, { automationId: rule.id, caseId: rule.id }),
+      wf.simulateAutomation(other.organization.id, { userId: other.user.id, role: "OWNER" }, { automationId: rule.id, taskId: rule.id }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

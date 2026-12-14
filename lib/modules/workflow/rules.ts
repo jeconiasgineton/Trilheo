@@ -39,14 +39,14 @@ export type MovePlan =
 export function planMove(input: {
   /** ids das etapas na ordem do fluxo (menor `order` primeiro). */
   stageIds: string[];
-  currentStageId: string;
+  phaseId: string;
   targetStageId: string;
   completed: boolean;
   rules: MoveRules;
 }): MovePlan {
-  const { stageIds, currentStageId, targetStageId, completed, rules } = input;
+  const { stageIds, phaseId, targetStageId, completed, rules } = input;
   const ti = stageIds.indexOf(targetStageId);
-  const ci = stageIds.indexOf(currentStageId);
+  const ci = stageIds.indexOf(phaseId);
   if (ti === -1 || ci === -1) return { ok: false, code: "UNKNOWN_STAGE" };
 
   if (completed) {
@@ -63,10 +63,10 @@ export function planMove(input: {
 
   if (ti > ci + 1) {
     if (!rules.allowSkipStages) return { ok: false, code: "SKIP_NOT_ALLOWED" };
-    return { ok: true, kind: "skip", skipped: true, reopened: false, gateStageId: currentStageId };
+    return { ok: true, kind: "skip", skipped: true, reopened: false, gateStageId: phaseId };
   }
 
-  return { ok: true, kind: "forward", skipped: false, reopened: false, gateStageId: currentStageId };
+  return { ok: true, kind: "forward", skipped: false, reopened: false, gateStageId: phaseId };
 }
 
 /**

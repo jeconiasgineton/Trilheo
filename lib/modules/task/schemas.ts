@@ -15,7 +15,7 @@ export const recurrenceSchema = z.object({
 });
 
 export const createTaskSchema = z.object({
-  listId: idSchema,
+  workflowId: idSchema,
   parentTaskId: idSchema.optional(),
   phaseId: idSchema.optional(),
   title: z
@@ -75,7 +75,7 @@ export const moveTaskSchema = z
 export type MoveTaskInput = z.infer<typeof moveTaskSchema>;
 
 export const reorderTasksSchema = z.object({
-  listId: idSchema,
+  workflowId: idSchema,
   orderedIds: z.array(idSchema).min(1),
 });
 export type ReorderTasksInput = z.infer<typeof reorderTasksSchema>;

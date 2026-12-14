@@ -27,7 +27,7 @@ export function StartCaseClient({
         kind: "start",
         workflowId,
         backHref: `/${orgSlug}/workflows/${workflowId}`,
-        onStarted: (caseId) => router.push(`/${orgSlug}/workflows/${workflowId}/cases/${caseId}`),
+        onStarted: (taskId) => router.push(`/${orgSlug}/workflows/${workflowId}/cases/${taskId}`),
       }}
     />
   );

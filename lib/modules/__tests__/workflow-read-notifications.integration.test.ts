@@ -5,6 +5,13 @@ import * as access from "@/lib/modules/access/service";
 import * as wf from "@/lib/modules/workflow/service";
 import type { Role } from "@/lib/modules/permissions";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /** Avisos lidos são por pessoa: marcar para um não muda o estado para os outros. */
 describe("Workflows: avisos lidos por pessoa", () => {
   const suffix = Date.now();
@@ -43,7 +50,7 @@ describe("Workflows: avisos lidos por pessoa", () => {
     await access.addGroupMember(orgId, groupH.id, hId);
 
     workflowId = (
-      await wf.createWorkflow(orgId, gestor, {
+      await createEmptyWorkflow(orgId, gestor, {
         name: `Lidos ${suffix}`,
         identifierUnique: false,
         allowBackward: false,

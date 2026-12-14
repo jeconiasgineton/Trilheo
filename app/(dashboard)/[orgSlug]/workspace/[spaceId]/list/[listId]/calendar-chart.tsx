@@ -65,7 +65,7 @@ function dayNumber(key: string): number {
 export function CalendarChart({
   orgSlug,
   spaceId,
-  listId,
+  workflowId,
   members,
   phases,
   canAssign,
@@ -73,7 +73,7 @@ export function CalendarChart({
 }: {
   orgSlug: string;
   spaceId: string;
-  listId: string;
+  workflowId: string;
   members: MemberOption[];
   phases: TaskPhase[];
   canAssign: boolean;
@@ -87,7 +87,7 @@ export function CalendarChart({
   const today = dayKey(new Date());
 
   async function load() {
-    const result = await getTasksForGanttAction(listId);
+    const result = await getTasksForGanttAction(workflowId);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -99,7 +99,7 @@ export function CalendarChart({
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listId]);
+  }, [workflowId]);
 
   // Mobile começa na visão semanal; desktop na mensal. Só ajusta uma vez, depois do mount.
   useEffect(() => {
@@ -298,7 +298,7 @@ export function CalendarChart({
           phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
-          listId={listId}
+          workflowId={workflowId}
           task={editing}
           members={members}
           canAssign={canAssign}

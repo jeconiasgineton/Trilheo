@@ -24,8 +24,8 @@ describe("Encerramento de projeto e conhecimento (integração)", () => {
   let plainListId: string;
   let boardId: string;
 
-  const closeInput = (listId: string, extra: Record<string, unknown> = {}) => ({
-    listId,
+  const closeInput = (workflowId: string, extra: Record<string, unknown> = {}) => ({
+    workflowId,
     outcome: "ATINGIDO" as const,
     problemType: "Processo manual",
     whatWorked: "Automação das aprovações reduziu o tempo.",
@@ -67,13 +67,13 @@ describe("Encerramento de projeto e conhecimento (integração)", () => {
     bcId = caseRow.id;
     await bc.submitBusinessCase(oa, bcId, orgA.user.id);
     await bc.approveAsGestor(oa, bcId, orgA.user.id, { id: bcId });
-    const { list } = await bc.approveAsAdmin(oa, bcId, orgA.user.id, { id: bcId, targetFolderId: folder.id });
-    projectListId = list.id;
+    const { workflow } = await bc.approveAsAdmin(oa, bcId, orgA.user.id, { id: bcId, targetFolderId: folder.id });
+    projectListId = workflow.id;
 
-    taskId = (await createTask(oa, { listId: projectListId, title: "Entrega única" })).id;
+    taskId = (await createTask(oa, { workflowId: projectListId, title: "Entrega única" })).id;
 
     // Lista comum, sem business case: não é projeto.
-    plainListId = (await workspace.createList(oa, { folderId: folder.id, name: "Lista comum" })).id;
+    plainListId = (await workspace.createWorkflowInFolder(oa, { folderId: folder.id, name: "Lista comum" })).id;
   }, 30000);
 
   afterAll(async () => {
@@ -90,7 +90,7 @@ describe("Encerramento de projeto e conhecimento (integração)", () => {
     await expect(closeProject(oa, orgA.user.id, closeInput(projectListId))).rejects.toMatchObject({
       code: "NOT_CONCLUDED",
     });
-    expect(await db.projectRetrospective.count({ where: { listId: projectListId } })).toBe(0);
+    expect(await db.projectRetrospective.count({ where: { workflowId: projectListId } })).toBe(0);
   });
 
   it("lista que não é projeto não pode ser encerrada", async () => {
@@ -106,7 +106,7 @@ describe("Encerramento de projeto e conhecimento (integração)", () => {
     await moveTask(oa, taskId, "done");
 
     const retro = await closeProject(oa, orgA.user.id, closeInput(projectListId));
-    expect(retro).toMatchObject({ outcome: "ATINGIDO", listId: projectListId, businessCaseId: bcId });
+    expect(retro).toMatchObject({ outcome: "ATINGIDO", workflowId: projectListId, businessCaseId: bcId });
 
     const timeline = await listActivityForIdea(oa, ideaId);
     const closed = timeline.find((e) => e.action === "PROJECT_CLOSED");
@@ -121,7 +121,7 @@ describe("Encerramento de projeto e conhecimento (integração)", () => {
     await expect(closeProject(oa, orgA.user.id, closeInput(projectListId))).rejects.toMatchObject({
       code: "ALREADY_CLOSED",
     });
-    expect(await db.projectRetrospective.count({ where: { listId: projectListId } })).toBe(1);
+    expect(await db.projectRetrospective.count({ where: { workflowId: projectListId } })).toBe(1);
     expect(await db.activityEvent.count({ where: { entityId: bcId, action: "PROJECT_CLOSED" } })).toBe(1);
   });
 

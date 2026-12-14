@@ -53,9 +53,9 @@ function assertCompleteOrderSet(currentIds: string[], orderedIds: string[]) {
   }
 }
 
-async function assertListInOrg(organizationId: string, listId: string) {
-  const list = await db.list.findFirst({
-    where: { id: listId, organizationId },
+async function assertListInOrg(organizationId: string, workflowId: string) {
+  const list = await db.workflow.findFirst({
+    where: { id: workflowId, organizationId },
     select: { id: true },
   });
   if (!list) notFound("List");
@@ -71,11 +71,11 @@ async function assertAssigneeInOrg(organizationId: string, userId: string) {
 
 async function assertParentTaskInList(
   organizationId: string,
-  listId: string,
+  workflowId: string,
   parentTaskId: string,
 ) {
   const parent = await db.task.findFirst({
-    where: { id: parentTaskId, organizationId, listId },
+    where: { id: parentTaskId, organizationId, workflowId },
     select: { id: true },
   });
   if (!parent) notFound("Task pai");
@@ -90,10 +90,10 @@ const ASSIGNEE_SELECT = { id: true, name: true, email: true } as const;
  * aceite "task criada/editada na Lista aparece no Kanban e
  * vice-versa, sem duplicação de registro".
  */
-export async function listTasksByStatus(organizationId: string, listId: string) {
-  await assertListInOrg(organizationId, listId);
+export async function listTasksByStatus(organizationId: string, workflowId: string) {
+  await assertListInOrg(organizationId, workflowId);
   return db.task.findMany({
-    where: { organizationId, listId, parentTaskId: null },
+    where: { organizationId, workflowId, parentTaskId: null },
     orderBy: { order: "asc" },
     include: {
       assignee: { select: ASSIGNEE_SELECT },
@@ -103,22 +103,22 @@ export async function listTasksByStatus(organizationId: string, listId: string) 
 }
 
 export async function createTask(organizationId: string, input: CreateTaskInput) {
-  await assertListInOrg(organizationId, input.listId);
+  await assertListInOrg(organizationId, input.workflowId);
   if (input.parentTaskId) {
-    await assertParentTaskInList(organizationId, input.listId, input.parentTaskId);
+    await assertParentTaskInList(organizationId, input.workflowId, input.parentTaskId);
   }
   if (input.assigneeId) {
     await assertAssigneeInOrg(organizationId, input.assigneeId);
   }
 
   const last = await db.task.findFirst({
-    where: { listId: input.listId, parentTaskId: input.parentTaskId ?? null },
+    where: { workflowId: input.workflowId, parentTaskId: input.parentTaskId ?? null },
     orderBy: { order: "desc" },
     select: { order: true },
   });
 
   return db.$transaction(async (tx) => {
-    const phase = await resolveTaskPhase(tx, organizationId, input.listId, {
+    const phase = await resolveTaskPhase(tx, organizationId, input.workflowId, {
       phaseId: input.phaseId,
       status: input.status,
       fallback: DEFAULT_TASK_STATUS,
@@ -126,7 +126,7 @@ export async function createTask(organizationId: string, input: CreateTaskInput)
     const task = await tx.task.create({
       data: {
         organizationId,
-        listId: input.listId,
+        workflowId: input.workflowId,
         phaseId: phase.id,
         parentTaskId: input.parentTaskId ?? null,
         title: input.title,
@@ -148,8 +148,8 @@ export async function createTask(organizationId: string, input: CreateTaskInput)
 }
 
 /** Campos enviados em eventos de webhook sobre uma tarefa. */
-function taskEventData(task: { id: string; listId: string; title: string; status: string }) {
-  return { taskId: task.id, listId: task.listId, title: task.title, status: task.status };
+function taskEventData(task: { id: string; workflowId: string; title: string; status: string }) {
+  return { taskId: task.id, workflowId: task.workflowId, title: task.title, status: task.status };
 }
 
 export async function updateTask(
@@ -160,7 +160,7 @@ export async function updateTask(
 ) {
   const existing = await db.task.findFirst({
     where: { id, organizationId },
-    select: { listId: true, title: true, assigneeId: true, status: true, phaseId: true },
+    select: { workflowId: true, title: true, assigneeId: true, status: true, phaseId: true },
   });
   if (!existing) notFound("Task");
 
@@ -171,7 +171,7 @@ export async function updateTask(
   return db.$transaction(async (tx) => {
     const phase =
       input.status !== undefined || input.phaseId !== undefined
-        ? await resolveTaskPhase(tx, organizationId, existing.listId, {
+        ? await resolveTaskPhase(tx, organizationId, existing.workflowId, {
             phaseId: input.phaseId,
             status: input.status,
           })
@@ -283,10 +283,10 @@ export async function moveTask(
   return db.$transaction(async (tx) => {
     const previous = await tx.task.findFirst({
       where: { id, organizationId },
-      select: { status: true, phaseId: true, listId: true },
+      select: { status: true, phaseId: true, workflowId: true },
     });
     if (!previous) notFound("Task");
-    const phase = await resolveTaskPhase(tx, organizationId, previous.listId, input);
+    const phase = await resolveTaskPhase(tx, organizationId, previous.workflowId, input);
     const wasDone = await isDonePhase(tx, previous.phaseId, previous.status);
     await tx.task.updateMany({
       where: { id, organizationId },
@@ -316,7 +316,7 @@ function toRecurrenceJson(
 type SpawnSource = {
   id: string;
   organizationId: string;
-  listId: string;
+  workflowId: string;
   parentTaskId: string | null;
   title: string;
   description: string | null;
@@ -355,12 +355,12 @@ async function spawnNextOccurrence(
   if (count === 0) return null;
 
   const last = await tx.task.findFirst({
-    where: { listId: task.listId, parentTaskId: task.parentTaskId },
+    where: { workflowId: task.workflowId, parentTaskId: task.parentTaskId },
     orderBy: { order: "desc" },
     select: { order: true },
   });
 
-  const spawnPhase = await resolveTaskPhase(tx, organizationId, task.listId, {
+  const spawnPhase = await resolveTaskPhase(tx, organizationId, task.workflowId, {
     status: "todo",
     fallback: "todo",
   });
@@ -368,7 +368,7 @@ async function spawnNextOccurrence(
     data: {
       id: nextId,
       organizationId,
-      listId: task.listId,
+      workflowId: task.workflowId,
       parentTaskId: task.parentTaskId,
       title: task.title,
       description: task.description,
@@ -391,12 +391,12 @@ async function spawnNextOccurrence(
 /** Reordena as tasks top-level de uma List (view Lista). */
 export async function reorderTasks(
   organizationId: string,
-  listId: string,
+  workflowId: string,
   orderedIds: string[],
 ) {
-  await assertListInOrg(organizationId, listId);
+  await assertListInOrg(organizationId, workflowId);
   const current = await db.task.findMany({
-    where: { organizationId, listId, parentTaskId: null },
+    where: { organizationId, workflowId, parentTaskId: null },
     select: { id: true },
   });
   assertCompleteOrderSet(current.map((t) => t.id), orderedIds);
@@ -404,7 +404,7 @@ export async function reorderTasks(
   await db.$transaction(
     updates.map(({ id, order }) =>
       db.task.updateMany({
-        where: { id, organizationId, listId, parentTaskId: null },
+        where: { id, organizationId, workflowId, parentTaskId: null },
         data: { order },
       }),
     ),
@@ -441,19 +441,19 @@ export async function getTaskWithDetails(organizationId: string, id: string) {
  * do Kanban/Lista, sem duplicar dado.
  */
 /** Todas as tarefas da lista, inclusive subtarefas. Só para exportação. */
-export async function listAllTasksForExport(organizationId: string, listId: string) {
-  await assertListInOrg(organizationId, listId);
+export async function listAllTasksForExport(organizationId: string, workflowId: string) {
+  await assertListInOrg(organizationId, workflowId);
   return db.task.findMany({
-    where: { organizationId, listId },
+    where: { organizationId, workflowId },
     orderBy: [{ parentTaskId: "asc" }, { order: "asc" }],
     include: { assignee: { select: ASSIGNEE_SELECT } },
   });
 }
 
-export async function listTasksForGantt(organizationId: string, listId: string) {
-  await assertListInOrg(organizationId, listId);
+export async function listTasksForGantt(organizationId: string, workflowId: string) {
+  await assertListInOrg(organizationId, workflowId);
   return db.task.findMany({
-    where: { organizationId, listId, parentTaskId: null },
+    where: { organizationId, workflowId, parentTaskId: null },
     orderBy: { order: "asc" },
     include: {
       assignee: { select: ASSIGNEE_SELECT },

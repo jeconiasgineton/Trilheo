@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { listListsForPickerAction } from "@/lib/modules/workspace/actions";
+import { listWorkflowsForPickerAction } from "@/lib/modules/workspace/actions";
 import { createTaskAction } from "@/lib/modules/task/actions";
 
 type ListOption = { id: string; name: string; path: string };
@@ -25,7 +25,7 @@ export function CreateTaskButton({
 }) {
   const [open, setOpen] = useState(false);
   const [lists, setLists] = useState<ListOption[] | null>(null);
-  const [listId, setListId] = useState("");
+  const [workflowId, setListId] = useState("");
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function CreateTaskButton({
     setError(null);
     if (lists) return;
     setLoading(true);
-    const result = await listListsForPickerAction();
+    const result = await listWorkflowsForPickerAction();
     setLoading(false);
     if (!result.ok) {
       setError(result.error);
@@ -47,10 +47,10 @@ export function CreateTaskButton({
   }
 
   async function handleCreate() {
-    if (!listId || !title.trim()) return;
+    if (!workflowId || !title.trim()) return;
     setCreating(true);
     setError(null);
-    const result = await createTaskAction({ listId, title: title.trim(), description });
+    const result = await createTaskAction({ workflowId, title: title.trim(), description });
     setCreating(false);
     if (!result.ok) {
       setError(result.error);
@@ -80,7 +80,7 @@ export function CreateTaskButton({
       ) : (
         <>
           <Select
-            value={listId}
+            value={workflowId}
             onChange={(e) => setListId(e.target.value)}
             className="h-8 w-auto text-xs"
           >
@@ -91,7 +91,7 @@ export function CreateTaskButton({
               </option>
             ))}
           </Select>
-          <Button type="button" size="sm" disabled={creating || !listId} onClick={handleCreate}>
+          <Button type="button" size="sm" disabled={creating || !workflowId} onClick={handleCreate}>
             {creating ? "..." : "Criar"}
           </Button>
         </>

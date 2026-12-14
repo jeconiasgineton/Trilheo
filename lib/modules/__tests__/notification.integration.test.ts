@@ -63,8 +63,8 @@ describe("Notificações gerais e menções (integração)", () => {
     const ws = await workspace.createWorkspace(oa, { name: "WS" });
     const space = await workspace.createSpace(oa, { workspaceId: ws.id, name: "Sp" });
     const folder = await workspace.createFolder(oa, { spaceId: space.id, name: "F" });
-    const list = await workspace.createList(oa, { folderId: folder.id, name: "L" });
-    taskId = (await createTask(oa, { listId: list.id, title: "Tarefa avisos" })).id;
+    const list = await workspace.createWorkflowInFolder(oa, { folderId: folder.id, name: "L" });
+    taskId = (await createTask(oa, { workflowId: list.id, title: "Tarefa avisos" })).id;
 
     const pipeline = await innovation.createPipeline(oa, { name: "P" });
     const board = await innovation.createBoard(oa, { name: "B", pipelineId: pipeline.id });

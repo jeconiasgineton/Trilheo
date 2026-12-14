@@ -58,7 +58,7 @@ export async function searchOrganization(input: SearchInput): Promise<SearchGrou
           select: {
             id: true,
             title: true,
-            list: { select: { id: true, name: true, folder: { select: { spaceId: true } } } },
+            workflow: { select: { id: true, name: true, folder: { select: { spaceId: true } } } },
           },
         })
       : [],
@@ -100,7 +100,7 @@ export async function searchOrganization(input: SearchInput): Promise<SearchGrou
           select: {
             id: true,
             outcome: true,
-            list: { select: { name: true } },
+            workflow: { select: { name: true } },
             businessCase: { select: { title: true } },
           },
         })
@@ -115,8 +115,8 @@ export async function searchOrganization(input: SearchInput): Promise<SearchGrou
       items: tasks.map((t) => ({
         id: t.id,
         title: t.title,
-        subtitle: t.list.name,
-        href: `/${slug}/workspace/${t.list.folder.spaceId}/list/${t.list.id}`,
+        subtitle: t.workflow.name,
+        href: `/${slug}/workspace/${t.workflow.folder.spaceId}/list/${t.workflow.id}`,
       })),
     });
   }
@@ -151,7 +151,7 @@ export async function searchOrganization(input: SearchInput): Promise<SearchGrou
       items: retros.map((r) => ({
         id: r.id,
         title: r.businessCase.title,
-        subtitle: `Lista: ${r.list.name}`,
+        subtitle: `Lista: ${r.workflow.name}`,
         href: `/${slug}/knowledge`,
       })),
     });

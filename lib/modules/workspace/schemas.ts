@@ -30,14 +30,14 @@ export type CreateFolderInput = z.infer<typeof createFolderSchema>;
 export const updateFolderSchema = z.object({ id: idSchema, name: nameSchema });
 export type UpdateFolderInput = z.infer<typeof updateFolderSchema>;
 
-export const createListSchema = z.object({
+export const createWorkflowInFolderSchema = z.object({
   folderId: idSchema,
   name: nameSchema,
 });
-export type CreateListInput = z.infer<typeof createListSchema>;
+export type CreateWorkflowInFolderInput = z.infer<typeof createWorkflowInFolderSchema>;
 
-export const updateListSchema = z.object({ id: idSchema, name: nameSchema });
-export type UpdateListInput = z.infer<typeof updateListSchema>;
+export const updateWorkflowInSpaceSchema = z.object({ id: idSchema, name: nameSchema });
+export type UpdateWorkflowInSpaceInput = z.infer<typeof updateWorkflowInSpaceSchema>;
 
 export const reorderSchema = z.object({
   parentId: idSchema,

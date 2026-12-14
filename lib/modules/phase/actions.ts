@@ -33,9 +33,9 @@ function cleanName(name: string) {
 }
 
 /** Fases do quadro de tarefas de uma lista. O pipeline é achado pela lista. */
-export async function createTaskPhaseAction(input: { listId: string; name: string }) {
+export async function createTaskPhaseAction(input: { workflowId: string; name: string }) {
   return withSession(async ({ organizationId, role }) => {
-    const { pipelineId } = await phases.getTaskPipelineForList(organizationId, input.listId);
+    const { pipelineId } = await phases.getTaskPipelineForList(organizationId, input.workflowId);
     return phases.createTaskPhase(organizationId, role, pipelineId, { name: cleanName(input.name) });
   });
 }
@@ -46,9 +46,9 @@ export async function renameTaskPhaseAction(input: { phaseId: string; name: stri
   );
 }
 
-export async function reorderTaskPhasesAction(input: { listId: string; orderedIds: string[] }) {
+export async function reorderTaskPhasesAction(input: { workflowId: string; orderedIds: string[] }) {
   return withSession(async ({ organizationId, role }) => {
-    const { pipelineId } = await phases.getTaskPipelineForList(organizationId, input.listId);
+    const { pipelineId } = await phases.getTaskPipelineForList(organizationId, input.workflowId);
     return phases.reorderTaskPhases(organizationId, role, pipelineId, input.orderedIds);
   });
 }

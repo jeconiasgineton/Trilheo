@@ -126,7 +126,7 @@ function groupBuckets(bars: Scheduled[], groupBy: Exclude<GroupBy, "nenhum">) {
 export function GanttChart({
   orgSlug,
   spaceId,
-  listId,
+  workflowId,
   members,
   phases,
   canAssign,
@@ -134,7 +134,7 @@ export function GanttChart({
 }: {
   orgSlug: string;
   spaceId: string;
-  listId: string;
+  workflowId: string;
   members: MemberOption[];
   phases: TaskPhase[];
   canAssign: boolean;
@@ -163,7 +163,7 @@ export function GanttChart({
   const didInitialScroll = useRef(false);
 
   async function load() {
-    const result = await getTasksForGanttAction(listId);
+    const result = await getTasksForGanttAction(workflowId);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -175,7 +175,7 @@ export function GanttChart({
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listId]);
+  }, [workflowId]);
 
   const scheduled = useMemo(
     () => (tasks ?? []).filter((t) => toDate(t.startDate) || toDate(t.dueDate)),
@@ -861,7 +861,7 @@ export function GanttChart({
           phases={phases}
           orgSlug={orgSlug}
           spaceId={spaceId}
-          listId={listId}
+          workflowId={workflowId}
           task={editing}
           members={members}
           canAssign={canAssign}

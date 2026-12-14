@@ -8,7 +8,7 @@ import { CaseClient } from "./case-client";
 export default async function CasePage({
   params,
 }: {
-  params: { orgSlug: string; workflowId: string; caseId: string };
+  params: { orgSlug: string; workflowId: string; taskId: string };
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
@@ -18,7 +18,7 @@ export default async function CasePage({
     view = await describeCase(session.user.organizationId, {
       userId: session.user.id,
       role: session.user.role,
-    }, params.caseId);
+    }, params.taskId);
   } catch (err) {
     if (err instanceof WorkflowError && (err.code === "NOT_FOUND" || err.code === "FORBIDDEN")) notFound();
     throw err;

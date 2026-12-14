@@ -14,7 +14,7 @@ describe("Tarefas recorrentes (integração)", () => {
   const suffix = Date.now();
   let orgA: Awaited<ReturnType<typeof createOrganizationWithOwner>>;
   let orgB: Awaited<ReturnType<typeof createOrganizationWithOwner>>;
-  let listId: string;
+  let workflowId: string;
   let assigneeId: string;
 
   const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -37,7 +37,7 @@ describe("Tarefas recorrentes (integração)", () => {
     const ws = await workspace.createWorkspace(oa, { name: "WS" });
     const space = await workspace.createSpace(oa, { workspaceId: ws.id, name: "Sp" });
     const folder = await workspace.createFolder(oa, { spaceId: space.id, name: "F" });
-    listId = (await workspace.createList(oa, { folderId: folder.id, name: "Rotinas" })).id;
+    workflowId = (await workspace.createWorkflowInFolder(oa, { folderId: folder.id, name: "Rotinas" })).id;
     assigneeId = orgA.user.id;
   }, 30000);
 
@@ -49,11 +49,11 @@ describe("Tarefas recorrentes (integração)", () => {
   });
 
   const oa = () => orgA.organization.id;
-  const siblings = (title: string) => db.task.findMany({ where: { listId, title }, orderBy: { createdAt: "asc" } });
+  const siblings = (title: string) => db.task.findMany({ where: { workflowId, title }, orderBy: { createdAt: "asc" } });
 
   it("aceite: tarefa mensal concluída em 31/01 gera a próxima em 28/02, com a mesma atribuição", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Revisão mensal de benefício",
       assigneeId,
       dueDate: day("2026-01-31").toISOString(),
@@ -74,7 +74,7 @@ describe("Tarefas recorrentes (integração)", () => {
 
   it("não duplica: concluir, reabrir e concluir de novo gera uma só próxima ocorrência", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Checagem semanal",
       dueDate: day("2026-03-02").toISOString(),
       recurrence: { freq: "WEEKLY", weekday: 1 },
@@ -87,7 +87,7 @@ describe("Tarefas recorrentes (integração)", () => {
 
   it("conclusões simultâneas da mesma tarefa geram uma só ocorrência", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Conciliação diária",
       dueDate: day("2026-04-10").toISOString(),
       recurrence: { freq: "DAILY" },
@@ -102,7 +102,7 @@ describe("Tarefas recorrentes (integração)", () => {
 
   it("pausada não gera próxima ocorrência; ao retomar, a próxima conclusão gera", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Rotina pausada",
       dueDate: day("2026-05-05").toISOString(),
       recurrence: { freq: "DAILY" },
@@ -118,7 +118,7 @@ describe("Tarefas recorrentes (integração)", () => {
 
   it("encerrar a recorrência (regra nula) impede a criação", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Rotina encerrada",
       dueDate: day("2026-06-01").toISOString(),
       recurrence: { freq: "MONTHLY", monthDay: 1 },
@@ -131,7 +131,7 @@ describe("Tarefas recorrentes (integração)", () => {
 
   it("mover para concluído no Kanban também gera a próxima ocorrência", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Relatório do Kanban",
       dueDate: day("2026-07-15").toISOString(),
       recurrence: { freq: "MONTHLY", monthDay: 15 },
@@ -145,7 +145,7 @@ describe("Tarefas recorrentes (integração)", () => {
 
   it("desloca a data de início pelo mesmo intervalo da data de entrega", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Com início",
       startDate: day("2026-08-08").toISOString(),
       dueDate: day("2026-08-10").toISOString(),
@@ -158,7 +158,7 @@ describe("Tarefas recorrentes (integração)", () => {
   });
 
   it("tarefa sem data repete a partir do dia da conclusão", async () => {
-    const t = await createTask(oa(), { listId, title: "Sem data repetida", recurrence: { freq: "DAILY" } });
+    const t = await createTask(oa(), { workflowId, title: "Sem data repetida", recurrence: { freq: "DAILY" } });
     await updateTask(oa(), t.id, { id: t.id, status: "done" });
     const next = (await siblings("Sem data repetida")).find((r) => r.id !== t.id)!;
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -166,14 +166,14 @@ describe("Tarefas recorrentes (integração)", () => {
   });
 
   it("schema rejeita regra inválida e aceita null para encerrar", () => {
-    expect(createTaskSchema.safeParse({ listId: "x", title: "Abc", recurrence: { freq: "YEARLY" } }).success).toBe(false);
-    expect(createTaskSchema.safeParse({ listId: "x", title: "Abc", recurrence: { freq: "MONTHLY", monthDay: 40 } }).success).toBe(false);
+    expect(createTaskSchema.safeParse({ workflowId: "x", title: "Abc", recurrence: { freq: "YEARLY" } }).success).toBe(false);
+    expect(createTaskSchema.safeParse({ workflowId: "x", title: "Abc", recurrence: { freq: "MONTHLY", monthDay: 40 } }).success).toBe(false);
     expect(updateTaskSchema.safeParse({ id: "x", recurrence: null }).success).toBe(true);
   });
 
   it("outra organização não consegue concluir nem gerar ocorrência", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Isolada",
       dueDate: day("2026-09-01").toISOString(),
       recurrence: { freq: "DAILY" },

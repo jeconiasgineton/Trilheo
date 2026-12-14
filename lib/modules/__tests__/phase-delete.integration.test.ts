@@ -5,6 +5,13 @@ import * as innovation from "@/lib/modules/innovation/service";
 import * as wf from "@/lib/modules/workflow/service";
 import { canConfirmPhaseDelete } from "@/lib/modules/phase/delete-confirmation";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /**
  * Confirmação antes de excluir fase: o resumo mostra o que será afetado, bloqueia
  * quando há itens, e a exclusão continua recusada no servidor nesses casos.
@@ -50,7 +57,7 @@ describe("Resumo de exclusão de fase (integração)", () => {
     ).id;
     ideaId = (await innovation.createIdea(oa(), orgA.user.id, { boardId, title: "Ideia de teste" })).id;
 
-    const wfRow = await wf.createWorkflow(oa(), viewer, {
+    const wfRow = await createEmptyWorkflow(oa(), viewer, {
       name: "Fluxo de teste",
       identifierUnique: false,
       allowBackward: false,
@@ -135,8 +142,8 @@ describe("Resumo de exclusão de fase (integração)", () => {
     });
 
     it("etapa com caso: resumo bloqueia com a contagem, e o servidor recusa a exclusão", async () => {
-      await db.workflowCase.create({
-        data: { organizationId: oa(), workflowId, currentStageId: wfStageId, createdById: orgA.user.id },
+      await db.task.create({
+        data: { organizationId: oa(), workflowId, phaseId: wfStageId, createdById: orgA.user.id, title: "Caso", status: "todo", identifier: "CASO-1" },
       });
       const summary = await wf.getStageDeleteSummary(oa(), viewer, wfStageId);
       expect(summary.blockedReason).toContain("casos ou histórico");

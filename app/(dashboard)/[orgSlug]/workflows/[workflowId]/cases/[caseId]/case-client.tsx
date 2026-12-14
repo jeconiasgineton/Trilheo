@@ -16,7 +16,7 @@ export type CaseView = {
     identifier: string | null;
     createdAt: Date;
     completedAt: Date | null;
-    currentStageId: string;
+    phaseId: string;
     flagColor: string | null;
   };
   runs: {
@@ -147,7 +147,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
                   type="button"
                   disabled={busy || blocked}
                   title={blocked ? `Falta: ${m.blockedBy.join(", ")}` : undefined}
-                  onClick={() => run(() => moveCaseAction({ caseId: view.case.id, targetStageId: m.targetStageId }) as Promise<Result>)}
+                  onClick={() => run(() => moveCaseAction({ taskId: view.case.id, targetStageId: m.targetStageId }) as Promise<Result>)}
                   className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
                 >
                   {MOVE_LABEL[m.kind]} {m.targetName}
@@ -164,7 +164,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
             <button
               type="button"
               disabled={busy}
-              onClick={() => run(() => completeCaseAction({ caseId: view.case.id }) as Promise<Result>)}
+              onClick={() => run(() => completeCaseAction({ taskId: view.case.id }) as Promise<Result>)}
               className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
               Concluir caso

@@ -275,7 +275,7 @@ export async function getSubmission(organizationId: string, id: string, scope?: 
  * enviar; se o template mudou nesse meio tempo, o erro aparece aqui,
  * e o app mantém o item na fila para o usuário corrigir).
  */
-export type SubmissionLink = { caseId: string; stageId: string };
+export type SubmissionLink = { taskId: string; stageId: string };
 
 /**
  * Valida e grava um envio dentro de uma transação. O workflow chama esta
@@ -311,7 +311,7 @@ export async function createSubmissionInTx(
       submittedById,
       answers: input.answers as never,
       clientSubmittedAt: input.clientSubmittedAt ? new Date(input.clientSubmittedAt) : null,
-      caseId: link?.caseId ?? null,
+      taskId: link?.taskId ?? null,
       stageId: link?.stageId ?? null,
     },
   });
@@ -335,9 +335,9 @@ export async function listTemplateSummaries(organizationId: string, templateIds:
 }
 
 /** Envios de um caso de workflow, em ordem cronológica. */
-export async function listCaseSubmissions(organizationId: string, caseId: string) {
+export async function listCaseSubmissions(organizationId: string, taskId: string) {
   return db.formSubmission.findMany({
-    where: { organizationId, caseId },
+    where: { organizationId, taskId },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,

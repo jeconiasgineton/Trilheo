@@ -10,13 +10,13 @@ import { dispatchAfterMutation } from "@/lib/modules/webhook/service";
 
 export const dynamic = "force-dynamic";
 
-/** Lista as tarefas de uma lista: GET /api/v1/tasks?listId=... (escopo READ ou WRITE). */
+/** Lista as tarefas de uma lista: GET /api/v1/tasks?workflowId=... (escopo READ ou WRITE). */
 export async function GET(request: Request) {
   try {
     const auth = await authenticateApiKey(parseBearerToken(request.headers.get("authorization")), "GET");
-    const listId = new URL(request.url).searchParams.get("listId");
-    if (!listId) throw new ApiError("Informe listId na consulta.", "VALIDATION");
-    const data = await listTasksForApi(auth.organizationId, listId);
+    const workflowId = new URL(request.url).searchParams.get("workflowId");
+    if (!workflowId) throw new ApiError("Informe workflowId na consulta.", "VALIDATION");
+    const data = await listTasksForApi(auth.organizationId, workflowId);
     return NextResponse.json({ data });
   } catch (err) {
     return apiErrorResponse(err);

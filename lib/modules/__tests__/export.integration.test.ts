@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { createOrganizationWithOwner } from "@/lib/modules/auth/service";
 import { exportCsv } from "@/lib/modules/export";
 import { can } from "@/lib/modules/permissions";
-import { createWorkspace, createSpace, createFolder, createList } from "@/lib/modules/workspace/service";
+import { createWorkspace, createSpace, createFolder, createWorkflowInFolder } from "@/lib/modules/workspace/service";
 import { createTask } from "@/lib/modules/task/service";
 
 /** Exportação segue as mesmas regras de organização das telas e não vaza entre tenants. */
@@ -29,10 +29,10 @@ describe("Exportação CSV", () => {
     const ws = await createWorkspace(orgA.organization.id, { name: "WS" });
     const space = await createSpace(orgA.organization.id, { workspaceId: ws.id, name: "Sp" });
     const folder = await createFolder(orgA.organization.id, { spaceId: space.id, name: "F" });
-    const list = await createList(orgA.organization.id, { folderId: folder.id, name: "L" });
+    const list = await createWorkflowInFolder(orgA.organization.id, { folderId: folder.id, name: "L" });
     listA = list.id;
-    const parent = await createTask(orgA.organization.id, { listId: listA, title: "=pai perigosa" });
-    await createTask(orgA.organization.id, { listId: listA, title: "Subtarefa; com ponto e vírgula", parentTaskId: parent.id });
+    const parent = await createTask(orgA.organization.id, { workflowId: listA, title: "=pai perigosa" });
+    await createTask(orgA.organization.id, { workflowId: listA, title: "Subtarefa; com ponto e vírgula", parentTaskId: parent.id });
   });
 
   afterAll(async () => {

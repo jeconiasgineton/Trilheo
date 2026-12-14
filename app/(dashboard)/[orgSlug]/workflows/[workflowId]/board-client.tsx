@@ -116,7 +116,7 @@ export function BoardClient({
   stages: StageView[];
   completedCount: number;
   canSubmit: boolean;
-  notifications: { id: string; message: string; createdAt: Date; caseId: string; identifier: string | null; read: boolean }[];
+  notifications: { id: string; message: string; createdAt: Date; taskId: string; identifier: string | null; read: boolean }[];
   unreadCount: number;
 }) {
   const router = useRouter();
@@ -161,9 +161,9 @@ export function BoardClient({
   const [moveError, setMoveError] = useState<string | null>(null);
 
   /** O servidor aplica as regras da etapa (ordem, pendências de formulário); a tela só mostra o motivo. */
-  async function moveCase(caseId: string, targetStageId: string) {
+  async function moveCase(taskId: string, targetStageId: string) {
     setMoveError(null);
-    const result = (await moveCaseAction({ caseId, targetStageId })) as { ok: boolean; error?: string };
+    const result = (await moveCaseAction({ taskId, targetStageId })) as { ok: boolean; error?: string };
     if (!result.ok) {
       setMoveError(result.error ?? "Não foi possível mover o caso.");
       return;
@@ -270,7 +270,7 @@ export function BoardClient({
             {notifications.map((n) => (
               <li key={n.id} className={n.read ? "text-muted-foreground" : "font-medium"}>
                 {!n.read && <span aria-label="não lido" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle" />}
-                <Link href={`/${orgSlug}/workflows/${workflowId}/cases/${n.caseId}`} className="hover:underline">
+                <Link href={`/${orgSlug}/workflows/${workflowId}/cases/${n.taskId}`} className="hover:underline">
                   {n.message}
                 </Link>
                 <span className="ml-2 text-muted-foreground">{new Date(n.createdAt).toLocaleString("pt-BR")}</span>

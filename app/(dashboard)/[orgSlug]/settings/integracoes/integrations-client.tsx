@@ -127,7 +127,7 @@ export function IntegrationsClient({
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Chaves de API</h2>
         <p className="text-sm text-muted-foreground">
-          Envie a chave no cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>. Endpoints: <code>GET /api/v1/tasks?listId=…</code>, <code>POST /api/v1/tasks</code> e <code>GET /api/v1/business-cases</code>. Limite de 60 requisições por minuto por chave.
+          Envie a chave no cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>. Endpoints: <code>GET /api/v1/tasks?workflowId=…</code>, <code>POST /api/v1/tasks</code> e <code>GET /api/v1/business-cases</code>. Limite de 60 requisições por minuto por chave.
         </p>
 
         {newKey && (

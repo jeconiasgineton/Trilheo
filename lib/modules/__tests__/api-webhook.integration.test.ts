@@ -72,12 +72,12 @@ describe("API pública e webhooks (integração)", () => {
     const wsA = await workspace.createWorkspace(oa(), { name: "WS" });
     const spA = await workspace.createSpace(oa(), { workspaceId: wsA.id, name: "Sp" });
     folderA = (await workspace.createFolder(oa(), { spaceId: spA.id, name: "F" })).id;
-    listA = (await workspace.createList(oa(), { folderId: folderA, name: "Lista A" })).id;
+    listA = (await workspace.createWorkflowInFolder(oa(), { folderId: folderA, name: "Lista A" })).id;
 
     const wsB = await workspace.createWorkspace(ob(), { name: "WS" });
     const spB = await workspace.createSpace(ob(), { workspaceId: wsB.id, name: "Sp" });
     const folderB = (await workspace.createFolder(ob(), { spaceId: spB.id, name: "F" })).id;
-    listB = (await workspace.createList(ob(), { folderId: folderB, name: "Lista B" })).id;
+    listB = (await workspace.createWorkflowInFolder(ob(), { folderId: folderB, name: "Lista B" })).id;
 
     const pipeline = await innovation.createPipeline(oa(), { name: "Pipe" });
     boardA = (await innovation.createBoard(oa(), { name: "Board A", pipelineId: pipeline.id })).id;
@@ -138,7 +138,7 @@ describe("API pública e webhooks (integração)", () => {
 
     it("criação pela API valida o corpo e cria na lista certa", async () => {
       await expect(createTaskForApi(oa(), { title: "" })).rejects.toBeInstanceOf(ApiError);
-      const task = await createTaskForApi(oa(), { listId: listA, title: "Criada pela API" });
+      const task = await createTaskForApi(oa(), { workflowId: listA, title: "Criada pela API" });
       expect(task.organizationId).toBe(oa());
       const listed = await listTasksForApi(oa(), listA);
       expect(listed.map((t) => t.title)).toContain("Criada pela API");
@@ -192,7 +192,7 @@ describe("API pública e webhooks (integração)", () => {
         events: ["task.created"],
       });
 
-      const task = await createTask(oa(), { listId: listA, title: "Evento assinado" });
+      const task = await createTask(oa(), { workflowId: listA, title: "Evento assinado" });
 
       const { calls, impl } = fakeFetch(200);
       const result = await dispatchPendingDeliveries({ organizationId: oa(), fetchImpl: impl });
@@ -222,7 +222,7 @@ describe("API pública e webhooks (integração)", () => {
       });
       await setWebhookEndpointActive(oa(), paused.id, false);
 
-      const task = await createTask(oa(), { listId: listA, title: "Para concluir" });
+      const task = await createTask(oa(), { workflowId: listA, title: "Para concluir" });
       await updateTask(oa(), task.id, { id: task.id, status: "done" }, approverA);
 
       const pending = await db.webhookDelivery.findMany({
@@ -234,7 +234,7 @@ describe("API pública e webhooks (integração)", () => {
         url: `https://concluida-${suffix}.exemplo.com/hook`,
         events: ["task.completed"],
       });
-      const task2 = await createTask(oa(), { listId: listA, title: "Concluir de novo" });
+      const task2 = await createTask(oa(), { workflowId: listA, title: "Concluir de novo" });
       await updateTask(oa(), task2.id, { id: task2.id, status: "done" }, approverA);
       const delivery = await db.webhookDelivery.findFirst({
         where: { endpointId: active.id, event: "task.completed" },
@@ -248,7 +248,7 @@ describe("API pública e webhooks (integração)", () => {
         url: `https://falha-${suffix}.exemplo.com/hook`,
         events: ["task.created"],
       });
-      await createTask(oa(), { listId: listA, title: "Vai falhar" });
+      await createTask(oa(), { workflowId: listA, title: "Vai falhar" });
 
       const serverError = fakeFetch(500);
       await dispatchPendingDeliveries({ organizationId: oa(), fetchImpl: serverError.impl });
@@ -283,7 +283,7 @@ describe("API pública e webhooks (integração)", () => {
         url: `https://reenvio-${suffix}.exemplo.com/hook`,
         events: ["task.created"],
       });
-      await createTask(oa(), { listId: listA, title: "Entrega OK" });
+      await createTask(oa(), { workflowId: listA, title: "Entrega OK" });
       await dispatchPendingDeliveries({ organizationId: oa(), fetchImpl: fakeFetch(200).impl });
       const delivered = await db.webhookDelivery.findFirstOrThrow({
         where: { endpointId: ok.id },

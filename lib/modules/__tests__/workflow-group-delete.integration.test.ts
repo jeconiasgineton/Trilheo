@@ -4,6 +4,13 @@ import { createOrganizationWithOwner } from "@/lib/modules/auth/service";
 import * as access from "@/lib/modules/access/service";
 import * as wf from "@/lib/modules/workflow/service";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /** Excluir grupo usado por uma regra de aviso é bloqueado; sem a regra, a exclusão segue. */
 describe("Grupos: exclusão com regras de aviso", () => {
   const suffix = Date.now();
@@ -29,7 +36,7 @@ describe("Grupos: exclusão com regras de aviso", () => {
     const orgId = org.organization.id;
     const area = await access.createArea(orgId, { name: `Área ${suffix}` });
     const group = await access.createGroup(orgId, { name: `Portaria ${suffix}`, areaId: area.id });
-    const w = await wf.createWorkflow(orgId, gestor, {
+    const w = await createEmptyWorkflow(orgId, gestor, {
       name: `Fluxo ${suffix}`,
       identifierUnique: false,
       allowBackward: false,

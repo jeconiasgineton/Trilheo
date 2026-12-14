@@ -93,16 +93,16 @@ describe("Business Case (Fase 5)", () => {
     expect(gestorApproved.status).toBe("PENDING_ADMIN");
     expect(gestorApproved.gestorApprovedById).toBe(org.user.id);
 
-    const { businessCase: adminApproved, list } = await bc.approveAsAdmin(org.organization.id, created.id, org.user.id, {
+    const { businessCase: adminApproved, workflow } = await bc.approveAsAdmin(org.organization.id, created.id, org.user.id, {
       id: created.id,
       targetFolderId: folderId,
       comment: "Aprovado",
     });
     expect(adminApproved.status).toBe("APPROVED");
-    expect(adminApproved.generatedListId).toBe(list.id);
-    expect(list.name).toBe("Projeto: BC completo"); // fallback: sem projectListName -> "Projeto: <título>"
+    expect(adminApproved.generatedWorkflowId).toBe(workflow.id);
+    expect(workflow.name).toBe("Projeto: BC completo"); // fallback: sem projectListName -> "Projeto: <título>"
 
-    const listInDb = await db.list.findUniqueOrThrow({ where: { id: list.id } });
+    const listInDb = await db.workflow.findUniqueOrThrow({ where: { id: workflow.id } });
     expect(listInDb.folderId).toBe(folderId);
     expect(listInDb.organizationId).toBe(org.organization.id);
   });
@@ -118,11 +118,11 @@ describe("Business Case (Fase 5)", () => {
     });
     await bc.submitBusinessCase(org.organization.id, created.id);
     await bc.approveAsGestor(org.organization.id, created.id, org.user.id, { id: created.id });
-    const { list } = await bc.approveAsAdmin(org.organization.id, created.id, org.user.id, {
+    const { workflow } = await bc.approveAsAdmin(org.organization.id, created.id, org.user.id, {
       id: created.id,
       targetFolderId: folderId,
     });
-    expect(list.name).toBe("Projeto: Sem nome customizado");
+    expect(workflow.name).toBe("Projeto: Sem nome customizado");
   });
 
   it("rejeita aprovação fora de ordem (Admin não pode aprovar sem passar pelo Gestor)", async () => {
@@ -155,7 +155,7 @@ describe("Business Case (Fase 5)", () => {
       reason: "ROI negativo",
     });
     expect(rejected.status).toBe("REJECTED");
-    expect(rejected.generatedListId).toBeNull();
+    expect(rejected.generatedWorkflowId).toBeNull();
     expect(rejected.rejectionReason).toBe("ROI negativo");
   });
 

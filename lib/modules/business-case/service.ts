@@ -1,5 +1,5 @@
-import { createTaskPipelineForList } from "@/lib/modules/phase/service";
 import { db } from "@/lib/db";
+import { insertWorkflow } from "@/lib/modules/workflow/service";
 import { computeFinancials } from "./constants";
 import { recordActivity } from "../activity/service";
 import { enqueueWebhookEvent } from "@/lib/modules/webhook/service";
@@ -64,7 +64,7 @@ const APPROVAL_SELECT = {
   rejectedAt: true,
   rejectionReason: true,
   rejectedBy: { select: { id: true, name: true, email: true } },
-  generatedListId: true,
+  generatedWorkflowId: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -269,7 +269,7 @@ export async function approveAsGestor(
  * Aprovação final — a única transição que gera o "Projeto"
  * automaticamente: cria uma List nova dentro da Folder escolhida
  * (reaproveita a hierarquia existente, não cria uma entidade Project
- * paralela — ver CONTEXTO.MD) e vincula via `generatedListId`.
+ * paralela — ver CONTEXTO.MD) e vincula via `generatedWorkflowId`.
  */
 export async function approveAsAdmin(
   organizationId: string,
@@ -288,22 +288,15 @@ export async function approveAsAdmin(
   await assertFolderInOrg(organizationId, input.targetFolderId);
 
   const listName = input.projectListName?.trim() || `Projeto: ${existing.title}`;
-  const last = await db.list.findFirst({
-    where: { folderId: input.targetFolderId },
-    orderBy: { order: "desc" },
-    select: { order: true },
-  });
-
   return db.$transaction(async (tx) => {
-    const list = await tx.list.create({
-      data: {
-        organizationId,
-        folderId: input.targetFolderId,
-        name: listName,
-        order: (last?.order ?? -1) + 1,
-      },
+    const workflow = await insertWorkflow(tx, organizationId, {
+      folderId: input.targetFolderId,
+      name: listName,
+      identifierUnique: false,
+      allowBackward: false,
+      allowSkipStages: false,
+      allowReopen: false,
     });
-    await createTaskPipelineForList(tx, organizationId, list.id, list.name);
     // Lê de volta pelo mesmo `tx` (não pelo `db` de fora — a
     // transação ainda não commitou, então uma leitura por outra
     // conexão veria o status antigo). Bug real pego pelo teste de
@@ -315,7 +308,7 @@ export async function approveAsAdmin(
         adminApprovedById: approverId,
         adminApprovedAt: new Date(),
         adminComment: input.comment ?? null,
-        generatedListId: list.id,
+        generatedWorkflowId: workflow.id,
       },
       select: APPROVAL_SELECT,
     });
@@ -325,13 +318,13 @@ export async function approveAsAdmin(
       entityId: id,
       actorId: approverId,
       action: "APPROVED_ADMIN",
-      payload: { comment: input.comment ?? null, listId: list.id },
+      payload: { comment: input.comment ?? null, workflowId: workflow.id },
     });
     await enqueueWebhookEvent(tx, organizationId, "business_case.approved", {
       businessCaseId: id,
-      listId: list.id,
+      workflowId: workflow.id,
     });
-    return { businessCase, list };
+    return { businessCase, workflow };
   });
 }
 

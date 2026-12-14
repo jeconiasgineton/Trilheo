@@ -68,8 +68,8 @@ function queueLabel(item: QueuedSubmission): string {
  * workflow. Sem rede, entra na mesma fila offline dos formulários avulsos.
  */
 export type CaseMode =
-  | { kind: "start"; workflowId: string; backHref: string; onStarted: (caseId: string) => void }
-  | { kind: "stage"; caseId: string; backHref: string; onSubmitted: () => void };
+  | { kind: "start"; workflowId: string; backHref: string; onStarted: (taskId: string) => void }
+  | { kind: "stage"; taskId: string; backHref: string; onSubmitted: () => void };
 
 export function FillFormClient({
   orgSlug,
@@ -146,7 +146,7 @@ export function FillFormClient({
 
   async function saveOffline(
     payload: { answers: Record<string, unknown>; clientSubmittedAt: string },
-    target: Partial<Pick<NewQueuedSubmission, "kind" | "caseId" | "workflowId">> = {},
+    target: Partial<Pick<NewQueuedSubmission, "kind" | "taskId" | "workflowId">> = {},
   ) {
     try {
       await enqueueSubmission({
@@ -230,7 +230,7 @@ export function FillFormClient({
       const target =
         caseMode.kind === "start"
           ? { kind: "caseStart" as const, workflowId: caseMode.workflowId }
-          : { kind: "caseStage" as const, caseId: caseMode.caseId };
+          : { kind: "caseStage" as const, taskId: caseMode.taskId };
       const queuedMessage =
         caseMode.kind === "start"
           ? "Sem conexão — o caso será criado quando a rede voltar."
@@ -260,7 +260,7 @@ export function FillFormClient({
           return;
         }
         const result = await submitCaseFormAction({
-          caseId: caseMode.caseId,
+          taskId: caseMode.taskId,
           templateId: template.id,
           answers,
           clientSubmittedAt,

@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   createFolderAction,
-  createListAction,
+  createWorkflowInFolderAction,
   reorderFoldersAction,
-  reorderListsAction,
+  reorderWorkflowsAction,
 } from "@/lib/modules/workspace/actions";
 
 type ListSummary = { id: string; name: string; order: number };
@@ -56,7 +56,7 @@ export function SpaceDetailClient({
     if (next < 0 || next >= folder.lists.length) return;
     const ids = folder.lists.map((l) => l.id);
     [ids[index], ids[next]] = [ids[next], ids[index]];
-    reorderListsAction({ parentId: folder.id, orderedIds: ids }).then(report);
+    reorderWorkflowsAction({ parentId: folder.id, orderedIds: ids }).then(report);
   }
 
   return (
@@ -145,7 +145,7 @@ export function SpaceDetailClient({
                 placeholder="Nome da lista"
                 label="Adicionar lista"
                 onCreate={async (name) =>
-                  report(await createListAction({ folderId: folder.id, name }))
+                  report(await createWorkflowInFolderAction({ folderId: folder.id, name }))
                 }
               />
             )}

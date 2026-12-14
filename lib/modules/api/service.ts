@@ -116,14 +116,14 @@ async function consumeRateLimit(keyId: string, now: Date): Promise<void> {
   }
 }
 
-export async function listTasksForApi(organizationId: string, listId: string) {
-  const list = await db.list.findFirst({
-    where: { id: listId, organizationId },
+export async function listTasksForApi(organizationId: string, workflowId: string) {
+  const list = await db.workflow.findFirst({
+    where: { id: workflowId, organizationId },
     select: { id: true },
   });
   if (!list) throw new ApiError("Lista não encontrada.", "NOT_FOUND");
   return db.task.findMany({
-    where: { organizationId, listId },
+    where: { organizationId, workflowId },
     orderBy: { order: "asc" },
     take: 500,
     select: {

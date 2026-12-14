@@ -79,9 +79,9 @@ export async function getBoardAction(workflowId: string) {
   );
 }
 
-export async function describeCaseAction(caseId: string) {
+export async function describeCaseAction(taskId: string) {
   return withSession(({ organizationId, role, userId }) =>
-    service.describeCase(organizationId, { userId, role }, caseId),
+    service.describeCase(organizationId, { userId, role }, taskId),
   );
 }
 
@@ -175,7 +175,7 @@ export async function moveCaseAction(formData: unknown) {
   const p = parse(moveCaseSchema, formData);
   if (!p.ok) return { ok: false as const, error: p.error };
   return withSession(({ organizationId, role, userId }) =>
-    service.moveCase(organizationId, { userId, role }, p.value.caseId, p.value.targetStageId),
+    service.moveCase(organizationId, { userId, role }, p.value.taskId, p.value.targetStageId),
   );
 }
 
@@ -183,7 +183,7 @@ export async function completeCaseAction(formData: unknown) {
   const p = parse(completeCaseSchema, formData);
   if (!p.ok) return { ok: false as const, error: p.error };
   return withSession(({ organizationId, role, userId }) =>
-    service.completeCase(organizationId, { userId, role }, p.value.caseId),
+    service.completeCase(organizationId, { userId, role }, p.value.taskId),
   );
 }
 

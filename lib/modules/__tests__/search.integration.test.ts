@@ -44,8 +44,8 @@ describe("Busca global (integração)", () => {
     const wsA = await workspace.createWorkspace(oa, { name: "WS" });
     const spA = await workspace.createSpace(oa, { workspaceId: wsA.id, name: "Sp" });
     const fdA = await workspace.createFolder(oa, { spaceId: spA.id, name: "F" });
-    const listA = await workspace.createList(oa, { folderId: fdA.id, name: "Lista alfa" });
-    taskAId = (await createTask(oa, { listId: listA.id, title: "Relatório alfa trimestral" })).id;
+    const listA = await workspace.createWorkflowInFolder(oa, { folderId: fdA.id, name: "Lista alfa" });
+    taskAId = (await createTask(oa, { workflowId: listA.id, title: "Relatório alfa trimestral" })).id;
 
     const pipeline = await innovation.createPipeline(oa, { name: "P" });
     const boardA = await innovation.createBoard(oa, { name: "Board busca", pipelineId: pipeline.id });
@@ -62,11 +62,11 @@ describe("Busca global (integração)", () => {
     bcAId = caseA.id;
 
     // Encerramento: lista própria ligada ao business case.
-    const listRetro = await workspace.createList(oa, { folderId: fdA.id, name: "Retro alfa" });
+    const listRetro = await workspace.createWorkflowInFolder(oa, { folderId: fdA.id, name: "Retro alfa" });
     await db.projectRetrospective.create({
       data: {
         organizationId: oa,
-        listId: listRetro.id,
+        workflowId: listRetro.id,
         businessCaseId: bcAId,
         outcome: "PARCIAL",
         whatWorked: "Checklist de entrega",
@@ -79,8 +79,8 @@ describe("Busca global (integração)", () => {
     const wsB = await workspace.createWorkspace(ob, { name: "WS B" });
     const spB = await workspace.createSpace(ob, { workspaceId: wsB.id, name: "Sp B" });
     const fdB = await workspace.createFolder(ob, { spaceId: spB.id, name: "F B" });
-    const listB = await workspace.createList(ob, { folderId: fdB.id, name: "Lista B" });
-    taskBId = (await createTask(ob, { listId: listB.id, title: "Relatório alfa da outra empresa" })).id;
+    const listB = await workspace.createWorkflowInFolder(ob, { folderId: fdB.id, name: "Lista B" });
+    taskBId = (await createTask(ob, { workflowId: listB.id, title: "Relatório alfa da outra empresa" })).id;
   }, 60000);
 
   afterAll(async () => {

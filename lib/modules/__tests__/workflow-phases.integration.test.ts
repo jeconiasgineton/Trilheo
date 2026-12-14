@@ -3,6 +3,13 @@ import { db } from "@/lib/db";
 import { createOrganizationWithOwner } from "@/lib/modules/auth/service";
 import * as wf from "@/lib/modules/workflow/service";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /**
  * F5: etapas de workflow são fases (PipelinePhase) do pipeline WORKFLOW de mesmo id.
  * Fases de outros tipos (tarefas) não podem ser tratadas como etapas de workflow.
@@ -33,7 +40,7 @@ describe("Workflows usam PipelinePhase (integração)", () => {
     });
     viewerA.userId = orgA.user.id;
 
-    const row = await wf.createWorkflow(oa(), viewerA, {
+    const row = await createEmptyWorkflow(oa(), viewerA, {
       name: "Fluxo",
       identifierUnique: false,
       allowBackward: false,

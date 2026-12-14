@@ -8,7 +8,7 @@ describe("describeActivity", () => {
       action: "APPROVED_ADMIN",
       actorName: "Ana Souza",
       actorId: "u1",
-      payload: { listId: "l1" },
+      payload: { workflowId: "l1" },
     });
     expect(text).toBe("Ana Souza aprovou como admin e gerou o projeto");
   });

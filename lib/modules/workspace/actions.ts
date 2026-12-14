@@ -7,12 +7,12 @@ import * as service from "./service";
 import { WorkspaceError } from "./service";
 import {
   createFolderSchema,
-  createListSchema,
+  createWorkflowInFolderSchema,
   createSpaceSchema,
   createWorkspaceSchema,
   reorderSchema,
   updateFolderSchema,
-  updateListSchema,
+  updateWorkflowInSpaceSchema,
   updateSpaceSchema,
   updateWorkspaceSchema,
 } from "./schemas";
@@ -169,32 +169,32 @@ export async function reorderFoldersAction(formData: unknown) {
 
 // ── List ───────────────────────────────────────────────────────────
 
-export async function createListAction(formData: unknown) {
-  const parsed = createListSchema.safeParse(formData);
+export async function createWorkflowInFolderAction(formData: unknown) {
+  const parsed = createWorkflowInFolderSchema.safeParse(formData);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
   return withSession(({ organizationId, role }) => {
     assertCan(role, "list:create");
-    return service.createList(organizationId, parsed.data);
+    return service.createWorkflowInFolder(organizationId, parsed.data);
   });
 }
 
-export async function updateListAction(formData: unknown) {
-  const parsed = updateListSchema.safeParse(formData);
+export async function updateWorkflowInSpaceAction(formData: unknown) {
+  const parsed = updateWorkflowInSpaceSchema.safeParse(formData);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
   return withSession(({ organizationId, role }) => {
     assertCan(role, "list:update");
-    return service.updateList(organizationId, parsed.data.id, parsed.data);
+    return service.updateWorkflowInSpace(organizationId, parsed.data.id, parsed.data);
   });
 }
 
-export async function deleteListAction(id: string) {
+export async function deleteWorkflowInSpaceAction(id: string) {
   return withSession(({ organizationId, role }) => {
     assertCan(role, "list:delete");
-    return service.deleteList(organizationId, id);
+    return service.deleteWorkflowInSpace(organizationId, id);
   });
 }
 
@@ -205,16 +205,16 @@ export async function deleteListAction(id: string) {
  * ferramentas de Melhoria Contínua (client components), que não
  * podem chamar `service.ts` direto.
  */
-export async function listListsForPickerAction() {
+export async function listWorkflowsForPickerAction() {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     return { ok: false as const, error: "Sessão expirada. Faça login novamente." };
   }
-  const data = await service.listListsForPicker(session.user.organizationId);
+  const data = await service.listWorkflowsForPicker(session.user.organizationId);
   return { ok: true as const, data };
 }
 
-/** Mesma convenção de `listListsForPickerAction` — usada pela aprovação final de Business Case (Fase 5). */
+/** Mesma convenção de `listWorkflowsForPickerAction` — usada pela aprovação final de Business Case (Fase 5). */
 export async function listFoldersForPickerAction() {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
@@ -224,13 +224,13 @@ export async function listFoldersForPickerAction() {
   return { ok: true as const, data };
 }
 
-export async function reorderListsAction(formData: unknown) {
+export async function reorderWorkflowsAction(formData: unknown) {
   const parsed = reorderSchema.safeParse(formData);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
   return withSession(({ organizationId, role }) => {
     assertCan(role, "list:update");
-    return service.reorderLists(organizationId, parsed.data.parentId, parsed.data.orderedIds);
+    return service.reorderWorkflows(organizationId, parsed.data.parentId, parsed.data.orderedIds);
   });
 }

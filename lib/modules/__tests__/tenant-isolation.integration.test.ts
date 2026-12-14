@@ -38,7 +38,7 @@ describe("isolamento multi-tenant", () => {
   let aWorkspace: Awaited<ReturnType<typeof workspace.createWorkspace>>;
   let aSpace: Awaited<ReturnType<typeof workspace.createSpace>>;
   let aFolder: Awaited<ReturnType<typeof workspace.createFolder>>;
-  let aList: Awaited<ReturnType<typeof workspace.createList>>;
+  let aList: Awaited<ReturnType<typeof workspace.createWorkflowInFolder>>;
   let aTask: Awaited<ReturnType<typeof task.createTask>>;
   let aComment: Awaited<ReturnType<typeof comment.createComment>>;
   let aAttachment: Awaited<ReturnType<typeof attachment.createAttachment>>;
@@ -50,7 +50,7 @@ describe("isolamento multi-tenant", () => {
   let bWorkspace: Awaited<ReturnType<typeof workspace.createWorkspace>>;
   let bSpace: Awaited<ReturnType<typeof workspace.createSpace>>;
   let bFolder: Awaited<ReturnType<typeof workspace.createFolder>>;
-  let bList: Awaited<ReturnType<typeof workspace.createList>>;
+  let bList: Awaited<ReturnType<typeof workspace.createWorkflowInFolder>>;
   let bTask: Awaited<ReturnType<typeof task.createTask>>;
   let bComment: Awaited<ReturnType<typeof comment.createComment>>;
   let bAttachment: Awaited<ReturnType<typeof attachment.createAttachment>>;
@@ -88,12 +88,12 @@ describe("isolamento multi-tenant", () => {
       spaceId: aSpace.id,
       name: "Folder A",
     });
-    aList = await workspace.createList(orgA.organization.id, {
+    aList = await workspace.createWorkflowInFolder(orgA.organization.id, {
       folderId: aFolder.id,
       name: "List A",
     });
     aTask = await task.createTask(orgA.organization.id, {
-      listId: aList.id,
+      workflowId: aList.id,
       title: "Task A",
     });
     aComment = await comment.createComment(orgA.organization.id, orgA.user.id, {
@@ -136,12 +136,12 @@ describe("isolamento multi-tenant", () => {
       spaceId: bSpace.id,
       name: "Folder B",
     });
-    bList = await workspace.createList(orgB.organization.id, {
+    bList = await workspace.createWorkflowInFolder(orgB.organization.id, {
       folderId: bFolder.id,
       name: "List B",
     });
     bTask = await task.createTask(orgB.organization.id, {
-      listId: bList.id,
+      workflowId: bList.id,
       title: "Task B",
     });
     bComment = await comment.createComment(orgB.organization.id, orgB.user.id, {
@@ -214,7 +214,7 @@ describe("isolamento multi-tenant", () => {
       workspace.createFolder(orgA.organization.id, { spaceId: bSpace.id, name: "hack" }),
     ).rejects.toThrow(WorkspaceError);
     await expect(
-      workspace.createList(orgA.organization.id, { folderId: bFolder.id, name: "hack" }),
+      workspace.createWorkflowInFolder(orgA.organization.id, { folderId: bFolder.id, name: "hack" }),
     ).rejects.toThrow(WorkspaceError);
   });
 
@@ -226,7 +226,7 @@ describe("isolamento multi-tenant", () => {
       workspace.reorderFolders(orgA.organization.id, bSpace.id, [bFolder.id]),
     ).rejects.toThrow(WorkspaceError);
     await expect(
-      workspace.reorderLists(orgA.organization.id, bFolder.id, [bList.id]),
+      workspace.reorderWorkflows(orgA.organization.id, bFolder.id, [bList.id]),
     ).rejects.toThrow(WorkspaceError);
   });
 
@@ -247,14 +247,14 @@ describe("isolamento multi-tenant", () => {
 
   it("Org A não cria Task numa List da Org B (relationship isolation)", async () => {
     await expect(
-      task.createTask(orgA.organization.id, { listId: bList.id, title: "hack" }),
+      task.createTask(orgA.organization.id, { workflowId: bList.id, title: "hack" }),
     ).rejects.toThrow(TaskError);
   });
 
   it("Org A não atribui responsável de outra organização a uma Task", async () => {
     await expect(
       task.createTask(orgA.organization.id, {
-        listId: aList.id,
+        workflowId: aList.id,
         title: "task com assignee de outra org",
         assigneeId: orgB.user.id,
       }),

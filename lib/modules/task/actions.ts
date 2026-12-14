@@ -103,7 +103,7 @@ export async function reorderTasksAction(formData: unknown) {
   }
   return withSession(({ organizationId, role }) => {
     requirePermission(role, "task:reorder");
-    return service.reorderTasks(organizationId, parsed.data.listId, parsed.data.orderedIds);
+    return service.reorderTasks(organizationId, parsed.data.workflowId, parsed.data.orderedIds);
   });
 }
 
@@ -123,8 +123,8 @@ export async function getTaskDetailAction(id: string) {
 
 // ── Fase 4 (Projetos): dependências, Gantt, workload ─────────────────
 
-export async function getTasksForGanttAction(listId: string) {
-  return withSession(({ organizationId }) => service.listTasksForGantt(organizationId, listId));
+export async function getTasksForGanttAction(workflowId: string) {
+  return withSession(({ organizationId }) => service.listTasksForGantt(organizationId, workflowId));
 }
 
 export async function addDependencyAction(formData: unknown) {

@@ -1,4 +1,5 @@
 import { Prisma, type WorkflowAutomation } from "@prisma/client";
+import { DEFAULT_TASK_PHASES, statusForPhase } from "@/lib/modules/phase/task-phases";
 import { db } from "@/lib/db";
 import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
 import { assertAreaInOrg, getViewerGroups } from "@/lib/modules/access/service";
@@ -152,7 +153,7 @@ export async function getWorkflowConfig(organizationId: string, viewer: Viewer, 
           orderBy: { order: "asc" },
           select: { id: true, templateId: true, required: true, order: true },
         },
-        _count: { select: { cases: true, transitionsFrom: true, transitionsTo: true } },
+        _count: { select: { tasks: true, transitionsFrom: true, transitionsTo: true } },
       },
     }),
     db.workflowAutomation.findMany({
@@ -163,10 +164,10 @@ export async function getWorkflowConfig(organizationId: string, viewer: Viewer, 
   // Casos na etapa (itemCount) e motivo de bloqueio da exclusão, pela mesma regra de deleteStage.
   const stages = rows.map(({ _count, ...stage }) => ({
     ...stage,
-    itemCount: _count.cases,
+    itemCount: _count.tasks,
     blockedReason:
       stageDeleteBlockReason({
-        cases: _count.cases,
+        tasks: _count.tasks,
         transitions: _count.transitionsFrom + _count.transitionsTo,
         referencedByAutomation: automations.some((a) => automationReferencesStage(a, stage.id)),
         isLastStage: rows.length <= 1,
@@ -193,7 +194,7 @@ export async function getBoard(organizationId: string, viewer: Viewer, workflowI
         orderBy: { order: "asc" },
         select: { templateId: true, required: true, template: { select: { title: true } } },
       },
-      cases: {
+      tasks: {
         where: { completedAt: null },
         orderBy: { createdAt: "asc" },
         select: { id: true, identifier: true, createdAt: true, updatedAt: true, flagColor: true },
@@ -203,25 +204,25 @@ export async function getBoard(organizationId: string, viewer: Viewer, workflowI
   // Só mostra os formulários que este usuário consegue preencher.
   const visible = await visibleTemplateIds(organizationId, viewer);
   // Dias parado = desde a última movimentação (ou a criação, se nunca foi movido).
-  const caseIds = stages.flatMap((s) => s.cases.map((c) => c.id));
+  const caseIds = stages.flatMap((s) => s.tasks.map((c) => c.id));
   const lastMoves = caseIds.length
     ? await db.workflowCaseTransition.groupBy({
-        by: ["caseId"],
-        where: { organizationId, caseId: { in: caseIds } },
+        by: ["taskId"],
+        where: { organizationId, taskId: { in: caseIds } },
         _max: { createdAt: true },
       })
     : [];
-  const lastMoveOf = new Map(lastMoves.map((m) => [m.caseId, m._max.createdAt]));
+  const lastMoveOf = new Map(lastMoves.map((m) => [m.taskId, m._max.createdAt]));
   const now = Date.now();
   const stagesOut = stages.map((stage) => ({
     ...stage,
     forms: visible ? stage.forms.filter((f) => visible.includes(f.templateId)) : stage.forms,
-    cases: stage.cases.map((c) => ({
+    tasks: stage.tasks.map((c) => ({
       ...c,
       stalledDays: daysSince(lastMoveOf.get(c.id) ?? c.createdAt, now),
     })),
   }));
-  const completed = await db.workflowCase.count({
+  const completed = await db.task.count({
     where: { workflowId, organizationId, completedAt: { not: null } },
   });
   const scope = await notificationScope(organizationId, viewer, workflowId);
@@ -233,7 +234,7 @@ export async function getBoard(organizationId: string, viewer: Viewer, workflowI
       id: true,
       message: true,
       createdAt: true,
-      case: { select: { id: true, identifier: true } },
+      task: { select: { id: true, identifier: true } },
       reads: { where: { userId: viewer.userId }, select: { id: true } },
     },
   });
@@ -270,28 +271,77 @@ export async function markNotificationsRead(organizationId: string, viewer: View
   return { count: unread.length };
 }
 
+/** Pasta usada quando o workflow é criado sem pasta: a primeira da organização, ou uma nova "Geral". */
+export async function defaultFolderId(organizationId: string): Promise<string> {
+  const existing = await db.folder.findFirst({
+    where: { organizationId },
+    orderBy: [{ space: { order: "asc" } }, { order: "asc" }, { createdAt: "asc" }],
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+  const workspace = await db.workspace.create({ data: { organizationId, name: "Geral" }, select: { id: true } });
+  const space = await db.space.create({
+    data: { organizationId, workspaceId: workspace.id, name: "Geral" },
+    select: { id: true },
+  });
+  const folder = await db.folder.create({
+    data: { organizationId, spaceId: space.id, name: "Workflows" },
+    select: { id: true },
+  });
+  return folder.id;
+}
+
 export async function createWorkflow(organizationId: string, viewer: Viewer, input: CreateWorkflowInput) {
   requireCan(viewer.role, "workflow:manage");
   if (input.areaId) await assertAreaInOrg(organizationId, input.areaId);
-  // Cada workflow tem um pipeline WORKFLOW de mesmo id; as etapas são as fases dele.
-  return db.$transaction(async (tx) => {
-    const workflow = await tx.workflow.create({
-      data: {
-        organizationId,
-        name: input.name,
-        description: input.description ?? null,
-        areaId: input.areaId ?? null,
-        identifierUnique: input.identifierUnique,
-        allowBackward: input.allowBackward,
-        allowSkipStages: input.allowSkipStages,
-        allowReopen: input.allowReopen,
-      },
-    });
-    await tx.pipeline.create({
-      data: { id: workflow.id, organizationId, kind: "WORKFLOW", name: workflow.name },
-    });
-    return workflow;
+  const folderId = input.folderId ?? (await defaultFolderId(organizationId));
+  const folder = await db.folder.findFirst({ where: { id: folderId, organizationId }, select: { id: true } });
+  if (!folder) notFound("Pasta");
+  return db.$transaction((tx) => insertWorkflow(tx, organizationId, { ...input, folderId }));
+}
+
+/**
+ * Cria o workflow no fim da pasta, com o pipeline WORKFLOW de mesmo id e as fases padrão
+ * (colunas do quadro). Usado pela criação comum e pela criação a partir do espaço.
+ */
+export async function insertWorkflow(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  input: CreateWorkflowInput & { folderId: string },
+) {
+  const last = await tx.workflow.findFirst({
+    where: { organizationId, folderId: input.folderId },
+    orderBy: { order: "desc" },
+    select: { order: true },
   });
+  const workflow = await tx.workflow.create({
+    data: {
+      organizationId,
+      folderId: input.folderId,
+      order: (last?.order ?? -1) + 1,
+      name: input.name,
+      description: input.description ?? null,
+      areaId: input.areaId ?? null,
+      identifierUnique: input.identifierUnique,
+      allowBackward: input.allowBackward,
+      allowSkipStages: input.allowSkipStages,
+      allowReopen: input.allowReopen,
+    },
+  });
+  await tx.pipeline.create({
+    data: { id: workflow.id, organizationId, kind: "WORKFLOW", name: workflow.name },
+  });
+  await tx.pipelinePhase.createMany({
+    data: DEFAULT_TASK_PHASES.map((phase, index) => ({
+      organizationId,
+      pipelineId: workflow.id,
+      name: phase.name,
+      order: index,
+      semantic: phase.semantic,
+      isFinal: phase.isFinal,
+    })),
+  });
+  return workflow;
 }
 
 /**
@@ -326,7 +376,7 @@ async function firstStage(workflowId: string, organizationId: string) {
   return db.pipelinePhase.findFirst({
     where: { pipelineId: workflowId, organizationId },
     orderBy: { order: "asc" },
-    select: { id: true, order: true },
+    select: { id: true, order: true, semantic: true },
   });
 }
 
@@ -338,7 +388,7 @@ export async function updateWorkflow(organizationId: string, viewer: Viewer, inp
   if (input.areaId) await assertAreaInOrg(organizationId, input.areaId);
 
   if (input.identifierFieldIds !== undefined) {
-    const casesCount = await db.workflowCase.count({ where: { workflowId: input.id, organizationId } });
+    const casesCount = await db.task.count({ where: { workflowId: input.id, organizationId } });
     if (casesCount > 0) {
       throw new WorkflowError(
         "Não é possível mudar a chave do caso porque este workflow já tem casos.",
@@ -374,7 +424,7 @@ export async function deleteWorkflow(organizationId: string, viewer: Viewer, wor
   requireCan(viewer.role, "workflow:manage");
   const workflow = await db.workflow.findFirst({ where: { id: workflowId, organizationId } });
   if (!workflow) notFound("Workflow");
-  const casesCount = await db.workflowCase.count({ where: { workflowId, organizationId } });
+  const casesCount = await db.task.count({ where: { workflowId, organizationId } });
   if (casesCount > 0) {
     throw new WorkflowError("Este workflow já tem casos. Desative-o em vez de excluir.", "HAS_CASES");
   }
@@ -439,12 +489,12 @@ export async function reorderStages(organizationId: string, viewer: Viewer, inpu
  * a exclusão no servidor e a tela de configuração.
  */
 export function stageDeleteBlockReason(input: {
-  cases: number;
+  tasks: number;
   transitions: number;
   referencedByAutomation: boolean;
   isLastStage: boolean;
 }): { reason: string; code: "HAS_CASES" | "INVALID" } | null {
-  if (input.cases > 0 || input.transitions > 0) {
+  if (input.tasks > 0 || input.transitions > 0) {
     return { reason: "Esta etapa já tem casos ou histórico. Não pode ser excluída.", code: "HAS_CASES" };
   }
   if (input.referencedByAutomation) {
@@ -472,7 +522,7 @@ async function findStageDeleteBlocker(
   stage: { id: string; pipelineId: string },
 ): Promise<{ reason: string; code: "HAS_CASES" | "INVALID"; casesHere: number } | null> {
   const [casesHere, transitions, stageCount, automations] = await Promise.all([
-    db.workflowCase.count({ where: { currentStageId: stage.id, organizationId } }),
+    db.task.count({ where: { phaseId: stage.id, organizationId } }),
     db.workflowCaseTransition.count({
       where: { organizationId, OR: [{ fromStageId: stage.id }, { toStageId: stage.id }] },
     }),
@@ -483,7 +533,7 @@ async function findStageDeleteBlocker(
     }),
   ]);
   const blocked = stageDeleteBlockReason({
-    cases: casesHere,
+    tasks: casesHere,
     transitions,
     referencedByAutomation: automations.some((a) => automationReferencesStage(a, stage.id)),
     isLastStage: stageCount <= 1,
@@ -615,11 +665,11 @@ type StageWithForms = {
 /** templateIds dos obrigatórios da etapa ainda pendentes desde a última entrada. */
 async function missingRequirementIds(
   organizationId: string,
-  caseId: string,
+  taskId: string,
   stage: StageWithForms,
   enteredAt: Date,
 ): Promise<string[]> {
-  const submissions = await listCaseSubmissions(organizationId, caseId);
+  const submissions = await listCaseSubmissions(organizationId, taskId);
   const since = submissions
     .filter((s) => s.stageId === stage.id && s.createdAt >= enteredAt)
     .map((s) => ({ templateId: s.templateId }));
@@ -635,16 +685,16 @@ function titlesFor(ids: string[], stage: StageWithForms): string[] {
 
 async function missingRequirements(
   organizationId: string,
-  caseId: string,
+  taskId: string,
   stage: StageWithForms,
   enteredAt: Date,
 ): Promise<string[]> {
-  return titlesFor(await missingRequirementIds(organizationId, caseId, stage, enteredAt), stage);
+  return titlesFor(await missingRequirementIds(organizationId, taskId, stage, enteredAt), stage);
 }
 
-async function loadCaseContext(organizationId: string, caseId: string) {
-  const row = await db.workflowCase.findFirst({
-    where: { id: caseId, organizationId },
+async function loadCaseContext(organizationId: string, taskId: string) {
+  const row = await db.task.findFirst({
+    where: { id: taskId, organizationId },
     include: {
       workflow: true,
       transitions: { orderBy: { createdAt: "asc" } },
@@ -675,7 +725,7 @@ export async function startCase(organizationId: string, viewer: Viewer, input: S
   const first = await db.pipelinePhase.findFirst({
     where: { pipelineId: workflow.id, organizationId },
     orderBy: { order: "asc" },
-    select: { id: true, forms: { select: { templateId: true } } },
+    select: { id: true, semantic: true, forms: { select: { templateId: true } } },
   });
   if (!first) throw new WorkflowError("Este workflow ainda não tem etapas.", "INVALID");
   if (!first.forms.some((f) => f.templateId === input.templateId)) {
@@ -697,7 +747,7 @@ export async function startCase(organizationId: string, viewer: Viewer, input: S
       if (workflow.identifierUnique && key) {
         // Serializa aberturas com a mesma chave neste workflow.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${workflow.id + "|" + key}))`;
-        const clash = await tx.workflowCase.findFirst({
+        const clash = await tx.task.findFirst({
           where: { workflowId: workflow.id, organizationId, identifier: key, completedAt: null },
           select: { id: true },
         });
@@ -706,11 +756,13 @@ export async function startCase(organizationId: string, viewer: Viewer, input: S
         }
       }
 
-      const caseRow = await tx.workflowCase.create({
+      const caseRow = await tx.task.create({
         data: {
           organizationId,
           workflowId: workflow.id,
-          currentStageId: first.id,
+          phaseId: first.id,
+          title: key ?? "Caso sem identificação",
+          status: statusForPhase(first.semantic),
           identifier: key,
           createdById: viewer.userId,
         },
@@ -720,7 +772,7 @@ export async function startCase(organizationId: string, viewer: Viewer, input: S
         organizationId,
         viewer.userId,
         { templateId: input.templateId, answers: input.answers, clientSubmittedAt: input.clientSubmittedAt },
-        { caseId: caseRow.id, stageId: first.id },
+        { taskId: caseRow.id, stageId: first.id },
       );
       // Entrada na primeira etapa + envio: uma rodada só (no máximo uma movimentação automática).
       const automations = [
@@ -738,14 +790,14 @@ export async function startCase(organizationId: string, viewer: Viewer, input: S
 
 export async function submitCaseForm(organizationId: string, viewer: Viewer, input: SubmitCaseFormInput) {
   requireCan(viewer.role, "form:submit");
-  const { row } = await loadCaseContext(organizationId, input.caseId);
+  const { row } = await loadCaseContext(organizationId, input.taskId);
   await loadVisibleWorkflow(organizationId, viewer, row.workflowId);
   if (row.completedAt) {
     throw new WorkflowError("Este caso já foi concluído. Reabra-o para preencher formulários.", "CASE_COMPLETED");
   }
 
   const stageForms = await db.workflowStageForm.findMany({
-    where: { stageId: row.currentStageId, organizationId },
+    where: { stageId: row.phaseId, organizationId },
     select: { templateId: true },
   });
   if (!stageForms.some((f) => f.templateId === input.templateId)) {
@@ -756,14 +808,14 @@ export async function submitCaseForm(organizationId: string, viewer: Viewer, inp
   try {
     return await db.$transaction(async (tx) => {
       // Revalida a etapa dentro da transação: o caso pode ter avançado enquanto o formulário era preenchido.
-      const current = await tx.workflowCase.findFirst({
+      const current = await tx.task.findFirst({
         where: { id: row.id, organizationId },
-        select: { currentStageId: true, completedAt: true },
+        select: { phaseId: true, completedAt: true },
       });
       if (!current || current.completedAt) {
         throw new WorkflowError("O caso mudou enquanto você preenchia. Atualize a tela.", "CONFLICT");
       }
-      if (current.currentStageId !== row.currentStageId) {
+      if (current.phaseId !== row.phaseId) {
         throw new WorkflowError("O caso mudou de etapa enquanto você preenchia. Atualize a tela.", "CONFLICT");
       }
       const submission = await createSubmissionInTx(
@@ -771,13 +823,13 @@ export async function submitCaseForm(organizationId: string, viewer: Viewer, inp
         organizationId,
         viewer.userId,
         { templateId: input.templateId, answers: input.answers, clientSubmittedAt: input.clientSubmittedAt },
-        { caseId: row.id, stageId: row.currentStageId },
+        { taskId: row.id, stageId: row.phaseId },
       );
       const automations = await collectFieldAutomations(
         tx,
         organizationId,
         row.workflowId,
-        row.currentStageId,
+        row.phaseId,
         submission,
       );
       await runRound(tx, organizationId, automations, row.id, `envio:${submission.id}`);
@@ -794,8 +846,8 @@ export async function submitCaseForm(organizationId: string, viewer: Viewer, inp
  * bloqueio de formulários obrigatórios e a permissão de cada tipo de
  * movimentação.
  */
-export async function moveCase(organizationId: string, viewer: Viewer, caseId: string, targetStageId: string) {
-  const { row, stages } = await loadCaseContext(organizationId, caseId);
+export async function moveCase(organizationId: string, viewer: Viewer, taskId: string, targetStageId: string) {
+  const { row, stages } = await loadCaseContext(organizationId, taskId);
   await loadVisibleWorkflow(organizationId, viewer, row.workflowId);
 
   const rules: MoveRules = {
@@ -805,7 +857,7 @@ export async function moveCase(organizationId: string, viewer: Viewer, caseId: s
   };
   const plan = planMove({
     stageIds: stages.map((s) => s.id),
-    currentStageId: row.currentStageId,
+    phaseId: row.phaseId,
     targetStageId,
     completed: row.completedAt !== null,
     rules,
@@ -828,18 +880,18 @@ export async function moveCase(organizationId: string, viewer: Viewer, caseId: s
   }
 
   return db.$transaction(async (tx) => {
-    const updated = await tx.workflowCase.update({
+    const updated = await tx.task.update({
       where: { id: row.id },
       data: {
-        currentStageId: targetStageId,
+        phaseId: targetStageId,
         completedAt: plan.kind === "reopen" ? null : row.completedAt,
       },
     });
     await tx.workflowCaseTransition.create({
       data: {
         organizationId,
-        caseId: row.id,
-        fromStageId: row.currentStageId,
+        taskId: row.id,
+        fromStageId: row.phaseId,
         toStageId: targetStageId,
         skipped: plan.skipped,
         reopened: plan.reopened,
@@ -856,13 +908,13 @@ export async function moveCase(organizationId: string, viewer: Viewer, caseId: s
  * Conclui o caso na última etapa. A conclusão fica no histórico com origem
  * e destino iguais e `reopened = false`.
  */
-export async function completeCase(organizationId: string, viewer: Viewer, caseId: string) {
+export async function completeCase(organizationId: string, viewer: Viewer, taskId: string) {
   requireCan(viewer.role, "case:advance");
-  const { row, stages } = await loadCaseContext(organizationId, caseId);
+  const { row, stages } = await loadCaseContext(organizationId, taskId);
   await loadVisibleWorkflow(organizationId, viewer, row.workflowId);
   if (row.completedAt) throw new WorkflowError("Este caso já foi concluído.", "CASE_COMPLETED");
   const last = stages[stages.length - 1];
-  if (!last || last.id !== row.currentStageId) {
+  if (!last || last.id !== row.phaseId) {
     throw new WorkflowError("Só é possível concluir o caso na última etapa.", "NOT_LAST_STAGE");
   }
   const enteredAt = enteredAtFor(row.transitions, last.id, row.createdAt);
@@ -872,14 +924,14 @@ export async function completeCase(organizationId: string, viewer: Viewer, caseI
   }
   const now = new Date();
   return db.$transaction(async (tx) => {
-    const updated = await tx.workflowCase.update({
+    const updated = await tx.task.update({
       where: { id: row.id },
       data: { completedAt: now },
     });
     await tx.workflowCaseTransition.create({
       data: {
         organizationId,
-        caseId: row.id,
+        taskId: row.id,
         fromStageId: last.id,
         toStageId: last.id,
         actorId: viewer.userId,
@@ -893,12 +945,12 @@ export async function completeCase(organizationId: string, viewer: Viewer, caseI
  * Visão completa do caso para a tela: progresso por etapa, envios,
  * histórico e as movimentações possíveis para o usuário atual.
  */
-export async function describeCase(organizationId: string, viewer: Viewer, caseId: string) {
-  const { row, stages } = await loadCaseContext(organizationId, caseId);
+export async function describeCase(organizationId: string, viewer: Viewer, taskId: string) {
+  const { row, stages } = await loadCaseContext(organizationId, taskId);
   await loadVisibleWorkflow(organizationId, viewer, row.workflowId);
 
-  const submissions = await listCaseSubmissions(organizationId, caseId);
-  const currentIndex = stages.findIndex((s) => s.id === row.currentStageId);
+  const submissions = await listCaseSubmissions(organizationId, taskId);
+  const currentIndex = stages.findIndex((s) => s.id === row.phaseId);
 
   const stageViews = await Promise.all(
     stages.map(async (stage, index) => {
@@ -911,7 +963,7 @@ export async function describeCase(organizationId: string, viewer: Viewer, caseI
         id: stage.id,
         name: stage.name,
         order: stage.order,
-        status: stage.id === row.currentStageId ? ("current" as const) : visited ? ("visited" as const) : ("pending" as const),
+        status: stage.id === row.phaseId ? ("current" as const) : visited ? ("visited" as const) : ("pending" as const),
         forms: stage.forms.map((f) => ({
           templateId: f.templateId,
           title: f.template.title,
@@ -923,15 +975,15 @@ export async function describeCase(organizationId: string, viewer: Viewer, caseI
     }),
   );
 
-  const current = stageViews.find((s) => s.id === row.currentStageId);
+  const current = stageViews.find((s) => s.id === row.phaseId);
   const canGoNext = !row.completedAt && current?.missing.length === 0;
   const isLast = currentIndex === stages.length - 1;
   const moves = [];
   for (const target of stages) {
-    if (target.id === row.currentStageId) continue;
+    if (target.id === row.phaseId) continue;
     const plan = planMove({
       stageIds: stages.map((s) => s.id),
-      currentStageId: row.currentStageId,
+      phaseId: row.phaseId,
       targetStageId: target.id,
       completed: row.completedAt !== null,
       rules: {
@@ -964,7 +1016,7 @@ export async function describeCase(organizationId: string, viewer: Viewer, caseI
   };
 
   const runs = await db.workflowAutomationRun.findMany({
-    where: { caseId: row.id, organizationId },
+    where: { taskId: row.id, organizationId },
     orderBy: { createdAt: "desc" },
     take: 50,
     select: {
@@ -978,13 +1030,13 @@ export async function describeCase(organizationId: string, viewer: Viewer, caseI
   });
 
   return {
-    case: {
+    task: {
       flagColor: row.flagColor as FlagColor | null,
       id: row.id,
       identifier: row.identifier,
       createdAt: row.createdAt,
       completedAt: row.completedAt,
-      currentStageId: row.currentStageId,
+      phaseId: row.phaseId,
     },
     workflow: {
       id: row.workflow.id,
@@ -1247,12 +1299,12 @@ async function runRound(
   tx: Prisma.TransactionClient,
   organizationId: string,
   automations: WorkflowAutomation[],
-  caseId: string,
+  taskId: string,
   triggeredBy: string,
 ) {
   const round = { movedInRound: false };
   for (const automation of automations) {
-    await executeAutomation(tx, organizationId, automation, caseId, triggeredBy, round);
+    await executeAutomation(tx, organizationId, automation, taskId, triggeredBy, round);
   }
 }
 
@@ -1260,16 +1312,16 @@ async function executeAutomation(
   tx: Prisma.TransactionClient,
   organizationId: string,
   automation: WorkflowAutomation,
-  caseId: string,
+  taskId: string,
   triggeredBy: string,
   round: { movedInRound: boolean },
 ) {
-  const outcome = await runAction(tx, organizationId, automation, caseId, round);
+  const outcome = await runAction(tx, organizationId, automation, taskId, round);
   await tx.workflowAutomationRun.create({
     data: {
       organizationId,
       automationId: automation.id,
-      caseId,
+      taskId,
       triggeredBy,
       result: outcome.result,
       detail: outcome.detail ?? null,
@@ -1281,31 +1333,31 @@ async function runAction(
   tx: Prisma.TransactionClient,
   organizationId: string,
   automation: WorkflowAutomation,
-  caseId: string,
+  taskId: string,
   round: { movedInRound: boolean },
 ): Promise<ActionOutcome> {
   const action = { actionType: automation.actionType, ...(automation.actionConfig as object) } as ActionConfigStored;
   // Lê de novo a cada ação: uma automação anterior da rodada pode ter mudado o caso.
-  const row = await tx.workflowCase.findFirst({
-    where: { id: caseId, organizationId },
+  const row = await tx.task.findFirst({
+    where: { id: taskId, organizationId },
     include: { workflow: true, transitions: { orderBy: { createdAt: "asc" } } },
   });
   if (!row) return { result: "error", detail: "Caso não encontrado." };
 
   if (action.actionType === "FLAG") {
-    await tx.workflowCase.update({ where: { id: caseId }, data: { flagColor: action.color } });
+    await tx.task.update({ where: { id: taskId }, data: { flagColor: action.color } });
     return { result: "ok", detail: `Alerta ${action.color}` };
   }
 
   if (action.actionType === "NOTIFY") {
     const group = await tx.group.findFirst({ where: { id: action.groupId, organizationId }, select: { id: true, name: true } });
     if (!group) return { result: "error", detail: "O grupo não existe mais." };
-    const stage = await tx.pipelinePhase.findFirst({ where: { id: row.currentStageId }, select: { name: true } });
+    const stage = await tx.pipelinePhase.findFirst({ where: { id: row.phaseId }, select: { name: true } });
     await tx.workflowNotification.create({
       data: {
         organizationId,
         workflowId: row.workflowId,
-        caseId,
+        taskId,
         groupId: group.id,
         message: `${automation.name}: ${row.identifier ?? "caso sem identificação"} em ${stage?.name ?? "etapa"}`,
       },
@@ -1317,12 +1369,12 @@ async function runAction(
   const decision = await decideMove(tx, organizationId, row, action.targetStageId, round.movedInRound);
   if (decision.kind === "stop") return { result: decision.result, detail: decision.detail };
 
-  await tx.workflowCase.update({ where: { id: caseId }, data: { currentStageId: decision.target.id } });
+  await tx.task.update({ where: { id: taskId }, data: { phaseId: decision.target.id } });
   await tx.workflowCaseTransition.create({
     data: {
       organizationId,
-      caseId,
-      fromStageId: row.currentStageId,
+      taskId,
+      fromStageId: row.phaseId,
       toStageId: decision.target.id,
       skipped: decision.skipped,
       reopened: false,
@@ -1337,7 +1389,7 @@ async function runAction(
 type MoveCaseRow = {
   id: string;
   workflowId: string;
-  currentStageId: string;
+  phaseId: string;
   completedAt: Date | null;
   createdAt: Date;
   workflow: { allowSkipStages: boolean };
@@ -1363,7 +1415,7 @@ async function decideMove(
   if (movedInRound) {
     return { kind: "stop", result: "skipped", detail: "Outra automação já moveu este caso nesta rodada." };
   }
-  if (targetStageId === row.currentStageId) {
+  if (targetStageId === row.phaseId) {
     return { kind: "stop", result: "skipped", detail: "O caso já está nesta etapa." };
   }
 
@@ -1384,7 +1436,7 @@ async function decideMove(
 
   const plan = planMove({
     stageIds: stages.map((s) => s.id),
-    currentStageId: row.currentStageId,
+    phaseId: row.phaseId,
     targetStageId,
     completed: false,
     // Automação nunca volta nem reabre: essas movimentações exigem o usuário.
@@ -1397,7 +1449,7 @@ async function decideMove(
   const enteredAt = enteredAtFor(row.transitions, gate.id, row.createdAt);
   // Lê dentro da transação: o envio que disparou a automação ainda não está commitado.
   const submissions = await db.formSubmission.findMany({
-    where: { organizationId, caseId: row.id, stageId: gate.id, createdAt: { gte: enteredAt } },
+    where: { organizationId, taskId: row.id, stageId: gate.id, createdAt: { gte: enteredAt } },
     select: { templateId: true },
   });
   const required = gate.forms.filter((f) => f.required);
@@ -1521,15 +1573,15 @@ async function simulateRound(
 export async function simulateAutomation(
   organizationId: string,
   viewer: Viewer,
-  input: { automationId: string; caseId: string },
+  input: { automationId: string; taskId: string },
 ): Promise<SimulationResult> {
   requireCan(viewer.role, "workflow:manage");
   const automation = await db.workflowAutomation.findFirst({
     where: { id: input.automationId, organizationId },
   });
   if (!automation) notFound("Automação");
-  const row = await db.workflowCase.findFirst({
-    where: { id: input.caseId, organizationId, workflowId: automation.workflowId },
+  const row = await db.task.findFirst({
+    where: { id: input.taskId, organizationId, workflowId: automation.workflowId },
     include: { workflow: true, transitions: { orderBy: { createdAt: "asc" } } },
   });
   if (!row) notFound("Caso");
@@ -1539,7 +1591,7 @@ export async function simulateAutomation(
 
   if (automation.triggerType === "CASE_IDLE") {
     const config = automation.triggerConfig as IdleTriggerConfig;
-    if (row.currentStageId !== config.stageId) {
+    if (row.phaseId !== config.stageId) {
       return { ...base, fires: false, trigger: notHere, outcome: "none", detail: "Nada seria executado.", winner: null };
     }
     const enteredAt = enteredAtFor(row.transitions, config.stageId, row.createdAt);
@@ -1566,7 +1618,7 @@ export async function simulateAutomation(
 
   if (automation.triggerType === "STAGE_ENTERED") {
     const config = automation.triggerConfig as StageTriggerConfig;
-    if (row.currentStageId !== config.stageId) {
+    if (row.phaseId !== config.stageId) {
       return { ...base, fires: false, trigger: notHere, outcome: "none", detail: "Nada seria executado.", winner: null };
     }
     const candidates = await db.workflowAutomation.findMany({
@@ -1585,7 +1637,7 @@ export async function simulateAutomation(
 
   // FIELD_VALUE: avalia a última resposta do formulário desta etapa.
   const config = fieldTriggerOf(automation.triggerConfig);
-  if (row.currentStageId !== config.stageId) {
+  if (row.phaseId !== config.stageId) {
     return {
       ...base,
       fires: false,
@@ -1596,7 +1648,7 @@ export async function simulateAutomation(
     };
   }
   const submission = await db.formSubmission.findFirst({
-    where: { organizationId, caseId: row.id, stageId: config.stageId, templateId: config.templateId },
+    where: { organizationId, taskId: row.id, stageId: config.stageId, templateId: config.templateId },
     orderBy: { createdAt: "desc" },
     select: { answers: true },
   });
@@ -1659,11 +1711,11 @@ export async function runIdleAutomations(now: Date = new Date()) {
   let executed = 0;
   for (const automation of automations) {
     const config = automation.triggerConfig as IdleTriggerConfig;
-    const cases = await db.workflowCase.findMany({
+    const cases = await db.task.findMany({
       where: {
         workflowId: automation.workflowId,
         organizationId: automation.organizationId,
-        currentStageId: config.stageId,
+        phaseId: config.stageId,
         completedAt: null,
       },
       select: {
@@ -1683,7 +1735,7 @@ export async function runIdleAutomations(now: Date = new Date()) {
       const didRun = await db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${automation.id + "|" + c.id + "|" + triggeredBy}))`;
         const done = await tx.workflowAutomationRun.findFirst({
-          where: { automationId: automation.id, caseId: c.id, triggeredBy },
+          where: { automationId: automation.id, taskId: c.id, triggeredBy },
           select: { id: true },
         });
         if (done) return false;

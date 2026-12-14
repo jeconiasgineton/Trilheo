@@ -106,7 +106,7 @@ export function AutomationsMap({
 /** Testa a regra sobre um caso aberto. Não grava nada. */
 function SimulatePanel({ automationId, cases }: { automationId: string; cases: MapCase[] }) {
   const [open, setOpen] = useState(false);
-  const [caseId, setCaseId] = useState(cases[0]?.id ?? "");
+  const [taskId, setCaseId] = useState(cases[0]?.id ?? "");
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<SimResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +114,7 @@ function SimulatePanel({ automationId, cases }: { automationId: string; cases: M
   async function simulate() {
     setPending(true);
     setError(null);
-    const res = await simulateAutomationAction({ automationId, caseId });
+    const res = await simulateAutomationAction({ automationId, taskId });
     setPending(false);
     if (!res.ok) {
       setResult(null);
@@ -139,7 +139,7 @@ function SimulatePanel({ automationId, cases }: { automationId: string; cases: M
         <>
           <label className="block text-[11px]">
             Caso
-            <select className="mt-0.5 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" value={caseId} onChange={(e) => { setCaseId(e.target.value); setResult(null); }}>
+            <select className="mt-0.5 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" value={taskId} onChange={(e) => { setCaseId(e.target.value); setResult(null); }}>
               {cases.map((c) => (
                 <option key={c.id} value={c.id}>
                   {(c.identifier ?? "caso sem identificação") + " · " + c.stageName}
@@ -148,7 +148,7 @@ function SimulatePanel({ automationId, cases }: { automationId: string; cases: M
             </select>
           </label>
           <div className="flex gap-1">
-            <button type="button" className={buttonClass} disabled={pending || !caseId} onClick={simulate}>
+            <button type="button" className={buttonClass} disabled={pending || !taskId} onClick={simulate}>
               {pending ? "Simulando…" : "Simular"}
             </button>
             <button type="button" className={buttonClass} onClick={() => setOpen(false)}>

@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/modules/auth";
 import { listOrganizationMembers } from "@/lib/modules/auth/service";
-import { getListSummary, WorkspaceError } from "@/lib/modules/workspace";
+import { getWorkflowSummary, WorkspaceError } from "@/lib/modules/workspace";
 import { listTasksByStatus } from "@/lib/modules/task";
 import { getTaskPipelineForList } from "@/lib/modules/phase/service";
 import { can } from "@/lib/modules/permissions";
@@ -13,24 +13,24 @@ import { can as canDo } from "@/lib/modules/permissions";
 export default async function ListBoardPage({
   params,
 }: {
-  params: { orgSlug: string; spaceId: string; listId: string };
+  params: { orgSlug: string; spaceId: string; workflowId: string };
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
 
   let list;
   try {
-    list = await getListSummary(session.user.organizationId, params.listId);
+    list = await getWorkflowSummary(session.user.organizationId, params.workflowId);
   } catch (err) {
     if (err instanceof WorkspaceError && err.code === "NOT_FOUND") notFound();
     throw err;
   }
 
   const [tasks, pipeline, members, closureRaw] = await Promise.all([
-    listTasksByStatus(session.user.organizationId, params.listId),
-    getTaskPipelineForList(session.user.organizationId, params.listId),
+    listTasksByStatus(session.user.organizationId, params.workflowId),
+    getTaskPipelineForList(session.user.organizationId, params.workflowId),
     listOrganizationMembers(session.user.organizationId),
-    getProjectClosure(session.user.organizationId, params.listId),
+    getProjectClosure(session.user.organizationId, params.workflowId),
   ]);
 
   const closure =

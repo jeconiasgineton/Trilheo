@@ -7,7 +7,7 @@ import { CaseFillClient } from "./case-fill-client";
 export default async function CaseFillPage({
   params,
 }: {
-  params: { orgSlug: string; workflowId: string; caseId: string; templateId: string };
+  params: { orgSlug: string; workflowId: string; taskId: string; templateId: string };
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
@@ -28,7 +28,7 @@ export default async function CaseFillPage({
     <CaseFillClient
       orgSlug={params.orgSlug}
       workflowId={params.workflowId}
-      caseId={params.caseId}
+      taskId={params.taskId}
       template={template}
       queueOwner={`${session.user.organizationId}:${session.user.id}`}
     />

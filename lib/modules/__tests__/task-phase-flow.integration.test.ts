@@ -13,7 +13,7 @@ describe("Tarefas guiadas pela fase (integração)", () => {
   const suffix = Date.now();
   let org: Awaited<ReturnType<typeof createOrganizationWithOwner>>;
   let otherOrg: Awaited<ReturnType<typeof createOrganizationWithOwner>>;
-  let listId: string;
+  let workflowId: string;
   let otherListId: string;
   let phases: Awaited<ReturnType<typeof getTaskPipelineForList>>["phases"];
   let custom: string;
@@ -36,9 +36,9 @@ describe("Tarefas guiadas pela fase (integração)", () => {
     const ws = await workspace.createWorkspace(oa(), { name: "WS" });
     const sp = await workspace.createSpace(oa(), { workspaceId: ws.id, name: "Sp" });
     const f = await workspace.createFolder(oa(), { spaceId: sp.id, name: "F" });
-    listId = (await workspace.createList(oa(), { folderId: f.id, name: "Fluxo" })).id;
-    otherListId = (await workspace.createList(oa(), { folderId: f.id, name: "Outra" })).id;
-    const pipe = await getTaskPipelineForList(oa(), listId);
+    workflowId = (await workspace.createWorkflowInFolder(oa(), { folderId: f.id, name: "Fluxo" })).id;
+    otherListId = (await workspace.createWorkflowInFolder(oa(), { folderId: f.id, name: "Outra" })).id;
+    const pipe = await getTaskPipelineForList(oa(), workflowId);
     phases = pipe.phases;
     custom = (await createTaskPhase(oa(), "GESTOR", pipe.pipelineId, { name: "Homologação" })).id;
   }, 60000);
@@ -51,13 +51,13 @@ describe("Tarefas guiadas pela fase (integração)", () => {
   });
 
   it("sem status nem fase, a tarefa entra no Backlog com status backlog", async () => {
-    const t = await createTask(oa(), { listId, title: "Sem fase informada" });
+    const t = await createTask(oa(), { workflowId, title: "Sem fase informada" });
     expect(t.phaseId).toBe(byS("backlog"));
     expect(t.status).toBe("backlog");
   });
 
   it("fase personalizada grava status 'in_progress' e não conta como concluída", async () => {
-    const t = await createTask(oa(), { listId, title: "Em homologação", phaseId: custom });
+    const t = await createTask(oa(), { workflowId, title: "Em homologação", phaseId: custom });
     expect(t.status).toBe("in_progress");
     const done = await moveTask(oa(), t.id, { phaseId: custom });
     expect(done.phaseId).toBe(custom);
@@ -66,22 +66,22 @@ describe("Tarefas guiadas pela fase (integração)", () => {
   });
 
   it("status antigo ainda funciona: 'review' cai na fase Revisão", async () => {
-    const t = await createTask(oa(), { listId, title: "Via status", status: "review" });
+    const t = await createTask(oa(), { workflowId, title: "Via status", status: "review" });
     expect(t.phaseId).toBe(byS("review"));
   });
 
   it("status que a lista não tem mais cai na primeira fase aberta", async () => {
     const reviewId = byS("review");
     await deleteTaskPhase(oa(), "GESTOR", reviewId, byS("todo"));
-    const { phases: now } = await getTaskPipelineForList(oa(), listId);
+    const { phases: now } = await getTaskPipelineForList(oa(), workflowId);
     phases = now;
-    const t = await createTask(oa(), { listId, title: "Status órfão", status: "review" });
+    const t = await createTask(oa(), { workflowId, title: "Status órfão", status: "review" });
     expect(t.phaseId).toBe(byS("backlog"));
     expect(t.status).toBe("backlog");
   });
 
   it("concluir pela fase final grava status 'done' e dispara o evento uma vez", async () => {
-    const t = await createTask(oa(), { listId, title: "Concluir pela fase" });
+    const t = await createTask(oa(), { workflowId, title: "Concluir pela fase" });
     await moveTask(oa(), t.id, { phaseId: byS("done") });
     await moveTask(oa(), t.id, { phaseId: byS("done") });
     const row = await db.task.findUniqueOrThrow({ where: { id: t.id } });
@@ -90,36 +90,36 @@ describe("Tarefas guiadas pela fase (integração)", () => {
   });
 
   it("status 'done' em updateTask também é a fase de conclusão", async () => {
-    const t = await createTask(oa(), { listId, title: "Concluir por status" });
+    const t = await createTask(oa(), { workflowId, title: "Concluir por status" });
     const updated = await updateTask(oa(), t.id, { id: t.id, status: "done" }, org.user.id);
     expect(updated.phaseId).toBe(byS("done"));
   });
 
   it("fase de outra lista é recusada", async () => {
     const otherPhase = (await getTaskPipelineForList(oa(), otherListId)).phases[0].id;
-    await expect(createTask(oa(), { listId, title: "Fase de fora", phaseId: otherPhase })).rejects.toMatchObject({
+    await expect(createTask(oa(), { workflowId, title: "Fase de fora", phaseId: otherPhase })).rejects.toMatchObject({
       code: "INVALID_TARGET",
     });
   });
 
   it("recorrência concluída pela fase cria a próxima ocorrência na fase A Fazer", async () => {
     const t = await createTask(oa(), {
-      listId,
+      workflowId,
       title: "Rotina semanal",
       dueDate: new Date("2026-03-02T00:00:00.000Z").toISOString(),
       recurrence: { freq: "WEEKLY", weekday: 1 },
     });
     await moveTask(oa(), t.id, { phaseId: byS("done") });
-    const next = await db.task.findFirstOrThrow({ where: { listId, title: "Rotina semanal", id: { not: t.id } } });
+    const next = await db.task.findFirstOrThrow({ where: { workflowId, title: "Rotina semanal", id: { not: t.id } } });
     expect(next.phaseId).toBe(byS("todo"));
     expect(next.status).toBe("todo");
   });
 
   it("isolamento: fase de outra organização não é aceita", async () => {
-    const pipe = await getTaskPipelineForList(oa(), listId);
+    const pipe = await getTaskPipelineForList(oa(), workflowId);
     await expect(
       createTask(otherOrg.organization.id, {
-        listId: otherListId,
+        workflowId: otherListId,
         title: "Intrusa",
         phaseId: pipe.phases[0].id,
       }),

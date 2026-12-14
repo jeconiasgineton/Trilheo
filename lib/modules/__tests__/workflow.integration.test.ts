@@ -6,6 +6,13 @@ import * as forms from "@/lib/modules/forms/service";
 import * as wf from "@/lib/modules/workflow/service";
 import type { Role } from "@/lib/modules/permissions";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /**
  * Workflows (fase a) — integração real contra Postgres.
  * Cenário: Portaria → Doca → Saída. Formulários: Portaria (placa + data,
@@ -106,7 +113,7 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
     placaId = pf.find((f) => f.label === "Placa")!.id;
     dataId = pf.find((f) => f.label === "Data")!.id;
 
-    const wfRow = await wf.createWorkflow(orgId, gestorViewer, {
+    const wfRow = await createEmptyWorkflow(orgId, gestorViewer, {
       name: "Portaria → Doca → Saída",
       identifierUnique: true,
       allowBackward: false,
@@ -155,9 +162,9 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
   it("cria o caso com chave composta normalizada e vincula o primeiro envio à etapa", async () => {
     const caseRow = await startCase("  abc 1d23 ");
     expect(caseRow.identifier).toBe("ABC 1D23|2026-12-13");
-    expect(caseRow.currentStageId).toBe(stagePortaria);
+    expect(caseRow.phaseId).toBe(stagePortaria);
 
-    const sub = await db.formSubmission.findFirst({ where: { caseId: caseRow.id } });
+    const sub = await db.formSubmission.findFirst({ where: { taskId: caseRow.id } });
     expect(sub).not.toBeNull();
     expect(sub!.stageId).toBe(stagePortaria);
     expect(sub!.templateId).toBe(portariaTpl);
@@ -190,20 +197,20 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
       .rejects.toMatchObject({ code: "REQUIREMENTS_PENDING" });
 
     await wf.submitCaseForm(org.organization.id, membroViewer, {
-      caseId: caseRow.id,
+      taskId: caseRow.id,
       templateId: docaTpl,
       answers: { [(await fieldIds(docaTpl))[0].id]: true },
     });
     await wf.moveCase(org.organization.id, membroViewer, caseRow.id, stageSaida);
-    const after = await db.workflowCase.findUnique({ where: { id: caseRow.id } });
-    expect(after!.currentStageId).toBe(stageSaida);
+    const after = await db.task.findUnique({ where: { id: caseRow.id } });
+    expect(after!.phaseId).toBe(stageSaida);
   });
 
   it("recusa enviar formulário que não é da etapa atual do caso", async () => {
     const caseRow = await startCase("NOTIN01", "2026-04-04");
     await expect(
       wf.submitCaseForm(org.organization.id, membroViewer, {
-        caseId: caseRow.id,
+        taskId: caseRow.id,
         templateId: saidaTpl,
         answers: {},
       }),
@@ -217,7 +224,7 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
 
     await setFlags({ allowSkipStages: true });
     await wf.moveCase(org.organization.id, membroViewer, caseRow.id, stageSaida);
-    const t = await db.workflowCaseTransition.findFirst({ where: { caseId: caseRow.id, toStageId: stageSaida } });
+    const t = await db.workflowCaseTransition.findFirst({ where: { taskId: caseRow.id, toStageId: stageSaida } });
     expect(t!.skipped).toBe(true);
     await setFlags({ allowSkipStages: false });
   });
@@ -240,7 +247,7 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
       .rejects.toMatchObject({ code: "REQUIREMENTS_PENDING" });
 
     await wf.submitCaseForm(org.organization.id, membroViewer, {
-      caseId: caseRow.id,
+      taskId: caseRow.id,
       templateId: portariaTpl,
       answers: { [placaId]: "BACK001", [dataId]: "2026-06-06" },
     });
@@ -252,14 +259,14 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
     const caseRow = await startCase("DONE001", "2026-07-07");
     await wf.moveCase(org.organization.id, membroViewer, caseRow.id, stageDoca);
     await wf.submitCaseForm(org.organization.id, membroViewer, {
-      caseId: caseRow.id,
+      taskId: caseRow.id,
       templateId: docaTpl,
       answers: { [(await fieldIds(docaTpl))[0].id]: true },
     });
     await wf.moveCase(org.organization.id, membroViewer, caseRow.id, stageSaida);
 
     await wf.completeCase(org.organization.id, membroViewer, caseRow.id);
-    const done = await db.workflowCase.findUnique({ where: { id: caseRow.id } });
+    const done = await db.task.findUnique({ where: { id: caseRow.id } });
     expect(done!.completedAt).not.toBeNull();
 
     await expect(wf.moveCase(org.organization.id, gestorViewer, caseRow.id, stageDoca))
@@ -270,9 +277,9 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
       .rejects.toMatchObject({ code: "FORBIDDEN" });
 
     await wf.moveCase(org.organization.id, gestorViewer, caseRow.id, stageDoca);
-    const reopened = await db.workflowCase.findUnique({ where: { id: caseRow.id } });
+    const reopened = await db.task.findUnique({ where: { id: caseRow.id } });
     expect(reopened!.completedAt).toBeNull();
-    const t = await db.workflowCaseTransition.findFirst({ where: { caseId: caseRow.id, reopened: true } });
+    const t = await db.workflowCaseTransition.findFirst({ where: { taskId: caseRow.id, reopened: true } });
     expect(t).not.toBeNull();
     await setFlags({ allowReopen: false });
   });
@@ -285,7 +292,7 @@ describe("Workflows: etapas, formulários por etapa, bloqueio e casos", () => {
 
   it("membro não configura workflow", async () => {
     await expect(
-      wf.createWorkflow(org.organization.id, membroViewer, {
+      createEmptyWorkflow(org.organization.id, membroViewer, {
         name: "Indevido",
         identifierUnique: false,
         allowBackward: false,

@@ -29,12 +29,12 @@ export type ProjectClosureData = {
 /** Painel de encerramento na tela do projeto (fase 6). Só GESTOR+ vê o formulário. */
 export function ProjectClosurePanel({
   orgSlug,
-  listId,
+  workflowId,
   closure,
   canClose,
 }: {
   orgSlug: string;
-  listId: string;
+  workflowId: string;
   closure: ProjectClosureData;
   canClose: boolean;
 }) {
@@ -90,7 +90,7 @@ export function ProjectClosurePanel({
     setSaving(true);
     const form = new FormData(event.currentTarget);
     const result = await closeProjectAction({
-      listId,
+      workflowId,
       outcome: form.get("outcome"),
       problemType: String(form.get("problemType") ?? "") || null,
       whatWorked: form.get("whatWorked"),

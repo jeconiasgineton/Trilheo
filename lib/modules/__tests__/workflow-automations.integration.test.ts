@@ -6,6 +6,13 @@ import * as forms from "@/lib/modules/forms/service";
 import * as wf from "@/lib/modules/workflow/service";
 import type { Role } from "@/lib/modules/permissions";
 
+/** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
+async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
+  const created = await wf.createWorkflow(...args);
+  await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
+  return created;
+}
+
 /**
  * Automações por gatilho (fase b) — integração real contra Postgres.
  * Workflow A: Portaria → Doca → Saída (Doca tem formulário obrigatório).
@@ -106,7 +113,7 @@ describe("Workflows: automações por gatilho", () => {
     docaLimpaId = (await db.formField.findFirst({ where: { templateId: docaTpl }, select: { id: true } }))!.id;
 
     // Workflow A
-    wfA = (await wf.createWorkflow(orgId, gestor, { name: `A ${suffix}`, identifierUnique: false, allowBackward: false, allowSkipStages: false, allowReopen: false })).id;
+    wfA = (await createEmptyWorkflow(orgId, gestor, { name: `A ${suffix}`, identifierUnique: false, allowBackward: false, allowSkipStages: false, allowReopen: false })).id;
     stPortaria = (await wf.createStage(orgId, gestor, { workflowId: wfA, name: "Portaria" })).id;
     stDoca = (await wf.createStage(orgId, gestor, { workflowId: wfA, name: "Doca" })).id;
     stSaida = (await wf.createStage(orgId, gestor, { workflowId: wfA, name: "Saída" })).id;
@@ -115,7 +122,7 @@ describe("Workflows: automações por gatilho", () => {
     await wf.setStageForms(orgId, gestor, { stageId: stSaida, forms: [{ templateId: tSaida.id, required: false }] });
 
     // Workflow B (encadeamento)
-    wfB = (await wf.createWorkflow(orgId, gestor, { name: `B ${suffix}`, identifierUnique: false, allowBackward: false, allowSkipStages: false, allowReopen: false })).id;
+    wfB = (await createEmptyWorkflow(orgId, gestor, { name: `B ${suffix}`, identifierUnique: false, allowBackward: false, allowSkipStages: false, allowReopen: false })).id;
     s1 = (await wf.createStage(orgId, gestor, { workflowId: wfB, name: "S1" })).id;
     s2 = (await wf.createStage(orgId, gestor, { workflowId: wfB, name: "S2" })).id;
     s3 = (await wf.createStage(orgId, gestor, { workflowId: wfB, name: "S3" })).id;
@@ -153,13 +160,13 @@ describe("Workflows: automações por gatilho", () => {
       templateId: portariaTpl,
       answers: { [recusadoId]: true },
     });
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id }, include: { transitions: true } });
-    expect(row.currentStageId).toBe(stDoca);
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id }, include: { transitions: true } });
+    expect(row.phaseId).toBe(stDoca);
     const tr = row.transitions.find((t) => t.automationId === a.id);
     expect(tr).toBeDefined();
     expect(tr!.actorId).toBeNull();
     expect(tr!.toStageId).toBe(stDoca);
-    const run = await db.workflowAutomationRun.findFirst({ where: { caseId: c.id, automationId: a.id } });
+    const run = await db.workflowAutomationRun.findFirst({ where: { taskId: c.id, automationId: a.id } });
     expect(run?.result).toBe("ok");
     await disable(a.id);
   });
@@ -176,9 +183,9 @@ describe("Workflows: automações por gatilho", () => {
       templateId: portariaTpl,
       answers: { [recusadoId]: false },
     });
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } });
-    expect(row.currentStageId).toBe(stPortaria);
-    expect(await db.workflowAutomationRun.count({ where: { caseId: c.id } })).toBe(0);
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id } });
+    expect(row.phaseId).toBe(stPortaria);
+    expect(await db.workflowAutomationRun.count({ where: { taskId: c.id } })).toBe(0);
     await disable(a.id);
   });
 
@@ -194,12 +201,12 @@ describe("Workflows: automações por gatilho", () => {
       templateId: portariaTpl,
       answers: { [recusadoId]: true },
     });
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } });
-    expect(row.currentStageId).toBe(stPortaria);
-    const run = await db.workflowAutomationRun.findFirst({ where: { caseId: c.id, automationId: a.id } });
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id } });
+    expect(row.phaseId).toBe(stPortaria);
+    const run = await db.workflowAutomationRun.findFirst({ where: { taskId: c.id, automationId: a.id } });
     expect(run?.result).toBe("blocked");
     expect(run?.detail).toMatch(/pular etapas/);
-    expect(await db.formSubmission.count({ where: { caseId: c.id } })).toBe(1);
+    expect(await db.formSubmission.count({ where: { taskId: c.id } })).toBe(1);
     await disable(a.id);
   });
 
@@ -213,21 +220,21 @@ describe("Workflows: automações por gatilho", () => {
     const c = await wf.startCase(org.organization.id, membro, { workflowId: wfA, templateId: portariaTpl, answers: {} });
     await wf.moveCase(org.organization.id, membro, c.id, stDoca);
 
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } });
-    expect(row.currentStageId).toBe(stDoca);
-    const run = await db.workflowAutomationRun.findFirst({ where: { caseId: c.id, automationId: a.id } });
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id } });
+    expect(row.phaseId).toBe(stDoca);
+    const run = await db.workflowAutomationRun.findFirst({ where: { taskId: c.id, automationId: a.id } });
     expect(run?.result).toBe("blocked");
     expect(run?.detail).toMatch(/Doca/);
 
     // Depois do formulário obrigatório da Doca, o usuário avança; a automação não é reexecutada.
     await wf.submitCaseForm(org.organization.id, membro, {
-      caseId: c.id,
+      taskId: c.id,
       templateId: docaTpl,
       answers: { [docaLimpaId]: true },
     });
     await wf.moveCase(org.organization.id, membro, c.id, stSaida);
-    const after = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } });
-    expect(after.currentStageId).toBe(stSaida);
+    const after = await db.task.findUniqueOrThrow({ where: { id: c.id } });
+    expect(after.phaseId).toBe(stSaida);
     await disable(a.id);
   });
 
@@ -249,9 +256,9 @@ describe("Workflows: automações por gatilho", () => {
     const c = await wf.startCase(org.organization.id, membro, { workflowId: wfB, templateId: portariaTpl, answers: {} });
     await wf.moveCase(org.organization.id, membro, c.id, s2);
 
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } });
-    expect(row.currentStageId).toBe(s3);
-    expect(await db.workflowAutomationRun.count({ where: { caseId: c.id, automationId: s3AutoId } })).toBe(0);
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id } });
+    expect(row.phaseId).toBe(s3);
+    expect(await db.workflowAutomationRun.count({ where: { taskId: c.id, automationId: s3AutoId } })).toBe(0);
     await disable(toS3.id);
     await disable(s3AutoId);
   });
@@ -271,11 +278,11 @@ describe("Workflows: automações por gatilho", () => {
     });
     const c = await wf.startCase(org.organization.id, membro, { workflowId: wfA, templateId: portariaTpl, answers: {} });
     await wf.moveCase(org.organization.id, membro, c.id, stDoca);
-    await wf.submitCaseForm(org.organization.id, membro, { caseId: c.id, templateId: docaTpl, answers: { [docaLimpaId]: true } });
+    await wf.submitCaseForm(org.organization.id, membro, { taskId: c.id, templateId: docaTpl, answers: { [docaLimpaId]: true } });
     await wf.moveCase(org.organization.id, membro, c.id, stSaida);
 
     const view = await wf.describeCase(org.organization.id, membro, c.id);
-    expect(view.case.flagColor).toBe("amber");
+    expect(view.task.flagColor).toBe("amber");
 
     const boardMembro = await wf.getBoard(org.organization.id, membro, wfA);
     expect(boardMembro.notifications.some((n) => n.message.includes("Aviso à operação"))).toBe(true);
@@ -294,18 +301,18 @@ describe("Workflows: automações por gatilho", () => {
     });
     const c = await wf.startCase(org.organization.id, membro, { workflowId: wfA, templateId: portariaTpl, answers: {} });
     await wf.moveCase(org.organization.id, membro, c.id, stDoca);
-    await wf.submitCaseForm(org.organization.id, membro, { caseId: c.id, templateId: docaTpl, answers: { [docaLimpaId]: true } });
+    await wf.submitCaseForm(org.organization.id, membro, { taskId: c.id, templateId: docaTpl, answers: { [docaLimpaId]: true } });
     await wf.moveCase(org.organization.id, membro, c.id, stSaida);
 
     const DAY = 24 * 60 * 60 * 1000;
     await wf.runIdleAutomations(new Date(Date.now() + 1 * DAY));
-    expect(await db.workflowAutomationRun.count({ where: { caseId: c.id, automationId: idle.id } })).toBe(0);
+    expect(await db.workflowAutomationRun.count({ where: { taskId: c.id, automationId: idle.id } })).toBe(0);
 
     const later = new Date(Date.now() + 3 * DAY);
     await wf.runIdleAutomations(later);
     await wf.runIdleAutomations(later);
-    expect(await db.workflowAutomationRun.count({ where: { caseId: c.id, automationId: idle.id } })).toBe(1);
-    const row = await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } });
+    expect(await db.workflowAutomationRun.count({ where: { taskId: c.id, automationId: idle.id } })).toBe(1);
+    const row = await db.task.findUniqueOrThrow({ where: { id: c.id } });
     expect(row.flagColor).toBe("red");
     await disable(idle.id);
   });
@@ -338,7 +345,7 @@ describe("Workflows: automações por gatilho", () => {
       }),
     ).rejects.toMatchObject({ code: "INVALID" });
 
-    const outraEtapa = await wf.createWorkflow(other.organization.id, { userId: other.user.id, role: "OWNER" }, {
+    const outraEtapa = await createEmptyWorkflow(other.organization.id, { userId: other.user.id, role: "OWNER" }, {
       name: "Outra", identifierUnique: false, allowBackward: false, allowSkipStages: false, allowReopen: false,
     });
     const outraStage = await wf.createStage(other.organization.id, { userId: other.user.id, role: "OWNER" }, { workflowId: outraEtapa.id, name: "X" });
@@ -385,7 +392,7 @@ describe("Workflows: automações por gatilho", () => {
       templateId: portariaTpl,
       answers: { [placaId]: "abc1D23" },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: c.id } })).currentStageId).toBe(stDoca);
+    expect((await db.task.findUniqueOrThrow({ where: { id: c.id } })).phaseId).toBe(stDoca);
     await disable(a.id);
   });
 
@@ -406,8 +413,8 @@ describe("Workflows: automações por gatilho", () => {
       templateId: portariaTpl,
       answers: { [placaId]: "ABC1D23", [conferidaId]: "XYZ9999" },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: igual.id } })).currentStageId).toBe(stDoca);
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: diferente.id } })).currentStageId).toBe(stPortaria);
+    expect((await db.task.findUniqueOrThrow({ where: { id: igual.id } })).phaseId).toBe(stDoca);
+    expect((await db.task.findUniqueOrThrow({ where: { id: diferente.id } })).phaseId).toBe(stPortaria);
     await disable(a.id);
   });
 
@@ -424,8 +431,8 @@ describe("Workflows: automações por gatilho", () => {
       templateId: portariaTpl,
       answers: { [conferidaId]: "ok" },
     });
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: vazio.id } })).currentStageId).toBe(stDoca);
-    expect((await db.workflowCase.findUniqueOrThrow({ where: { id: preenchido.id } })).currentStageId).toBe(stPortaria);
+    expect((await db.task.findUniqueOrThrow({ where: { id: vazio.id } })).phaseId).toBe(stDoca);
+    expect((await db.task.findUniqueOrThrow({ where: { id: preenchido.id } })).phaseId).toBe(stPortaria);
     await disable(a.id);
   });
 

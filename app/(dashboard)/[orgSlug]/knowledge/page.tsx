@@ -97,7 +97,7 @@ export default async function KnowledgePage({
                 <h2 className="text-base font-semibold">{item.businessCase.title}</h2>
               </div>
               <p className="text-xs text-muted-foreground">
-                Lista: {item.list.name} · Encerrado em {item.closedAt.toLocaleDateString("pt-BR")}
+                Lista: {item.workflow.name} · Encerrado em {item.closedAt.toLocaleDateString("pt-BR")}
                 {item.closedBy ? ` por ${item.closedBy.name ?? item.closedBy.email}` : ""}
               </p>
               <dl className="grid gap-3 md:grid-cols-3">

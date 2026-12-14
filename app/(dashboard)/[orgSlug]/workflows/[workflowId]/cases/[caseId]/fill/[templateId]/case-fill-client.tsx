@@ -9,18 +9,18 @@ type Template = React.ComponentProps<typeof FillFormClient>["template"];
 export function CaseFillClient({
   orgSlug,
   workflowId,
-  caseId,
+  taskId,
   template,
   queueOwner,
 }: {
   orgSlug: string;
   workflowId: string;
-  caseId: string;
+  taskId: string;
   template: Template;
   queueOwner: string;
 }) {
   const router = useRouter();
-  const caseHref = `/${orgSlug}/workflows/${workflowId}/cases/${caseId}`;
+  const caseHref = `/${orgSlug}/workflows/${workflowId}/cases/${taskId}`;
   return (
     <FillFormClient
       orgSlug={orgSlug}
@@ -28,7 +28,7 @@ export function CaseFillClient({
       queueOwner={queueOwner}
       caseMode={{
         kind: "stage",
-        caseId,
+        taskId,
         backHref: caseHref,
         onSubmitted: () => router.push(caseHref),
       }}

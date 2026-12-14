@@ -48,8 +48,8 @@ describe("Copiloto: contextos de business case, benefício e projeto (integraç�
     });
     const space = await workspace.createSpace(orgId, { workspaceId: ws.id, name: "Sp" });
     const folder = await workspace.createFolder(orgId, { spaceId: space.id, name: "F" });
-    const list = await workspace.createList(orgId, { folderId: folder.id, name: `Lista de ${title}` });
-    return { bcId: row.id, listId: list.id, folderId: folder.id };
+    const list = await workspace.createWorkflowInFolder(orgId, { folderId: folder.id, name: `Lista de ${title}` });
+    return { bcId: row.id, workflowId: list.id, folderId: folder.id };
   }
 
   beforeAll(async () => {
@@ -67,12 +67,12 @@ describe("Copiloto: contextos de business case, benefício e projeto (integraç�
     });
     const a = await makeBusinessCase(orgA.organization.id, orgA.user.id, BC_A_TITLE);
     bcAId = a.bcId;
-    listAId = a.listId;
+    listAId = a.workflowId;
     const b = await makeBusinessCase(orgB.organization.id, orgB.user.id, BC_B_TITLE, {
       description: "Dado confidencial da outra organização",
     });
     bcBId = b.bcId;
-    listBId = b.listId;
+    listBId = b.workflowId;
 
     // Benefício: um mês lançado (250 de 500) e um mês ainda não lançado.
     await db.benefitRecord.createMany({
@@ -82,8 +82,8 @@ describe("Copiloto: contextos de business case, benefício e projeto (integraç�
       ],
     });
 
-    await createTask(orgA.organization.id, { listId: listAId, title: "Tarefa de projeto alfa", dueDate: new Date("2020-01-01T00:00:00Z").toISOString() });
-    await createTask(orgB.organization.id, { listId: listBId, title: "Tarefa secreta de outra empresa" });
+    await createTask(orgA.organization.id, { workflowId: listAId, title: "Tarefa de projeto alfa", dueDate: new Date("2020-01-01T00:00:00Z").toISOString() });
+    await createTask(orgB.organization.id, { workflowId: listBId, title: "Tarefa secreta de outra empresa" });
   }, 60000);
 
   afterAll(async () => {

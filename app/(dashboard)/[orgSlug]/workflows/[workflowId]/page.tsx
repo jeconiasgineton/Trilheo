@@ -45,7 +45,7 @@ export default async function WorkflowBoardPage({
           id: n.id,
           message: n.message,
           createdAt: n.createdAt,
-          caseId: n.case.id,
+          taskId: n.case.id,
           identifier: n.case.identifier,
           read: n.read,
         }))}

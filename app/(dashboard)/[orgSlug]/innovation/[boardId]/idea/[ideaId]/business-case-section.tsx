@@ -42,7 +42,7 @@ export type BusinessCaseItem = {
   rejectedAt: string | Date | null;
   rejectionReason: string | null;
   rejectedBy: { id: string; name: string | null; email: string } | null;
-  generatedListId: string | null;
+  generatedWorkflowId: string | null;
 };
 
 const STATUS_BADGE: Record<string, string> = {
@@ -207,7 +207,7 @@ export function BusinessCaseSection({
 
               {bc.status === "APPROVED" && (
                 <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
-                  {bc.generatedListId && (
+                  {bc.generatedWorkflowId && (
                     <Link
                       href={`/${orgSlug}/workspace`}
                       className="text-xs text-primary hover:underline"
