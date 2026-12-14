@@ -708,6 +708,7 @@ async function loadCaseContext(organizationId: string, taskId: string) {
       id: true,
       name: true,
       order: true,
+      semantic: true,
       forms: {
         orderBy: { order: "asc" },
         select: { templateId: true, required: true, template: { select: { title: true } } },
@@ -880,10 +881,12 @@ export async function moveCase(organizationId: string, viewer: Viewer, taskId: s
   }
 
   return db.$transaction(async (tx) => {
+    const target = await tx.pipelinePhase.findUniqueOrThrow({ where: { id: targetStageId }, select: { semantic: true } });
     const updated = await tx.task.update({
       where: { id: row.id },
       data: {
         phaseId: targetStageId,
+        status: statusForPhase(target.semantic),
         completedAt: plan.kind === "reopen" ? null : row.completedAt,
       },
     });
@@ -926,7 +929,7 @@ export async function completeCase(organizationId: string, viewer: Viewer, taskI
   return db.$transaction(async (tx) => {
     const updated = await tx.task.update({
       where: { id: row.id },
-      data: { completedAt: now },
+      data: { completedAt: now, status: "done" },
     });
     await tx.workflowCaseTransition.create({
       data: {
@@ -1369,7 +1372,10 @@ async function runAction(
   const decision = await decideMove(tx, organizationId, row, action.targetStageId, round.movedInRound);
   if (decision.kind === "stop") return { result: decision.result, detail: decision.detail };
 
-  await tx.task.update({ where: { id: taskId }, data: { phaseId: decision.target.id } });
+  await tx.task.update({
+    where: { id: taskId },
+    data: { phaseId: decision.target.id, status: statusForPhase(decision.target.semantic) },
+  });
   await tx.workflowCaseTransition.create({
     data: {
       organizationId,
@@ -1397,7 +1403,7 @@ type MoveCaseRow = {
 };
 
 type MoveDecision =
-  | { kind: "move"; target: { id: string; name: string }; skipped: boolean }
+  | { kind: "move"; target: { id: string; name: string; semantic: string }; skipped: boolean }
   | { kind: "stop"; result: "blocked" | "skipped" | "error"; detail: string };
 
 /**
@@ -1425,6 +1431,7 @@ async function decideMove(
     select: {
       id: true,
       name: true,
+      semantic: true,
       forms: {
         orderBy: { order: "asc" },
         select: { templateId: true, required: true, template: { select: { title: true } } },
@@ -1462,7 +1469,7 @@ async function decideMove(
     return { kind: "stop", result: "blocked", detail: `Faltam formulários obrigatórios: ${titles.join(", ")}.` };
   }
 
-  return { kind: "move", target: { id: target.id, name: target.name }, skipped: plan.skipped };
+  return { kind: "move", target: { id: target.id, name: target.name, semantic: target.semantic }, skipped: plan.skipped };
 }
 
 export type ReorderAutomationsInput = { workflowId: string; stageId: string; orderedIds: string[] };

@@ -16,6 +16,17 @@ export type TaskItem = {
   assigneeId: string | null;
   assignee: { id: string; name: string | null; email: string } | null;
   _count?: { subtasks: number };
+  /** Identificador do caso (quando a tarefa veio de um workflow com chave). */
+  identifier?: string | null;
+  /** Alerta visual definido por automação: "red" | "amber" | "green" | "blue". */
+  flagColor?: string | null;
+};
+
+const FLAG_DOT_CLASS: Record<string, string> = {
+  red: "bg-red-500",
+  amber: "bg-amber-500",
+  green: "bg-emerald-500",
+  blue: "bg-blue-500",
 };
 
 export type TaskPhase = { id: string; name: string; color: string | null; itemCount: number; isFinal: boolean };
@@ -49,6 +60,17 @@ function initialsOf(name: string | null, email: string) {
 function TaskCardContent({ task }: { task: TaskItem }) {
   return (
     <>
+      {(task.identifier || task.flagColor) && (
+        <p className="mb-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          {task.flagColor && (
+            <span
+              aria-label={`Alerta ${task.flagColor}`}
+              className={`inline-block h-2 w-2 rounded-full ${FLAG_DOT_CLASS[task.flagColor] ?? "bg-muted-foreground"}`}
+            />
+          )}
+          {task.identifier && <span className="truncate">{task.identifier}</span>}
+        </p>
+      )}
       <p className="text-sm font-medium leading-snug">{task.title}</p>
       {task.description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{task.description}</p>}
       <div className="mt-2.5 flex items-center justify-between gap-2">

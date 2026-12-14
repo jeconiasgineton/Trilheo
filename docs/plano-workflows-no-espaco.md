@@ -1,6 +1,6 @@
 # Plano: workflows no lugar das listas (opção 2)
 
-Status: **aprovado nas decisões; implementação em etapas na branch de desenvolvimento.**
+Status: **E1 a E4 concluídas na branch de desenvolvimento (local). E5 (produção) aguarda confirmação explícita.**
 Nenhuma migração foi aplicada em produção. A `main` não recebe esta mudança sem aprovação.
 
 ## Pedido
@@ -41,3 +41,16 @@ Nenhuma migração foi aplicada em produção. A `main` não recebe esta mudanç
 - Muitas telas e serviços dependem de `listId` e de `WorkflowCase`; a mudança precisa ser atômica na branch.
 - Recorrência, dependências do Gantt e o histórico de casos precisam continuar funcionando depois da troca de entidade.
 - A migração apaga dados. Antes de aplicar em produção, é preciso fazer backup do banco.
+
+## Resultado das etapas (branch de desenvolvimento)
+
+- **E1:** migração `20261214120000_workflows_no_espaco` (dados + estrutura). Testada numa cópia do banco local e aplicada no banco local. Diff residual contra o schema: vazio.
+- **E2:** serviços de tarefas, workflows, fases, espaço, business case, conhecimento, busca, copiloto, exportação e seed no novo modelo. Typecheck limpo.
+- **E3:** rotas e telas. `/workflows/[id]` é a página unificada (barra da imagem: Exportar CSV, Kanban/Lista/Gantt/Calendário, Fases, Nova task, avisos e Configurar). `/workflows/[id]/task/[taskId]` mostra os detalhes da tarefa e o painel de workflow (etapas, formulários, movimentação, histórico e automações). O espaço lista workflows e tem "Adicionar workflow". O item "Workflows" saiu do menu superior e `/workflows` redireciona para o workspace.
+- **E4:** suíte completa: 63 arquivos, 501 testes. Build de produção passa. Teste de navegador: criar workflow pelo espaço, criar tarefa, mover pelo painel (fase e status sincronizados), configuração e redirecionamento.
+
+## Pendências e efeitos conhecidos
+
+- **Produção (E5):** a migração apaga listas, as tarefas delas e as retrospectivas. Casos viram tarefas com o mesmo id. Exige backup antes e confirmação explícita.
+- **API v1 e webhooks:** o campo `listId` virou `workflowId` nas tarefas. Integrações externas precisam ser atualizadas.
+- **Iniciar caso a partir de formulário:** a rota `/workflows/[id]/novo/[templateId]` continua existindo, mas nenhum botão leva até ela. Para preencher formulários de uma tarefa, a fase atual mostra o formulário no painel.
