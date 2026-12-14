@@ -12,8 +12,8 @@ import {
   reorderWorkflowsAction,
 } from "@/lib/modules/workspace/actions";
 
-type ListSummary = { id: string; name: string; order: number };
-type FolderSummary = { id: string; name: string; order: number; lists: ListSummary[] };
+type WorkflowSummary = { id: string; name: string; order: number };
+type FolderSummary = { id: string; name: string; order: number; workflows: WorkflowSummary[] };
 type SpaceDetail = {
   id: string;
   name: string;
@@ -25,12 +25,12 @@ export function SpaceDetailClient({
   orgSlug,
   space,
   canCreateFolder,
-  canCreateList,
+  canCreateWorkflow,
 }: {
   orgSlug: string;
   space: SpaceDetail;
   canCreateFolder: boolean;
-  canCreateList: boolean;
+  canCreateWorkflow: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -51,10 +51,10 @@ export function SpaceDetailClient({
     reorderFoldersAction({ parentId: space.id, orderedIds: ids }).then(report);
   }
 
-  function moveList(folder: FolderSummary, index: number, dir: -1 | 1) {
+  function moveWorkflow(folder: FolderSummary, index: number, dir: -1 | 1) {
     const next = index + dir;
-    if (next < 0 || next >= folder.lists.length) return;
-    const ids = folder.lists.map((l) => l.id);
+    if (next < 0 || next >= folder.workflows.length) return;
+    const ids = folder.workflows.map((l) => l.id);
     [ids[index], ids[next]] = [ids[next], ids[index]];
     reorderWorkflowsAction({ parentId: folder.id, orderedIds: ids }).then(report);
   }
@@ -104,46 +104,46 @@ export function SpaceDetailClient({
             </div>
 
             <ul className="mt-2 space-y-1">
-              {folder.lists.map((list, lIndex) => (
+              {folder.workflows.map((workflow, lIndex) => (
                 <li
-                  key={list.id}
+                  key={workflow.id}
                   className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
                 >
                   <Link
-                    href={`/${orgSlug}/workspace/${space.id}/list/${list.id}`}
+                    href={`/${orgSlug}/workflows/${workflow.id}`}
                     className="flex-1 text-sm hover:underline"
                   >
-                    {list.name}
+                    {workflow.name}
                   </Link>
                   <button
                     type="button"
                     className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                    onClick={() => moveList(folder, lIndex, -1)}
+                    onClick={() => moveWorkflow(folder, lIndex, -1)}
                     disabled={lIndex === 0}
-                    title="Mover lista para cima"
+                    title="Mover workflow para cima"
                   >
                     ↑
                   </button>
                   <button
                     type="button"
                     className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                    onClick={() => moveList(folder, lIndex, 1)}
-                    disabled={lIndex === folder.lists.length - 1}
-                    title="Mover lista para baixo"
+                    onClick={() => moveWorkflow(folder, lIndex, 1)}
+                    disabled={lIndex === folder.workflows.length - 1}
+                    title="Mover workflow para baixo"
                   >
                     ↓
                   </button>
                 </li>
               ))}
-              {folder.lists.length === 0 && (
-                <li className="px-2 py-1 text-sm text-muted-foreground">Sem listas.</li>
+              {folder.workflows.length === 0 && (
+                <li className="px-2 py-1 text-sm text-muted-foreground">Sem workflows.</li>
               )}
             </ul>
 
-            {canCreateList && (
+            {canCreateWorkflow && (
               <NewInline
-                placeholder="Nome da lista"
-                label="Adicionar lista"
+                placeholder="Nome do workflow"
+                label="Adicionar workflow"
                 onCreate={async (name) =>
                   report(await createWorkflowInFolderAction({ folderId: folder.id, name }))
                 }

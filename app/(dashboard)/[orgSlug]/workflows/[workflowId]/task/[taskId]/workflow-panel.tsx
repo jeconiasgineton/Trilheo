@@ -4,14 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { completeCaseAction, moveCaseAction } from "@/lib/modules/workflow/actions";
-import { FLAG_DOT } from "../../board-client";
+
+const FLAG_DOT: Record<string, string> = {
+  red: "bg-red-500",
+  amber: "bg-amber-500",
+  green: "bg-emerald-500",
+  blue: "bg-blue-500",
+};
 
 const RESULT_LABEL: Record<string, string> = { ok: "executada", blocked: "bloqueada", skipped: "ignorada", error: "erro" };
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
 
 export type CaseView = {
-  case: {
+  task: {
     id: string;
     identifier: string | null;
     createdAt: Date;
@@ -58,14 +64,15 @@ const MOVE_LABEL: Record<CaseView["moves"][number]["kind"], string> = {
 
 const fmt = (d: Date | string) => new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView }) {
+/** Painel do workflow dentro da tarefa: etapas, formulários, movimentação, histórico e automações. */
+export function WorkflowPanel({ orgSlug, view }: { orgSlug: string; view: CaseView }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stageName = new Map(view.stages.map((s) => [s.id, s.name]));
-  const closed = view.case.completedAt !== null;
+  const closed = view.task.completedAt !== null;
   const current = view.stages.find((s) => s.status === "current");
-  const base = `/${orgSlug}/workflows/${view.workflow.id}/cases/${view.case.id}`;
+  const base = `/${orgSlug}/workflows/${view.workflow.id}/task/${view.task.id}`;
 
   async function run(fn: () => Promise<Result>) {
     setBusy(true);
@@ -80,13 +87,13 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
     <div className="space-y-6">
       <header>
         <h1 className="flex items-center gap-2 text-xl font-semibold">
-          {view.case.flagColor && (
-            <span className={`inline-block h-3 w-3 rounded-full ${FLAG_DOT[view.case.flagColor] ?? "bg-muted-foreground"}`} />
+          {view.task.flagColor && (
+            <span className={`inline-block h-3 w-3 rounded-full ${FLAG_DOT[view.task.flagColor] ?? "bg-muted-foreground"}`} />
           )}
-          {view.case.identifier ?? "Caso sem identificação"}
+          {view.task.identifier ?? "Caso sem identificação"}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {closed ? `Concluído em ${fmt(view.case.completedAt!)}` : `Etapa atual: ${current?.name ?? "—"}`}
+          {closed ? `Concluído em ${fmt(view.task.completedAt!)}` : `Etapa atual: ${current?.name ?? "—"}`}
         </p>
       </header>
 
@@ -147,7 +154,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
                   type="button"
                   disabled={busy || blocked}
                   title={blocked ? `Falta: ${m.blockedBy.join(", ")}` : undefined}
-                  onClick={() => run(() => moveCaseAction({ taskId: view.case.id, targetStageId: m.targetStageId }) as Promise<Result>)}
+                  onClick={() => run(() => moveCaseAction({ taskId: view.task.id, targetStageId: m.targetStageId }) as Promise<Result>)}
                   className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
                 >
                   {MOVE_LABEL[m.kind]} {m.targetName}
@@ -164,7 +171,7 @@ export function CaseClient({ orgSlug, view }: { orgSlug: string; view: CaseView 
             <button
               type="button"
               disabled={busy}
-              onClick={() => run(() => completeCaseAction({ taskId: view.case.id }) as Promise<Result>)}
+              onClick={() => run(() => completeCaseAction({ taskId: view.task.id }) as Promise<Result>)}
               className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
               Concluir caso

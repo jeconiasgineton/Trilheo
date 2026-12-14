@@ -27,7 +27,7 @@ export default async function WorkflowConfigPage({
   // Casos abertos para testar regras no mapa (simulação não grava nada).
   const board = await getBoard(session.user.organizationId, viewer, params.workflowId);
   const cases = board.stages.flatMap((s) =>
-    s.cases.map((c) => ({ id: c.id, identifier: c.identifier ?? null, stageName: s.name })),
+    s.tasks.map((c) => ({ id: c.id, identifier: c.identifier ?? null, stageName: s.name })),
   );
 
   return (

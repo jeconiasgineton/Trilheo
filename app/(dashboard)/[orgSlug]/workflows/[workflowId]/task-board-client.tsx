@@ -35,7 +35,6 @@ type ListSummary = {
 
 export function TaskBoardClient({
   orgSlug,
-  spaceId,
   list,
   initialTasks,
   phases,
@@ -50,7 +49,6 @@ export function TaskBoardClient({
   canCloseProject,
 }: {
   orgSlug: string;
-  spaceId: string;
   list: ListSummary;
   initialTasks: TaskItem[];
   phases: TaskPhase[];
@@ -166,7 +164,7 @@ export function TaskBoardClient({
           Workspace
         </Link>
         {" / "}
-        <Link href={`/${orgSlug}/workspace/${spaceId}`} className="hover:underline">
+        <Link href={`/${orgSlug}/workspace`} className="hover:underline">
           {list.folder.space.name}
         </Link>
         {" / "}
@@ -277,7 +275,6 @@ export function TaskBoardClient({
         <CalendarChart
           phases={phases}
           orgSlug={orgSlug}
-          spaceId={spaceId}
           workflowId={list.id}
           members={members}
           canAssign={canAssign}
@@ -289,7 +286,6 @@ export function TaskBoardClient({
         <GanttChart
           phases={phases}
           orgSlug={orgSlug}
-          spaceId={spaceId}
           workflowId={list.id}
           members={members}
           canAssign={canAssign}
@@ -314,7 +310,7 @@ export function TaskBoardClient({
                 <tr key={t.id} className="border-b border-border last:border-0 hover:bg-muted/30">
                   <td className="px-3 py-2">
                     <Link
-                      href={`/${orgSlug}/workspace/${spaceId}/list/${list.id}/task/${t.id}`}
+                      href={`/${orgSlug}/workflows/${list.id}/task/${t.id}`}
                       className="hover:underline"
                     >
                       {t.title}
@@ -373,7 +369,6 @@ export function TaskBoardClient({
       {editing && (
         <TaskDialog
           orgSlug={orgSlug}
-          spaceId={spaceId}
           workflowId={list.id}
           task={editing === "new" ? null : editing}
           phases={phases}

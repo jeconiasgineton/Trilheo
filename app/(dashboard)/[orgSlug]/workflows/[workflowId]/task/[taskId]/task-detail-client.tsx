@@ -10,6 +10,7 @@ import type { TaskPhase } from "../../task-kanban";
 import { CommentSection, type CommentItem } from "@/components/shared/comment-section";
 import { AttachmentSection, type AttachmentItem } from "@/components/shared/attachment-section";
 import { CopilotWidget } from "@/components/shared/copilot-widget";
+import { WorkflowPanel, type CaseView } from "./workflow-panel";
 
 type SubtaskItem = { id: string; title: string; status: string };
 type TaskFull = {
@@ -28,7 +29,6 @@ type TaskFull = {
 
 export function TaskDetailClient({
   orgSlug,
-  spaceId,
   list,
   task,
   phases,
@@ -40,9 +40,9 @@ export function TaskDetailClient({
   canAssign,
   canModerateComments,
   canModerateAttachments,
+  workflowView,
 }: {
   orgSlug: string;
-  spaceId: string;
   list: { id: string; name: string; folder: { id: string; name: string; space: { id: string; name: string } } };
   task: TaskFull;
   phases: TaskPhase[];
@@ -54,6 +54,7 @@ export function TaskDetailClient({
   canAssign: boolean;
   canModerateComments: boolean;
   canModerateAttachments: boolean;
+  workflowView: CaseView;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -65,11 +66,11 @@ export function TaskDetailClient({
           Workspace
         </Link>
         {" / "}
-        <Link href={`/${orgSlug}/workspace/${spaceId}`} className="hover:underline">
+        <Link href={`/${orgSlug}/workspace`} className="hover:underline">
           {list.folder.space.name}
         </Link>
         {" / "}
-        <Link href={`/${orgSlug}/workspace/${spaceId}/list/${list.id}`} className="hover:underline">
+        <Link href={`/${orgSlug}/workflows/${list.id}`} className="hover:underline">
           {list.name}
         </Link>
         {" / "}
@@ -131,7 +132,6 @@ export function TaskDetailClient({
         <TaskDialog
           phases={phases}
           orgSlug={orgSlug}
-          spaceId={spaceId}
           workflowId={list.id}
           task={{
             id: task.id,
@@ -154,6 +154,11 @@ export function TaskDetailClient({
           }}
         />
       )}
+
+      <section className="space-y-3 border-t border-border pt-6">
+        <h2 className="text-sm font-semibold">Workflow</h2>
+        <WorkflowPanel orgSlug={orgSlug} view={workflowView} />
+      </section>
 
       <CopilotWidget contextType="Task" contextId={task.id} title={task.title} />
     </div>

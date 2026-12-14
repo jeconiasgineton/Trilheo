@@ -50,9 +50,6 @@ export default async function DashboardLayout({
             <Link href={`/${orgSlug}/forms`} className="shrink-0 rounded-sm py-1.5 transition-colors duration-fast hover:text-primary focus-visible:text-primary">
               {t("nav.forms")}
             </Link>
-            <Link href={`/${orgSlug}/workflows`} className="shrink-0 rounded-sm py-1.5 transition-colors duration-fast hover:text-primary focus-visible:text-primary">
-              Workflows
-            </Link>
             <Link href={`/${orgSlug}/knowledge`} className="shrink-0 rounded-sm py-1.5 transition-colors duration-fast hover:text-primary focus-visible:text-primary">
               Conhecimento
             </Link>

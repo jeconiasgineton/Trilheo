@@ -53,7 +53,6 @@ function toDateInputValue(value: string | Date | null | undefined): string {
 
 export function TaskDialog({
   orgSlug,
-  spaceId,
   workflowId,
   task,
   phases,
@@ -64,7 +63,6 @@ export function TaskDialog({
   showDetailLink,
 }: {
   orgSlug: string;
-  spaceId: string;
   workflowId: string;
   task: TaskDetail | null;
   phases: TaskPhase[];
@@ -182,7 +180,7 @@ export function TaskDialog({
           <h3 className="font-semibold">{isEdit ? "Editar task" : "Nova task"}</h3>
           {isEdit && showDetailLink && (
             <Link
-              href={`/${orgSlug}/workspace/${spaceId}/list/${workflowId}/task/${task!.id}`}
+              href={`/${orgSlug}/workflows/${workflowId}/task/${task!.id}`}
               className="text-xs text-primary hover:underline"
             >
               Ver detalhes & comentários ↗

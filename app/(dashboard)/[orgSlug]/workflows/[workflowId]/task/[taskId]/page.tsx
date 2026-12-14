@@ -8,12 +8,13 @@ import { getTaskPipelineForList } from "@/lib/modules/phase/service";
 import { listComments } from "@/lib/modules/comment/service";
 import { listAttachments } from "@/lib/modules/attachment/service";
 import { can } from "@/lib/modules/permissions";
+import { describeCase, WorkflowError } from "@/lib/modules/workflow/service";
 import { TaskDetailClient } from "./task-detail-client";
 
 export default async function TaskDetailPage({
   params,
 }: {
-  params: { orgSlug: string; spaceId: string; workflowId: string; taskId: string };
+  params: { orgSlug: string; workflowId: string; taskId: string };
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
@@ -21,14 +22,16 @@ export default async function TaskDetailPage({
 
   let task;
   let list;
+  let workflowView;
   try {
-    [task, list] = await Promise.all([
+    [task, list, workflowView] = await Promise.all([
       getTaskWithDetails(organizationId, params.taskId),
       getWorkflowSummary(organizationId, params.workflowId),
+      describeCase(organizationId, { userId: session.user.id, role: session.user.role }, params.taskId),
     ]);
   } catch (err) {
     if (
-      (err instanceof TaskError || err instanceof WorkspaceError) &&
+      (err instanceof TaskError || err instanceof WorkspaceError || err instanceof WorkflowError) &&
       err.code === "NOT_FOUND"
     ) {
       notFound();
@@ -46,7 +49,6 @@ export default async function TaskDetailPage({
   return (
     <TaskDetailClient
       orgSlug={params.orgSlug}
-      spaceId={params.spaceId}
       list={list}
       task={task}
       phases={pipeline.phases}
@@ -58,6 +60,7 @@ export default async function TaskDetailPage({
       canAssign={can(session.user.role, "task:assign")}
       canModerateComments={can(session.user.role, "comment:delete")}
       canModerateAttachments={can(session.user.role, "attachment:delete")}
+      workflowView={workflowView}
     />
   );
 }

@@ -136,8 +136,8 @@ describe("Busca global (integração)", () => {
   it("links apontam para a organização e a tela do item", async () => {
     const groups = await search("alfa");
     const task = groups.find((g) => g.type === "TASK")!.items[0];
-    expect(task.href.startsWith(`/${slugA}/workspace/`)).toBe(true);
-    expect(task.href).toContain("/list/");
+    expect(task.href.startsWith(`/${slugA}/workflows/`)).toBe(true);
+    expect(task.href).toContain("/task/");
     const idea = groups.find((g) => g.type === "IDEA")!.items[0];
     expect(idea.href).toBe(`/${slugA}/innovation/${(await db.idea.findUniqueOrThrow({ where: { id: ideaAId } })).boardId}/idea/${ideaAId}`);
     const retro = groups.find((g) => g.type === "RETROSPECTIVE")!.items[0];

@@ -26,7 +26,7 @@ export default async function SpacePage({
       orgSlug={params.orgSlug}
       space={space}
       canCreateFolder={can(session.user.role, "folder:create")}
-      canCreateList={can(session.user.role, "list:create")}
+      canCreateWorkflow={can(session.user.role, "list:create")}
     />
   );
 }

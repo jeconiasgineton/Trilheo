@@ -125,7 +125,6 @@ function groupBuckets(bars: Scheduled[], groupBy: Exclude<GroupBy, "nenhum">) {
 
 export function GanttChart({
   orgSlug,
-  spaceId,
   workflowId,
   members,
   phases,
@@ -133,7 +132,6 @@ export function GanttChart({
   canEdit,
 }: {
   orgSlug: string;
-  spaceId: string;
   workflowId: string;
   members: MemberOption[];
   phases: TaskPhase[];
@@ -860,7 +858,6 @@ export function GanttChart({
         <TaskDialog
           phases={phases}
           orgSlug={orgSlug}
-          spaceId={spaceId}
           workflowId={workflowId}
           task={editing}
           members={members}

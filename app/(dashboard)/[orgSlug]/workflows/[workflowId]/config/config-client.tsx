@@ -107,7 +107,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
     const result = (await deleteWorkflowAction(workflow.id)) as Result;
     setBusy(false);
     if (!result.ok) return setError(result.error);
-    router.push(`/${orgSlug}/workflows`);
+    router.push(`/${orgSlug}/workspace`);
   }
 
   const inputClass = "rounded-md border border-input bg-background px-2 py-1 text-sm";

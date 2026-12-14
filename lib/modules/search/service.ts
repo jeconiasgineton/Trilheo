@@ -116,7 +116,7 @@ export async function searchOrganization(input: SearchInput): Promise<SearchGrou
         id: t.id,
         title: t.title,
         subtitle: t.workflow.name,
-        href: `/${slug}/workspace/${t.workflow.folder.spaceId}/list/${t.workflow.id}`,
+        href: `/${slug}/workflows/${t.workflow.id}/task/${t.id}`,
       })),
     });
   }

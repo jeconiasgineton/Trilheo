@@ -64,7 +64,6 @@ function dayNumber(key: string): number {
 
 export function CalendarChart({
   orgSlug,
-  spaceId,
   workflowId,
   members,
   phases,
@@ -72,7 +71,6 @@ export function CalendarChart({
   canEdit,
 }: {
   orgSlug: string;
-  spaceId: string;
   workflowId: string;
   members: MemberOption[];
   phases: TaskPhase[];
@@ -297,7 +295,6 @@ export function CalendarChart({
         <TaskDialog
           phases={phases}
           orgSlug={orgSlug}
-          spaceId={spaceId}
           workflowId={workflowId}
           task={editing}
           members={members}

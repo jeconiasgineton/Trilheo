@@ -20,7 +20,7 @@ export function CaseFillClient({
   queueOwner: string;
 }) {
   const router = useRouter();
-  const caseHref = `/${orgSlug}/workflows/${workflowId}/cases/${taskId}`;
+  const caseHref = `/${orgSlug}/workflows/${workflowId}/task/${taskId}`;
   return (
     <FillFormClient
       orgSlug={orgSlug}
