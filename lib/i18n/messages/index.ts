@@ -27,7 +27,8 @@ export interface Messages {
     submit: string;
     submitting: string;
     invalidCredentials: string;
-    demoHint: string;
+    showPassword: string;
+    hidePassword: string;
   };
   signup: {
     title: string;

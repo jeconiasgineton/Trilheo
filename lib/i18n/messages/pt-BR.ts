@@ -31,7 +31,8 @@ const messages: Messages = {
     submit: "Entrar",
     submitting: "Entrando...",
     invalidCredentials: "Email ou senha inválidos.",
-    demoHint: "Demo: owner@demo.com / lider@demo.com / membro@demo.com — senha demo12345",
+    showPassword: "Mostrar senha",
+    hidePassword: "Ocultar senha",
   },
   signup: {
     title: "Criar sua organização no Trilheo",

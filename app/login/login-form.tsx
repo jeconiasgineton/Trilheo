@@ -16,6 +16,7 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Tela de login = ninguém logado: páginas offline de outra sessão não devem ficar guardadas.
   useEffect(() => {
@@ -65,21 +66,31 @@ export function LoginForm() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="password">{t("login.password")}</Label>
-          <Input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-          />
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+              className="pr-24"
+            />
+            <button
+              type="button"
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-muted"
+            >
+              {showPassword ? t("login.hidePassword") : t("login.showPassword")}
+            </button>
+          </div>
         </div>
         <Button type="submit" disabled={loading} className="w-full">
           {loading ? t("login.submitting") : t("login.submit")}
         </Button>
       </form>
 
-      <p className="mt-4 text-xs text-muted-foreground">{t("login.demoHint")}</p>
     </div>
   );
 }
