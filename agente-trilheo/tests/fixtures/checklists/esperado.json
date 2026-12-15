@@ -1,0 +1,382 @@
+{
+  "checklist_aprovado_01.pdf": {
+    "motorista": "Carlos Eduardo Lima",
+    "placa": "ABC1D23",
+    "data": "03/03/2026",
+    "situacao": "APROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_aprovado_02.pdf": {
+    "motorista": "Fernanda Souza Reis",
+    "placa": "BRA2E19",
+    "data": "04/03/2026",
+    "situacao": "APROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_aprovado_03.pdf": {
+    "motorista": "José Antônio Prado",
+    "placa": "QWE3R45",
+    "data": "05/03/2026",
+    "situacao": "APROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_aprovado_04.pdf": {
+    "motorista": "Mariana Couto Dias",
+    "placa": "XYZ9A87",
+    "data": "09/03/2026",
+    "situacao": "APROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_aprovado_05.pdf": {
+    "motorista": "Rafael Tavares Nunes",
+    "placa": "KLM4B56",
+    "data": "10/03/2026",
+    "situacao": "APROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_reprovado_06.pdf": {
+    "motorista": "Patrícia Moura Alves",
+    "placa": "TUV1C20",
+    "data": "11/03/2026",
+    "situacao": "REPROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_reprovado_07.pdf": {
+    "motorista": "Gustavo Henrique Pires",
+    "placa": "JHG5T76",
+    "data": "12/03/2026",
+    "situacao": "REPROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_reprovado_08.pdf": {
+    "motorista": "Aline Cardoso Vieira",
+    "placa": "RTY2U34",
+    "data": "16/03/2026",
+    "situacao": "REPROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_reprovado_09.pdf": {
+    "motorista": "Marcos Vinicius Rocha",
+    "placa": "PQO8W90",
+    "data": "17/03/2026",
+    "situacao": "REPROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  },
+  "checklist_reprovado_10.pdf": {
+    "motorista": "Juliana Freitas Lobo",
+    "placa": "ZXC3V21",
+    "data": "18/03/2026",
+    "situacao": "REPROVADO",
+    "itens": [
+      {
+        "texto": "Documentação do veículo conferida",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Cinto de segurança afixado",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Extintor dentro da validade",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Carga amarrada e travada",
+        "marcado": true,
+        "resposta": "Sim"
+      },
+      {
+        "texto": "Pneus em bom estado",
+        "marcado": false,
+        "resposta": "Não"
+      },
+      {
+        "texto": "Sinalização e luzes funcionando",
+        "marcado": true,
+        "resposta": "Sim"
+      }
+    ]
+  }
+}

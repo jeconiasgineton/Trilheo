@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/saida/
+build/tmp/
+dist/
+*.egg-info/
+registro.db
+logs/
+playbooks/tarefas/*.rascunho.yaml

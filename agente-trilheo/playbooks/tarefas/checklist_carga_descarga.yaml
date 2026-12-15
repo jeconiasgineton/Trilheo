@@ -1,0 +1,94 @@
+# Tarefa: checklist de carga e descarga (ambiente de TESTE).
+# Todos os passos estão como "a_confirmar": a execução é recusada até que cada passo seja revisado
+# (ou gerado pelo treinamento: `agente treinar ... --confirmar`).
+tarefa: checklist_carga_descarga
+sistema: trilheo
+status: rascunho              # vira "confirmado" somente pelo treinamento
+aprovado_em: null
+gatilho:
+  padrao_nome: "*.pdf"        # PDFs novos ou alterados na pasta monitorada
+modelo_documento: checklist_carga_descarga
+campos_obrigatorios: [motorista, placa, data, situacao, itens]
+destino:
+  url: https://trilheo.vercel.app/trilheo-deploy-test/forms/cmtxw74y000051046mevyafdo
+  ambiente: teste
+
+passos:
+  - id: abrir_formulario
+    acao: navegar
+    url: https://trilheo.vercel.app/trilheo-deploy-test/forms/cmtxw74y000051046mevyafdo
+    status: a_confirmar
+    verificacao: {tipo: nenhuma}
+
+  - id: preencher_placa
+    acao: preencher
+    descricao: "Placa do veículo"
+    alvo:
+      principal: {rotulo: "Placa"}
+      alternativo: {placeholder: "Placa"}
+    valor: "{pdf.placa}"
+    status: a_confirmar
+    verificacao: {tipo: valor, valor: "{pdf.placa}", alvo: {principal: {rotulo: "Placa"}}}
+
+  - id: preencher_motorista
+    acao: preencher
+    descricao: "Nome do motorista"
+    alvo:
+      principal: {rotulo: "Motorista"}
+    valor: "{pdf.motorista}"
+    status: a_confirmar
+    verificacao: {tipo: valor, valor: "{pdf.motorista}", alvo: {principal: {rotulo: "Motorista"}}}
+
+  - id: preencher_data
+    acao: preencher
+    descricao: "Data do checklist (a confirmar: formato dd/mm/aaaa ou aaaa-mm-dd)"
+    alvo:
+      principal: {rotulo: "Data"}
+    valor: "{pdf.data_br}"
+    status: a_confirmar
+    verificacao: {tipo: valor, valor: "{pdf.data_br}", alvo: {principal: {rotulo: "Data"}}}
+
+  - id: selecionar_situacao
+    acao: selecionar
+    descricao: "Situação APROVADO/REPROVADO"
+    alvo:
+      principal: {rotulo: "Situação"}
+    valor: "{pdf.situacao}"
+    status: a_confirmar
+    verificacao: {tipo: nenhuma}
+
+  - id: marcar_itens_checklist
+    acao: marcar
+    descricao: >
+      Um passo para cada item do PDF. Assume-se que [X] no PDF = caixa marcada no formulário
+      (a confirmar no treinamento).
+    para_cada: pdf.itens
+    alvo:
+      principal: {papel: checkbox, nome: "{item.texto}"}
+      alternativo: {rotulo: "{item.texto}"}
+    valor: "{item.marcado}"
+    status: a_confirmar
+    verificacao: {tipo: nenhuma}
+
+  - id: anexar_pdf_original
+    acao: anexar_arquivo
+    descricao: "Anexa o PDF original pelo botão Escolher arquivo"
+    alvo:
+      principal: {css: "input[type=file]"}
+      alternativo: {papel: button, nome: "Escolher arquivo"}
+    valor: "{pdf.caminho}"
+    status: a_confirmar
+    verificacao: {tipo: nenhuma}
+
+  - id: salvar_formulario
+    acao: clicar
+    descricao: "Salvar/enviar o formulário (passo de envio: suprimido no modo testar)"
+    envio: true
+    alvo:
+      principal: {papel: button, nome: "Salvar"}
+    status: a_confirmar
+    verificacao: {tipo: nenhuma}
+
+sucesso:
+  tipo: texto
+  valor: "A CONFIRMAR: mensagem exibida pelo Trilheo após salvar"

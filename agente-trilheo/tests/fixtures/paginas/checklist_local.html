@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Checklist local de teste</title></head>
+<body>
+  <h1>Checklist Carga e descarga (página local de teste)</h1>
+  <form id="f">
+    <label for="placa">Placa</label>
+    <input id="placa" name="placa" data-testid="campo-placa" type="text">
+    <label for="motorista">Motorista</label>
+    <input id="motorista" name="motorista" type="text">
+    <label for="data">Data</label>
+    <input id="data" name="data" type="text">
+    <label for="situacao">Situação</label>
+    <select id="situacao" name="situacao">
+      <option value="">Selecione</option>
+      <option value="APROVADO">APROVADO</option>
+      <option value="REPROVADO">REPROVADO</option>
+    </select>
+    <fieldset>
+      <label><input type="checkbox" name="item"> Documentação do veículo conferida</label>
+      <label><input type="checkbox" name="item"> Cinto de segurança afixado</label>
+      <label><input type="checkbox" name="item"> Extintor dentro da validade</label>
+      <label><input type="checkbox" name="item"> Carga amarrada e travada</label>
+      <label><input type="checkbox" name="item"> Pneus em bom estado</label>
+      <label><input type="checkbox" name="item"> Sinalização e luzes funcionando</label>
+    </fieldset>
+    <label for="pdf">Anexo do checklist</label>
+    <input id="pdf" name="pdf" type="file" accept="application/pdf">
+    <button type="button" id="salvar">Salvar</button>
+    <p id="msg" role="status"></p>
+  </form>
+  <script>
+    document.getElementById('salvar').addEventListener('click', () => {
+      document.getElementById('msg').textContent = 'Checklist salvo com sucesso';
+    });
+  </script>
+</body>
+</html>

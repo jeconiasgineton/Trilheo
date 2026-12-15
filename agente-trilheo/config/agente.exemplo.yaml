@@ -1,0 +1,30 @@
+# Configuração do Agente Trilheo.
+# Copie para %APPDATA%\AgenteTrilheo\agente.yaml (ou aponte AGENTE_CONFIG para outro arquivo).
+# Segredos (senha do Trilheo, chave da Anthropic) NÃO ficam aqui: use `agente configurar`.
+
+modelo_claude: claude-haiku-5-5
+
+pastas:
+  monitorada: C:\Projetos\Trilheo\Modelos de formularios testes
+  erro: C:\Projetos\Trilheo\_erro
+  processados: C:\Projetos\Trilheo\_processados
+  # playbooks: C:\Program Files\AgenteTrilheo\playbooks   # padrão: pasta playbooks ao lado do executável
+
+monitor:
+  intervalo_varredura_s: 3     # de quanto em quanto tempo olhar a pasta
+  estabilidade_s: 2            # arquivo precisa ficar sem mudar por este tempo antes de ser lido
+  mover_processados: true      # após sucesso, move o PDF para _processados (nunca apaga)
+
+execucao:
+  tentativas: 2                # 1 tentativa + 1 nova tentativa em caso de erro
+  navegador_visivel: true
+  ambiente: teste              # teste | producao. Envio só ocorre em ambiente "teste" (ou se permitir_producao)
+  permitir_producao: false
+
+seguranca:
+  # Domínios que o navegador pode acessar. Qualquer outro domínio é bloqueado.
+  dominios_permitidos:
+    - trilheo.vercel.app
+
+logs:
+  nivel: INFO
