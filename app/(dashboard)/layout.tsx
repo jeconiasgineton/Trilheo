@@ -41,6 +41,9 @@ export default async function DashboardLayout({
         <div className="flex min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
           <span className="shrink-0 text-xl font-semibold text-foreground">Trilheo</span>
           <nav className="trilheo-nav flex w-full min-w-0 items-center gap-4 overflow-x-auto whitespace-nowrap pb-1 text-sm text-muted-foreground lg:w-auto">
+            <Link href={`/${orgSlug}`} className="shrink-0 rounded-sm py-1.5 transition-colors duration-fast hover:text-primary focus-visible:text-primary">
+              Início
+            </Link>
             <Link href={`/${orgSlug}/workspace`} className="shrink-0 rounded-sm py-1.5 transition-colors duration-fast hover:text-primary focus-visible:text-primary">
               {t("nav.workspace")}
             </Link>
