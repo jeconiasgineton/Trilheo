@@ -106,6 +106,12 @@ class Configuracao:
         def caminho_de(valor: Any, fallback: Path) -> Path:
             return Path(str(valor)) if valor else fallback
 
+        def _playbooks(valor: Any) -> Path:
+            # Configurações antigas gravaram a pasta do programa (somente leitura): ignora-se esse valor.
+            if not valor or Path(str(valor)) == caminhos.pasta_playbooks_padrao():
+                return padrao.pasta_playbooks
+            return Path(str(valor))
+
         extras = seguranca.get("dominios_extras", []) or []
         if not isinstance(extras, list) or not all(isinstance(d, str) for d in extras):
             raise ErroConfiguracao("seguranca.dominios_extras deve ser uma lista de textos")
@@ -138,7 +144,7 @@ class Configuracao:
             pasta_monitorada=caminho_de(pastas.get("monitorada"), padrao.pasta_monitorada),
             pasta_erro=caminho_de(pastas.get("erro"), padrao.pasta_erro),
             pasta_processados=caminho_de(pastas.get("processados"), padrao.pasta_processados),
-            pasta_playbooks=caminho_de(pastas.get("playbooks"), padrao.pasta_playbooks),
+            pasta_playbooks=_playbooks(pastas.get("playbooks")),
             intervalo_varredura_s=float(monitor.get("intervalo_varredura_s", padrao.intervalo_varredura_s)),
             estabilidade_s=float(monitor.get("estabilidade_s", padrao.estabilidade_s)),
             mover_processados=bool(monitor.get("mover_processados", padrao.mover_processados)),
@@ -168,7 +174,7 @@ class Configuracao:
                 "monitorada": str(self.pasta_monitorada),
                 "erro": str(self.pasta_erro),
                 "processados": str(self.pasta_processados),
-                "playbooks": str(self.pasta_playbooks),
+                **({"playbooks": str(self.pasta_playbooks)} if self.pasta_playbooks != caminhos.pasta_playbooks_usuario() else {}),
             },
             "monitor": {
                 "intervalo_varredura_s": self.intervalo_varredura_s,
