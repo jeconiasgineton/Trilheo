@@ -159,3 +159,29 @@ def test_login_usa_credenciais_do_sistema_e_so_quando_necessario(servidor_local,
     assert fez is True
     assert depois is False  # já autenticado: não tenta login de novo
     assert usados == ["usuario", "senha"]
+
+
+@requer_navegador
+def test_login_reenche_usuario_quando_a_pagina_limpa_o_campo(cfg_tmp, tmp_path):
+    """Reproduz o caso real: a página limpa o e-mail logo após o preenchimento (hidratação)."""
+    perfil, _ = _perfil_e_tarefa(tmp_path)
+    politica = Politica(cfg_tmp)
+    html = """
+    <form id="f">
+      <label for="e">E-mail</label><input id="e" type="email">
+      <label for="s">Senha</label><input id="s" type="password">
+      <button type="button" id="b">Entrar</button>
+    </form>
+    <script>
+      setTimeout(() => { document.getElementById('e').value = ''; }, 300);
+      document.getElementById('b').onclick = () => {
+        if (document.getElementById('e').value) document.getElementById('f').style.display = 'none';
+      };
+    </script>"""
+
+    async def cenario():
+        async with abrir_sessao(politica, visivel=False) as (_, pagina):
+            await pagina.set_content(html)
+            return await garantir_login(pagina, perfil, lambda c: "op@teste.local" if c == "usuario" else "s3nha", timeout_ms=1500)
+
+    assert asyncio.run(cenario()) is True

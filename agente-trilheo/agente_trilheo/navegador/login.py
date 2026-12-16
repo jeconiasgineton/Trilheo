@@ -20,6 +20,17 @@ class FalhaLogin(Exception):
     pass
 
 
+async def _preencher_verificado(campo, valor: str, tentativas: int = 3) -> None:
+    """Preenche e confere. Páginas React podem terminar de carregar depois do preenchimento
+    e limpar o campo; nesse caso o valor é digitado de novo."""
+    for _ in range(tentativas):
+        await campo.fill(valor)
+        await campo.page.wait_for_timeout(600)
+        if await campo.input_value() == valor:
+            return
+    raise FalhaLogin("não foi possível preencher o campo do login (a página limpou o valor)")
+
+
 async def garantir_login(
     pagina: Page,
     perfil: Perfil,
@@ -39,10 +50,14 @@ async def garantir_login(
         return False
 
     log.info("sessão sem login: preenchendo credenciais do sistema")
-    await campo_usuario.fill(obter_segredo("usuario"))
+    await _preencher_verificado(campo_usuario, obter_segredo("usuario"))
     campo_senha, _ = await localizar_alvo(pagina, alvo_de_dados(cfg["senha"], perfil.nome, "login.senha"))
-    await campo_senha.fill(obter_segredo("senha"))
+    await _preencher_verificado(campo_senha, obter_segredo("senha"))
     botao, _ = await localizar_alvo(pagina, alvo_de_dados(cfg["entrar"], perfil.nome, "login.entrar"))
+    # Última conferência: se a página limpou o usuário depois do preenchimento, preenche de novo.
+    usuario_esperado = obter_segredo("usuario")
+    if await campo_usuario.input_value() != usuario_esperado:
+        await _preencher_verificado(campo_usuario, usuario_esperado)
     await botao.click()
 
     try:
