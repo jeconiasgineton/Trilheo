@@ -4,8 +4,9 @@
 perfil: trilheo
 login:
   status: a_confirmar          # confirmar seletores na tela de login antes da primeira execução
-  usuario: {principal: {rotulo: "E-mail"}, alternativo: {papel: textbox, nome: "E-mail"}}
-  senha: {principal: {rotulo: "Senha"}, alternativo: {papel: textbox, nome: "Senha"}}
+  # Verificado na página pública de login: campos type=email e type=password, botão "Entrar".
+  usuario: {principal: {rotulo: "E-mail"}, alternativo: {css: "input[type=email]"}}
+  senha: {principal: {rotulo: "Senha"}, alternativo: {css: "input[type=password]"}}
   entrar: {principal: {papel: button, nome: "Entrar"}}
 seletores:
   botao_salvar: {papel: button, nome: "Salvar"}
