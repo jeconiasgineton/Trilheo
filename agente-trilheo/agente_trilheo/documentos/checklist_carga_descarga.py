@@ -22,9 +22,11 @@ import pdfplumber
 
 from agente_trilheo.documentos.base import ErroExtracao, ErroValidacao
 
-RE_MOTORISTA = re.compile(r"^\s*Motorista\s*[:\-]\s*(?P<v>.+?)\s*$", re.I | re.M)
-RE_PLACA = re.compile(r"Placa\s*[:\-]\s*(?P<v>[A-Z]{3}[-\s]?\d[A-Z0-9]\d{2})\b", re.I)
-RE_DATA = re.compile(r"Data\s*[:\-]\s*(?P<v>\d{2}/\d{2}/\d{4})", re.I)
+# Rótulos aceitos: "Motorista:", "Nome do motorista:", "Motorista(a):" / "Placa:", "Placa do veículo:" /
+# "Data:", "Data da inspeção:". Datas: dd/mm/aaaa ou aaaa-mm-dd.
+RE_MOTORISTA = re.compile(r"^\s*(?:Nome\s+do\s+)?Motorista(?:\(a\))?\s*[:\-]\s*(?P<v>.+?)\s*$", re.I | re.M)
+RE_PLACA = re.compile(r"Placa(?:\s+do\s+ve[ií]culo)?\s*[:\-]\s*(?P<v>[A-Z]{3}[-\s]?\d[A-Z0-9]\d{2})\b", re.I)
+RE_DATA = re.compile(r"Data(?:\s+da\s+inspe[çc][ãa]o)?\s*[:\-]\s*(?P<v>\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})", re.I)
 RE_SITUACAO = re.compile(r"Situa[çc][ãa]o\s*[:\-]\s*(?P<v>APROVAD[OA]|REPROVAD[OA])\b", re.I)
 RE_OPCAO = re.compile(r"\[(?P<marca>[Xx ])\]\s*(?P<resp>Sim|N[ãa]o)\b", re.I)
 SEPARADORES = " .:-–—_…"
@@ -105,10 +107,12 @@ def interpretar_texto(texto: str, nome_arquivo: str = "", caminho: str = "") -> 
 
     data_iso = None
     if data_bruta:
-        try:
-            data_iso = datetime.strptime(data_bruta, "%d/%m/%Y").date().isoformat()
-        except ValueError:
-            data_iso = None
+        for formato in ("%d/%m/%Y", "%Y-%m-%d"):
+            try:
+                data_iso = datetime.strptime(data_bruta, formato).date().isoformat()
+                break
+            except ValueError:
+                data_iso = None
 
     itens: list[Item] = []
     avisos: list[str] = []

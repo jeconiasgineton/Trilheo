@@ -101,3 +101,24 @@ def test_arquivo_corrompido_gera_erro_de_extracao(tmp_path):
     caminho.write_bytes(b"isto nao e um pdf")
     with pytest.raises(ErroExtracao):
         MODELO.extrair(caminho)
+
+
+def test_layout_real_do_cliente_rotulos_e_data_iso():
+    """Layout de um PDF real de teste: 'Nome do motorista', 'Placa do veículo', data ISO."""
+    texto = (
+        "Checklist de Inspeção de Motorista e Veículo\n"
+        "Nome do motorista: Carlos Henrique Souza\n"
+        "Placa do veículo: UDA4H32\n"
+        "Data da inspeção: 2026-12-01\n"
+        "Item Conforme\n"
+        "CNH válida e na categoria exigida [X] Sim\n"
+        "Freios testados [X] Sim\n"
+        "Situação: APROVADO\n"
+    )
+    dados = interpretar_texto(texto)
+    assert dados.motorista == "Carlos Henrique Souza"
+    assert dados.placa == "UDA4H32"
+    assert dados.data == "2026-12-01"
+    assert dados.situacao == "APROVADO"
+    assert len(dados.itens) == 2
+    assert MODELO.validar(dados) == []
