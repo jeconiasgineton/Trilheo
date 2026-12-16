@@ -44,3 +44,24 @@ def pasta_navegadores_empacotados() -> Path | None:
     """Chromium do Playwright empacotado junto com o instalador, se existir."""
     candidata = pasta_raiz_app() / "navegadores"
     return candidata if candidata.is_dir() else None
+
+
+def pasta_playbooks_usuario() -> Path:
+    """Playbooks editáveis pelo usuário (treinamento grava aqui). Program Files é somente leitura."""
+    return pasta_dados() / "playbooks"
+
+
+def semear_playbooks_usuario() -> None:
+    """Na primeira execução, copia os playbooks do programa para a pasta do usuário.
+    Nunca sobrescreve arquivos que já existem lá (eles podem ter sido treinados)."""
+    import shutil
+
+    destino = pasta_playbooks_usuario()
+    origem = pasta_playbooks_padrao()
+    if not origem.is_dir() or origem.resolve() == destino.resolve():
+        return
+    for arquivo in origem.rglob("*.yaml"):
+        alvo = destino / arquivo.relative_to(origem)
+        if not alvo.exists():
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(arquivo, alvo)

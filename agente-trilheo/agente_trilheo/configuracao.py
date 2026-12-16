@@ -61,7 +61,7 @@ class Configuracao:
     pasta_monitorada: Path = Path(r"C:\Projetos\Trilheo\Modelos de formularios testes")
     pasta_erro: Path = Path(r"C:\Projetos\Trilheo\_erro")
     pasta_processados: Path = Path(r"C:\Projetos\Trilheo\_processados")
-    pasta_playbooks: Path = field(default_factory=caminhos.pasta_playbooks_padrao)
+    pasta_playbooks: Path = field(default_factory=caminhos.pasta_playbooks_usuario)
     intervalo_varredura_s: float = 3.0
     estabilidade_s: float = 2.0
     mover_processados: bool = True
@@ -89,7 +89,10 @@ class Configuracao:
         if caminho.exists():
             with caminho.open(encoding="utf-8") as arq:
                 dados = yaml.safe_load(arq) or {}
-        return cls.de_dicionario(dados, caminho)
+        cfg = cls.de_dicionario(dados, caminho)
+        if cfg.pasta_playbooks == caminhos.pasta_playbooks_usuario():
+            caminhos.semear_playbooks_usuario()
+        return cfg
 
     @classmethod
     def de_dicionario(cls, dados: dict[str, Any], caminho: Path | None = None) -> "Configuracao":
