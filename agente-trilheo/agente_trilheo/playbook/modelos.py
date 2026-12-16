@@ -49,10 +49,10 @@ class Passo:
 
 
 @dataclass(frozen=True)
-class Sistema:
+class Perfil:
+    """Como operar um tipo de sistema web: login e seletores. Nunca contém URL nem credencial."""
+
     nome: str
-    url_base: str
-    dominios: tuple[str, ...]
     login: dict[str, Any] | None
     seletores: dict[str, Any] = field(default_factory=dict)
     origem: Path | None = None
@@ -60,12 +60,12 @@ class Sistema:
 
 @dataclass(frozen=True)
 class Tarefa:
+    """Passos de uma tarefa. A URL da tela e o sistema são definidos na configuração local."""
+
     nome: str
-    sistema: str
+    perfil: str
     modelo_documento: str
     padrao_nome: str
-    destino_url: str
-    ambiente: str
     status: str
     passos: tuple[Passo, ...]
     sucesso: Verificacao

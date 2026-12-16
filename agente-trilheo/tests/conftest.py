@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from agente_trilheo.configuracao import Configuracao
+from agente_trilheo.configuracao import Configuracao, SistemaConfig, TarefaConfig
 
 RAIZ = Path(__file__).resolve().parent.parent
 PASTA_PDFS = RAIZ / "tests" / "fixtures" / "checklists"
@@ -38,7 +38,11 @@ def cfg_tmp(tmp_path: Path) -> Configuracao:
         estabilidade_s=0.0,
         tentativas=2,
         navegador_visivel=False,
-        dominios_permitidos=("trilheo.vercel.app", "127.0.0.1"),
+        sistemas={"teste-local": SistemaConfig(nome="teste-local", perfil="trilheo",
+                                               url="http://127.0.0.1:9/", usuario="operador@teste.local")},
+        tarefas={"checklist_carga_descarga": TarefaConfig(nome="checklist_carga_descarga",
+                                                          sistema="teste-local",
+                                                          url="http://127.0.0.1:9/forms/checklist")},
     )
 
 

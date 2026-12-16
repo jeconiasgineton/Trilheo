@@ -18,7 +18,7 @@ AMOSTRA = ModeloChecklistCargaDescarga().contexto(
 
 def _eventos_gravados():
     return [
-        EventoGravado(tipo="navegacao", url="https://trilheo.vercel.app/trilheo-deploy-test/forms/x"),
+        EventoGravado(tipo="navegacao", url="http://127.0.0.1:9/forms/checklist"),
         EventoGravado(tipo="preencher", alvo={"rotulo": "Placa", "tag": "input", "testid": "campo-placa", "papel": "textbox"}, valor="ABC1D23"),
         EventoGravado(tipo="preencher", alvo={"rotulo": "Placa", "tag": "input", "testid": "campo-placa", "papel": "textbox"}, valor="ABC1D23"),
         EventoGravado(tipo="preencher", alvo={"rotulo": "Motorista", "tag": "input", "papel": "textbox"}, valor="Carlos Eduardo Lima"),
@@ -31,13 +31,15 @@ def _eventos_gravados():
 
 
 def test_conversor_gera_placeholders_segredo_itens_e_envio():
-    passos = conversor.converter(_eventos_gravados(), amostra=AMOSTRA, url_inicial=None)
+    passos = conversor.converter(_eventos_gravados(), amostra=AMOSTRA, url_tela="http://127.0.0.1:9/forms/checklist")
     por_id = {p["id"]: p for p in passos}
 
     placa = next(p for p in passos if p.get("valor") == "{pdf.placa}")
     assert placa["acao"] == "preencher"
     assert placa["alvo"]["principal"] == {"testid": "campo-placa"}
-    assert "{segredo.trilheo.senha}" in [p.get("valor") for p in passos]
+    assert "{segredo.senha}" in [p.get("valor") for p in passos]
+    # A tela de destino vira {tarefa.url}: a URL não fica gravada no playbook
+    assert passos[0]["acao"] == "navegar" and passos[0]["url"] == "{tarefa.url}"
 
     # Duplicidade de preenchimento do mesmo campo não gera dois passos seguidos de placa
     assert sum(1 for p in passos if p.get("valor") == "{pdf.placa}") == 1
@@ -55,12 +57,11 @@ def test_conversor_gera_placeholders_segredo_itens_e_envio():
 
 
 def test_rascunho_gerado_passa_na_validacao_e_pode_ser_promovido(tmp_path):
-    sistemas, _ = carregar_todos(PASTA_PLAYBOOKS)
-    passos = conversor.converter(_eventos_gravados(), amostra=AMOSTRA)
-    dados = montar_tarefa("checklist_teste", "trilheo", passos, modelo_documento="checklist_carga_descarga",
-                          destino_url="https://trilheo.vercel.app/trilheo-deploy-test/forms/x")
+    perfis, _ = carregar_todos(PASTA_PLAYBOOKS)
+    passos = conversor.converter(_eventos_gravados(), amostra=AMOSTRA, url_tela="http://127.0.0.1:9/forms/checklist")
+    dados = montar_tarefa("checklist_teste", "trilheo", passos, modelo_documento="checklist_carga_descarga")
     rascunho = escrever_rascunho(tmp_path / "checklist_teste.rascunho.yaml", dados)
-    tarefa = carregar_tarefa(rascunho, sistemas)
+    tarefa = carregar_tarefa(rascunho, perfis)
     assert len(tarefa.passos) == len(passos)
     assert not tarefa.confirmada
 
@@ -68,14 +69,14 @@ def test_rascunho_gerado_passa_na_validacao_e_pode_ser_promovido(tmp_path):
     import pytest
     from agente_trilheo.playbook import ErroPlaybook
     with pytest.raises(ErroPlaybook, match="ainda a confirmar"):
-        promover(rascunho, sistemas)
+        promover(rascunho, perfis)
 
     # Após o usuário revisar e marcar cada passo como confirmado, a promoção gera a tarefa executável
     texto = rascunho.read_text(encoding="utf-8").replace("status: a_confirmar", "status: confirmado")
     rascunho.write_text(texto, encoding="utf-8")
-    final = promover(rascunho, sistemas)
+    final = promover(rascunho, perfis)
     assert final.name == "checklist_teste.yaml"
-    assert carregar_tarefa(final, sistemas).confirmada
+    assert carregar_tarefa(final, perfis).confirmada
 
 
 def test_linguagem_natural_valida_saida_do_modelo(monkeypatch):

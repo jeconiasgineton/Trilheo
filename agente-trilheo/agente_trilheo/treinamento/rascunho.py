@@ -8,30 +8,27 @@ from typing import Any
 import yaml
 
 from agente_trilheo.playbook.carregador import ErroPlaybook, carregar_tarefa
-from agente_trilheo.playbook.modelos import Sistema
+from agente_trilheo.playbook.modelos import Perfil
 
 
 def montar_tarefa(
     nome: str,
-    sistema: str,
+    perfil: str,
     passos: list[dict[str, Any]],
     *,
     modelo_documento: str,
-    destino_url: str,
-    ambiente: str = "teste",
     padrao_nome: str = "*.pdf",
     campos_obrigatorios: list[str] | None = None,
     descricao: str | None = None,
 ) -> dict[str, Any]:
     dados: dict[str, Any] = {
         "tarefa": nome,
-        "sistema": sistema,
+        "perfil": perfil,
         "status": "rascunho",
         "aprovado_em": None,
         "gatilho": {"padrao_nome": padrao_nome},
         "modelo_documento": modelo_documento,
         "campos_obrigatorios": campos_obrigatorios or ["motorista", "placa", "data", "situacao", "itens"],
-        "destino": {"url": destino_url, "ambiente": ambiente},
         "sucesso": {"tipo": "nenhuma", "descricao": "a confirmar: mensagem ou registro que comprova o envio"},
         "passos": passos,
     }
@@ -55,17 +52,17 @@ def caminho_final(pasta_tarefas: Path, nome: str) -> Path:
     return pasta_tarefas / f"{nome}.yaml"
 
 
-def validar_rascunho(caminho: Path, sistemas: dict[str, Sistema]):
+def validar_rascunho(caminho: Path, perfis: dict[str, Perfil]):
     """Valida o rascunho com as mesmas regras da execução (sem exigir confirmação)."""
-    return carregar_tarefa(caminho, sistemas)
+    return carregar_tarefa(caminho, perfis)
 
 
-def promover(rascunho: Path, sistemas: dict[str, Sistema]) -> Path:
+def promover(rascunho: Path, perfis: dict[str, Perfil]) -> Path:
     """Confirmação: só aceita se TODOS os passos estiverem com status 'confirmado'.
     Grava <nome>.yaml (tarefa executável). O rascunho é mantido como registro do treinamento."""
     from datetime import datetime
 
-    tarefa = carregar_tarefa(rascunho, sistemas)
+    tarefa = carregar_tarefa(rascunho, perfis)
     pendentes = tarefa.passos_pendentes()
     if pendentes:
         raise ErroPlaybook("passos ainda a confirmar: " + ", ".join(pendentes))

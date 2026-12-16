@@ -2,7 +2,7 @@
 
 Agente autônomo para **Windows 10/11** que monitora uma pasta, lê PDFs de checklist e preenche o formulário correspondente no **Trilheo**, anexando o PDF original ao final.
 
-> **Status: fase 1 (estrutura, núcleo e modo de treinamento).** Nenhuma ação foi executada contra o Trilheo. O primeiro treinamento e o primeiro dry run dependem da confirmação do login de teste (ver [Pendências](#pendências-e-o-que-depende-do-treinamento)).
+> **Status: fase 1 (estrutura, núcleo e modo de treinamento), multissistema.** Nenhuma URL ou credencial está no código: sistemas, URLs e usuários ficam na configuração local do agente; as senhas no Credential Manager. Nenhuma ação foi executada contra sistema real.
 
 ## Estrutura
 
@@ -13,7 +13,8 @@ agente-trilheo/
 │  ├─ monitor.py            varredura da pasta (estabilidade, ignora temporários)
 │  ├─ registro.py           SQLite: SHA-256 de cada PDF processado (processa uma única vez)
 │  ├─ politica.py           permissões: ler só a pasta; escrever só _erro/_processados; allowlist
-│  ├─ segredos.py           Windows Credential Manager (keyring)
+│  ├─ configuracao.py       agente.yaml local: sistemas (URL, perfil, usuário) e tarefas (URL da tela)
+│  ├─ segredos.py           senhas por sistema no Credential Manager (keyring)
 │  ├─ documentos/           extratores de PDF por modelo (checklist_carga_descarga)
 │  ├─ playbook/             leitura/validação de YAML e resolução de placeholders
 │  ├─ navegador/            Playwright: sessão com allowlist, seletores, login, executor, gravador
@@ -21,10 +22,10 @@ agente-trilheo/
 │  ├─ servico/              processador (fluxo completo), execução, laço do monitor
 │  └─ agente/sdk.py         ponte para o Claude Agent SDK
 ├─ playbooks/
-│  ├─ sistemas/trilheo.yaml
-│  └─ tarefas/checklist_carga_descarga.yaml   (rascunho: todos os passos "a_confirmar")
-├─ config/agente.exemplo.yaml
-├─ tests/                   70 testes (inclui Chromium real contra páginas locais)
+│  ├─ perfis/trilheo.yaml                     perfil de sistema (sem URL, sem credencial)
+│  └─ tarefas/checklist_carga_descarga.yaml   (rascunho: passos "a_confirmar", sem URL)
+├─ config/agente.exemplo.yaml   (exemplo com placeholders)
+├─ tests/                   71 testes (inclui Chromium real contra páginas locais)
 ├─ build/                   PyInstaller (agente.spec), build.ps1, instalador Inno Setup
 └─ docs/PLAYBOOKS.md        como ensinar novas tarefas e sistemas em YAML
 ```
@@ -41,22 +42,23 @@ python -m pytest -q
 
 Testes com Chromium real rodam quando `AGENTE_CHROMIUM_PATH` aponta para um Chromium (ou `AGENTE_TESTES_NAVEGADOR=1`). Sem isso, eles são pulados. Os testes usam páginas locais em `tests/fixtures/paginas/`, **nunca** o Trilheo.
 
-## Configuração
+## Configuração (sistemas que o agente acessa)
 
-1. Copie `config/agente.exemplo.yaml` para `%APPDATA%\AgenteTrilheo\agente.yaml` (ou aponte `AGENTE_CONFIG`, ou use `--config`). Ele define pastas, intervalos, domínios permitidos e o modelo Claude (`claude-haiku-5-5` por padrão).
-2. Grave as credenciais. Nada disso vai para arquivo ou log:
-
-```bash
-agente.exe configurar
-```
-
-Pede o usuário e a senha do Trilheo (Credential Manager) e a chave da API Anthropic. A chave também pode vir da variável `ANTHROPIC_API_KEY`.
-
-3. Valide os playbooks (não executa nada):
+A configuração fica por usuário em `%APPDATA%\AgenteTrilheo\agente.yaml`. Cadastre pelos comandos (eles gravam o arquivo):
 
 ```bash
-agente.exe validar-playbooks
+agente.exe configurar                       # cria o agente.yaml, cadastra sistemas e a chave da API
+agente.exe sistemas adicionar --nome sistema-a --perfil trilheo --url https://endereco-do-sistema/ --usuario operador@empresa
+agente.exe sistemas listar
+agente.exe sistemas senha --nome sistema-a  # troca a senha
+agente.exe sistemas remover --nome sistema-a
+agente.exe validar-playbooks                # valida perfis, tarefas e configuração (não executa nada)
 ```
+
+- **URL e usuário** ficam no `agente.yaml`. **A senha** fica no Credential Manager (não em texto puro).
+- **Chave da API Anthropic:** variável `ANTHROPIC_API_KEY` ou o Credential Manager (`agente configurar`).
+- A **allowlist** do navegador é formada só pelos domínios dos sistemas cadastrados. Não há domínio fixo.
+- Modelo de exemplo em `config/agente.exemplo.yaml`.
 
 ## Treinamento (faça isto antes de qualquer envio)
 
@@ -64,10 +66,10 @@ O treinamento abre o Chromium **visível**. Você faz no sistema o que deve ser 
 
 ```bash
 # 1) Gravação, usando um PDF de amostra para o agente reconhecer os valores (placa, nome...)
-agente.exe treinar --sistema trilheo --tarefa checklist_carga_descarga --arquivo "C:\Projetos\Trilheo\Modelos de formularios testes\amostra.pdf"
+agente.exe treinar --sistema sistema-a --tarefa checklist_carga_descarga --url https://endereco-da-tela/ --arquivo "C:\Projetos\Trilheo\Modelos de formularios testes\amostra.pdf"
 
 # 2) (Opcional) complemento em linguagem natural, que ordena os passos
-agente.exe treinar --sistema trilheo --tarefa checklist_carga_descarga --sem-gravacao --descricao "primeiro preencha a placa, depois o nome, depois a data, depois marque os itens e anexe o PDF"
+agente.exe treinar --sistema sistema-a --tarefa checklist_carga_descarga --sem-gravacao --descricao "primeiro preencha a placa, depois o nome, depois a data, depois marque os itens e anexe o PDF"
 
 # 3) Revise playbooks\tarefas\checklist_carga_descarga.rascunho.yaml e troque o status de cada passo para confirmado.
 # 4) Confirme: gera playbooks\tarefas\checklist_carga_descarga.yaml
@@ -75,7 +77,8 @@ agente.exe treinar --tarefa checklist_carga_descarga --confirmar
 ```
 
 Regras do treinamento:
-- Senha digitada na gravação **não** é guardada: vira `{segredo.trilheo.senha}`.
+- Senha digitada na gravação **não** é guardada: vira `{segredo.senha}` (a do sistema em execução).
+- A URL da tela informada em `--url` é salva na configuração da tarefa (`tarefas:` do agente.yaml); no playbook vira `{tarefa.url}`.
 - Um campo preenchido com o mesmo valor do PDF de amostra vira placeholder (ex.: `{pdf.placa}`).
 - Os itens do checklist viram **um** passo `para_cada: pdf.itens`, com seletor templado (`{item.texto}`).
 - Um clique em Salvar/Enviar é marcado como passo de envio.
@@ -112,9 +115,9 @@ agente.exe registro --liberar <prefixo_do_sha256>
 ## Segurança e permissões
 
 - **Leitura:** só a pasta monitorada. **Escrita:** só `_erro` e `_processados`. Ambos são verificados no código.
-- **Rede:** o navegador bloqueia qualquer domínio fora de `seguranca.dominios_permitidos` (padrão: `trilheo.vercel.app`). A verificação é em cada requisição.
+- **Rede:** o navegador bloqueia qualquer domínio fora dos sistemas cadastrados. A verificação é em cada requisição.
 - **Ambiente:** envio só para ambiente `teste`. Produção fica bloqueada até `permitir_producao: true`.
-- **Segredos:** Credential Manager. Nunca em YAML, código, instalador ou log. A chave da Anthropic vem de `ANTHROPIC_API_KEY` ou do Credential Manager.
+- **Segredos:** senhas no Credential Manager, por sistema. Nunca em YAML, código, instalador ou log. A chave da Anthropic vem de `ANTHROPIC_API_KEY` ou do Credential Manager.
 - **Log:** `%APPDATA%\AgenteTrilheo\logs\agente.log`, com rotação (5 MB x 10). CPF e CNH são mascarados, o nome do motorista aparece abreviado (`Carlos E. L.`), e valores de segredo viram `***`.
 - **Nada é apagado.** Erros e sucessos são movimentos de arquivo.
 
@@ -139,17 +142,19 @@ O script roda os testes, baixa o Chromium do Playwright para `build\saida\navega
 O instalador:
 - instala em `Program Files\AgenteTrilheo`;
 - cria `C:\Projetos\Trilheo`, `...\_erro` e `...\_processados`;
-- pede as credenciais e a chave da API no console e as grava no Credential Manager do usuário que instala;
+- pede o cadastro do(s) sistema(s) e a chave da API no console (senhas no Credential Manager do usuário);
 - registra, se marcado, a tarefa agendada `AgenteTrilheo` no logon do usuário (`agente tarefa-agendada`). A desinstalação remove a tarefa.
+- não copia nenhuma URL nem senha: a configuração é feita no `agente configurar`, por usuário.
 
 ## Pendências e o que depende do treinamento
 
 **Dependem de você (treinamento e confirmação):**
-- Confirmar o **login de teste** e o ambiente (`deploy-test`) antes de qualquer execução contra o Trilheo.
-- Treinar a tela **Checklist Carga e descarga** (`agente treinar ...`). Hoje todos os 8 passos estão `a_confirmar`, por isso nada roda.
+- Cadastrar o sistema de **teste** (URL, usuário e senha) com `agente sistemas adicionar`, e confirmar que é de teste antes de qualquer execução.
+- Treinar a tela do checklist (`agente treinar --sistema ... --tarefa ... --url ...`). Hoje todos os 8 passos estão `a_confirmar`, por isso nada roda.
 - Confirmar a semântica dos itens: presume-se que `[X]` no PDF = caixa marcada no formulário, e que `[X] Sim` = conforme. A conferir com os PDFs reais.
 - Confirmar o formato da data que o formulário aceita (`dd/mm/aaaa` ou `aaaa-mm-dd`).
-- Confirmar a mensagem de sucesso exibida pelo Trilheo (`sucesso`).
+- Confirmar a mensagem de sucesso exibida pelo sistema (`sucesso`).
+- Confirmar os seletores do login do perfil `trilheo` (marcados como a confirmar).
 - Enviar os **10 PDFs reais** (5 aprovados, 5 reprovados). **Não estão no repositório.** Os 10 usados nos testes são **sintéticos** (`tests/fixtures/gerar_checklists.py`). A extração precisa ser conferida contra os reais.
 
 **Não verificado neste ambiente (Linux):**

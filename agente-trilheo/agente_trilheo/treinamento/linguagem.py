@@ -22,9 +22,9 @@ Cada passo: {"id", "acao" (navegar|preencher|clicar|marcar|selecionar|anexar_arq
 "valor": texto ou booleano ou null, "url": texto ou null, "verificacao": {"tipo": "nenhuma"}}.
 Seletores aceitos em alvo: {"testid"}, {"papel", "nome"}, {"rotulo"}, {"texto"}, {"placeholder"}, {"css"}.
 Valores de PDF usam placeholders: {pdf.placa}, {pdf.motorista}, {pdf.data}, {pdf.situacao}, {pdf.caminho}.
-Para itens do checklist use "para_cada": "pdf.itens" com alvo.nome "{item.texto}" e valor "{item.marcado}".
+Use {tarefa.url} para a tela alvo (nunca URL literal). Para itens do checklist use "para_cada": "pdf.itens" com alvo.nome "{item.texto}" e valor "{item.marcado}".
 NUNCA invente seletores que não aparecem nos passos gravados: se faltar um seletor, mantenha alvo null e status a_confirmar.
-NUNCA escreva senhas: use {segredo.trilheo.senha}."""
+NUNCA escreva senhas: use {segredo.senha}."""
 
 
 class RespostaInvalida(Exception):

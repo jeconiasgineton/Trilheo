@@ -1,0 +1,12 @@
+# Perfil "trilheo": como operar o sistema Trilheo (formulários).
+# NÃO contém URL nem credencial. A URL e o usuário ficam no agente.yaml (agente sistemas adicionar);
+# a senha fica no Credential Manager. Um mesmo perfil pode servir a vários sistemas cadastrados.
+perfil: trilheo
+login:
+  status: a_confirmar          # confirmar seletores na tela de login antes da primeira execução
+  usuario: {principal: {rotulo: "E-mail"}, alternativo: {papel: textbox, nome: "E-mail"}}
+  senha: {principal: {rotulo: "Senha"}, alternativo: {papel: textbox, nome: "Senha"}}
+  entrar: {principal: {papel: button, nome: "Entrar"}}
+seletores:
+  botao_salvar: {papel: button, nome: "Salvar"}
+  botao_escolher_arquivo: {papel: button, nome: "Escolher arquivo"}

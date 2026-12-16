@@ -1,6 +1,8 @@
-# Configuração do Agente Trilheo.
-# Copie para %APPDATA%\AgenteTrilheo\agente.yaml (ou aponte AGENTE_CONFIG para outro arquivo).
-# Segredos (senha do Trilheo, chave da Anthropic) NÃO ficam aqui: use `agente configurar`.
+# Configuração do Agente Trilheo (exemplo).
+# Local real: %APPDATA%\AgenteTrilheo\agente.yaml  (ou AGENTE_CONFIG / --config).
+# Prefira o comando `agente sistemas adicionar` em vez de editar à mão.
+# Senhas NÃO ficam aqui: estão no Credential Manager (agente sistemas senha <nome>).
+# Os endereços abaixo são placeholders de exemplo.
 
 modelo_claude: claude-haiku-5-5
 
@@ -8,23 +10,33 @@ pastas:
   monitorada: C:\Projetos\Trilheo\Modelos de formularios testes
   erro: C:\Projetos\Trilheo\_erro
   processados: C:\Projetos\Trilheo\_processados
-  # playbooks: C:\Program Files\AgenteTrilheo\playbooks   # padrão: pasta playbooks ao lado do executável
 
 monitor:
-  intervalo_varredura_s: 3     # de quanto em quanto tempo olhar a pasta
-  estabilidade_s: 2            # arquivo precisa ficar sem mudar por este tempo antes de ser lido
-  mover_processados: true      # após sucesso, move o PDF para _processados (nunca apaga)
+  intervalo_varredura_s: 3
+  estabilidade_s: 2
+  mover_processados: true
 
 execucao:
-  tentativas: 2                # 1 tentativa + 1 nova tentativa em caso de erro
+  tentativas: 2
   navegador_visivel: true
-  ambiente: teste              # teste | producao. Envio só ocorre em ambiente "teste" (ou se permitir_producao)
   permitir_producao: false
 
 seguranca:
-  # Domínios que o navegador pode acessar. Qualquer outro domínio é bloqueado.
-  dominios_permitidos:
-    - trilheo.vercel.app
+  dominios_extras: []        # só se um sistema precisar de domínio extra (ex.: SSO). Normalmente vazio.
+
+# Sistemas que o agente acessa. Cada um: perfil (playbook), URL, usuário e ambiente.
+sistemas:
+  sistema-a-teste:
+    perfil: trilheo          # playbooks/perfis/trilheo.yaml
+    url: https://sistema-a.exemplo.com/
+    usuario: operador@exemplo.com
+    ambiente: teste          # teste | producao
+
+# Tarefas ligadas a um sistema e à tela (URL) do formulário. Gerado por `agente treinar --url`.
+tarefas:
+  checklist_carga_descarga:
+    sistema: sistema-a-teste
+    url: https://sistema-a.exemplo.com/forms/abc123
 
 logs:
   nivel: INFO

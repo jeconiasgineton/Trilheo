@@ -76,10 +76,17 @@ def _item_do_pdf(texto: str, amostra: dict[str, Any] | None) -> int | None:
     return None
 
 
+def _url_para_placeholder(url: str, url_tela: str | None) -> str:
+    """A URL da tela fica na configuração local: no playbook entra como {tarefa.url}."""
+    if url_tela and url.split("?")[0].rstrip("/") == url_tela.split("?")[0].rstrip("/"):
+        return "{tarefa.url}"
+    return url
+
+
 def converter(
     eventos: list[EventoGravado],
     amostra: dict[str, Any] | None = None,
-    url_inicial: str | None = None,
+    url_tela: str | None = None,
 ) -> list[dict[str, Any]]:
     passos: list[dict[str, Any]] = []
     contadores: dict[str, int] = {}
@@ -100,15 +107,18 @@ def converter(
                 return
         passos.append(passo)
 
-    if url_inicial:
-        adicionar({"id": "abrir_formulario", "acao": "navegar", "url": url_inicial, "status": "a_confirmar",
-                   "descricao": "Abrir a tela alvo (gerado a partir da URL informada)",
+    if url_tela:
+        adicionar({"id": "abrir_formulario", "acao": "navegar", "url": "{tarefa.url}", "status": "a_confirmar",
+                   "descricao": "Abrir a tela alvo (URL configurada para a tarefa)",
                    "verificacao": {"tipo": "nenhuma"}})
 
     for ev in eventos:
         if ev.tipo == "navegacao":
-            if ev.url and (not passos or passos[-1].get("url") != ev.url):
-                adicionar({"id": novo_id("navegar"), "acao": "navegar", "url": ev.url, "status": "a_confirmar",
+            if ev.url:
+                url_passo = _url_para_placeholder(ev.url, url_tela)
+                if passos and passos[-1].get("url") == url_passo:
+                    continue
+                adicionar({"id": novo_id("navegar"), "acao": "navegar", "url": url_passo, "status": "a_confirmar",
                            "descricao": "Navegação gravada", "verificacao": {"tipo": "nenhuma"}})
             continue
 
@@ -128,7 +138,7 @@ def converter(
 
         elif ev.tipo == "preencher":
             if ev.sensivel:
-                valor: Any = "{segredo.trilheo.senha}"
+                valor: Any = "{segredo.senha}"
                 nota = "Senha: valor vindo do Credential Manager (nunca gravado)"
             else:
                 valor = _placeholder_pdf(ev.valor or "", amostra) or (ev.valor or "")

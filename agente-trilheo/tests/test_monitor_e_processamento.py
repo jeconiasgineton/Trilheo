@@ -65,7 +65,7 @@ def _processador(cfg, registro, executor, confirmar=True):
     (o arquivo do playbook continua como rascunho)."""
     import dataclasses
 
-    sistemas, tarefas = carregar_todos(PASTA_PLAYBOOKS)
+    perfis, tarefas = carregar_todos(PASTA_PLAYBOOKS)
     if confirmar:
         tarefas = {
             nome: dataclasses.replace(
@@ -75,13 +75,13 @@ def _processador(cfg, registro, executor, confirmar=True):
             )
             for nome, t in tarefas.items()
         }
-    return Processador(cfg, Politica(cfg), registro, sistemas, tarefas, executor)
+    return Processador(cfg, Politica(cfg), registro, perfis, tarefas, executor)
 
 
 def test_pdf_salvo_na_pasta_e_processado_uma_unica_vez(cfg_tmp, tmp_path):
     chamadas = []
 
-    async def executor_falso(tarefa, sistema, contexto, cfg, politica, *, enviar):
+    async def executor_falso(tarefa, perfil, sistema, url, contexto, cfg, politica, *, enviar):
         chamadas.append(contexto["pdf"]["placa"])
         return ResultadoExecucao(sucesso=True, enviado=enviar)
 
@@ -111,7 +111,7 @@ def test_pdf_salvo_na_pasta_e_processado_uma_unica_vez(cfg_tmp, tmp_path):
 def test_pdf_alterado_conta_como_novo_arquivo(cfg_tmp, tmp_path):
     chamadas = []
 
-    async def executor_falso(tarefa, sistema, contexto, cfg, politica, *, enviar):
+    async def executor_falso(tarefa, perfil, sistema, url, contexto, cfg, politica, *, enviar):
         chamadas.append(contexto["pdf"]["placa"])
         return ResultadoExecucao(sucesso=True, enviado=enviar)
 
@@ -195,14 +195,14 @@ def test_nao_repete_envio_quando_ele_ja_ocorreu(cfg_tmp, tmp_path):
 def test_pdf_sem_tarefa_correspondente_fica_no_lugar(cfg_tmp, tmp_path):
     shutil.copy(PASTA_PDFS / "checklist_aprovado_04.pdf", cfg_tmp.pasta_monitorada / "outro_formulario.txt.pdf")
     # Só há tarefa para *.pdf, então renomeamos a tarefa para um padrão que não casa.
-    sistemas, tarefas = carregar_todos(PASTA_PLAYBOOKS)
+    perfis, tarefas = carregar_todos(PASTA_PLAYBOOKS)
     tarefa = tarefas["checklist_carga_descarga"]
     import dataclasses
     tarefas = {tarefa.nome: dataclasses.replace(tarefa, padrao_nome="*carga*.pdf")}
     politica = Politica(cfg_tmp)
     monitor = MonitorPasta(cfg_tmp.pasta_monitorada, politica, estabilidade_s=0.0, relogio=Relogio())
     with RegistroProcessados(tmp_path / "registro.db") as registro:
-        processador = Processador(cfg_tmp, politica, registro, sistemas, tarefas, None)
+        processador = Processador(cfg_tmp, politica, registro, perfis, tarefas, None)
         resultados = [asyncio.run(processador.processar(a)) for a in monitor.varrer()]
     assert resultados[0].status == "ignorado"
     assert (cfg_tmp.pasta_monitorada / "outro_formulario.txt.pdf").exists()

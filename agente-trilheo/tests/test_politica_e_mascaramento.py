@@ -25,14 +25,27 @@ def test_escreve_somente_em_erro_e_processados(cfg_tmp):
     assert not politica.pode_escrever(cfg_tmp.pasta_monitorada / "x.pdf")
 
 
-def test_allowlist_de_dominios(cfg_tmp):
-    politica = Politica(cfg_tmp)
-    assert politica.dominio_permitido("https://trilheo.vercel.app/trilheo-deploy-test/forms/x")
-    assert politica.dominio_permitido("https://sub.trilheo.vercel.app/")
-    assert not politica.dominio_permitido("https://trilheo.vercel.app.evil.com/")
+def test_allowlist_vem_dos_sistemas_cadastrados(cfg_tmp):
+    import dataclasses
+    from agente_trilheo.configuracao import SistemaConfig
+
+    cfg = dataclasses.replace(cfg_tmp, sistemas={
+        "app": SistemaConfig(nome="app", perfil="p", url="https://app.exemplo.test/entrada", usuario="u"),
+    })
+    politica = Politica(cfg)
+    assert cfg.dominios_permitidos == ("app.exemplo.test",)
+    assert politica.dominio_permitido("https://app.exemplo.test/forms/x")
+    assert politica.dominio_permitido("https://sub.app.exemplo.test/")
+    assert not politica.dominio_permitido("https://app.exemplo.test.evil.com/")
     assert not politica.dominio_permitido("https://exemplo.com/")
     with pytest.raises(ViolacaoPolitica):
         politica.exigir_dominio("https://exemplo.com/")
+
+
+def test_sem_sistemas_nada_e_permitido(cfg_tmp):
+    import dataclasses
+    politica = Politica(dataclasses.replace(cfg_tmp, sistemas={}, tarefas={}))
+    assert not politica.dominio_permitido("https://qualquer.exemplo/")
 
 
 def test_envio_bloqueado_fora_de_teste(cfg_tmp):

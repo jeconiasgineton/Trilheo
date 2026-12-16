@@ -1,4 +1,4 @@
-"""Testes com Chromium real contra páginas locais (nunca contra o Trilheo)."""
+"""Testes com Chromium real contra páginas locais (nunca contra sistemas reais)."""
 
 from __future__ import annotations
 
@@ -10,16 +10,17 @@ from pathlib import Path
 import pytest
 import yaml
 
+from agente_trilheo.configuracao import SistemaConfig
+from agente_trilheo.documentos.checklist_carga_descarga import ModeloChecklistCargaDescarga
 from agente_trilheo.navegador.executor import ExecutorTarefa
 from agente_trilheo.navegador.gravador import Gravador
 from agente_trilheo.navegador.login import garantir_login
 from agente_trilheo.navegador.sessao import abrir_sessao
-from agente_trilheo.playbook.carregador import carregar_sistema, carregar_tarefa
+from agente_trilheo.playbook.carregador import carregar_perfil, carregar_tarefa
 from agente_trilheo.politica import Politica
-from agente_trilheo.documentos.checklist_carga_descarga import ModeloChecklistCargaDescarga
 from tests.conftest import PASTA_PDFS, PASTA_PLAYBOOKS, requer_navegador
 
-PDF = PASTA_PDFS / "checklist_reprovado_06.pdf"  # 2 itens marcados como Não
+PDF = PASTA_PDFS / "checklist_reprovado_06.pdf"  # itens 3 e 5 marcados como Não
 
 
 def _copiar_pdf(cfg, nome="checklist_reprovado_06.pdf") -> Path:
@@ -28,28 +29,35 @@ def _copiar_pdf(cfg, nome="checklist_reprovado_06.pdf") -> Path:
     return destino
 
 
-def _playbooks_locais(tmp_path: Path, base: str) -> Path:
-    """Copia o playbook de exemplo para tmp, aponta para a página local e confirma todos os passos."""
+def _playbooks_locais(tmp_path: Path) -> Path:
+    """Copia o playbook de exemplo para tmp (sem URL), com login de teste e passos confirmados."""
     pasta = tmp_path / "playbooks"
-    (pasta / "sistemas").mkdir(parents=True)
+    (pasta / "perfis").mkdir(parents=True)
     (pasta / "tarefas").mkdir(parents=True)
-    sistema = {"sistema": "local", "url_base": base + "/", "dominios": ["127.0.0.1"]}
-    (pasta / "sistemas" / "local.yaml").write_text(yaml.safe_dump(sistema), encoding="utf-8")
+    with (PASTA_PLAYBOOKS / "perfis" / "trilheo.yaml").open(encoding="utf-8") as arq:
+        perfil = yaml.safe_load(arq)
+    perfil["login"]["status"] = "confirmado"
+    (pasta / "perfis" / "trilheo.yaml").write_text(yaml.safe_dump(perfil, allow_unicode=True), encoding="utf-8")
 
     with (PASTA_PLAYBOOKS / "tarefas" / "checklist_carga_descarga.yaml").open(encoding="utf-8") as arq:
         tarefa = yaml.safe_load(arq)
-    tarefa["sistema"] = "local"
     tarefa["status"] = "confirmado"
-    tarefa["destino"]["url"] = base + "/checklist_local.html"
-    tarefa["destino"]["ambiente"] = "teste"
     tarefa["sucesso"] = {"tipo": "texto", "valor": "Checklist salvo com sucesso"}
-    tarefa["passos"][0]["url"] = base + "/checklist_local.html"
     for passo in tarefa["passos"]:
         passo["status"] = "confirmado"
         if passo["id"] == "preencher_data":
             passo["valor"] = "{pdf.data_br}"
-    (pasta / "tarefas" / "checklist_carga_descarga.yaml").write_text(yaml.safe_dump(tarefa, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    (pasta / "tarefas" / "checklist_carga_descarga.yaml").write_text(
+        yaml.safe_dump(tarefa, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
     return pasta
+
+
+def _perfil_e_tarefa(tmp_path: Path):
+    pasta = _playbooks_locais(tmp_path)
+    perfil = carregar_perfil(pasta / "perfis" / "trilheo.yaml")
+    tarefa = carregar_tarefa(pasta / "tarefas" / "checklist_carga_descarga.yaml", {perfil.nome: perfil})
+    return perfil, tarefa
 
 
 @requer_navegador
@@ -79,8 +87,7 @@ def test_gravador_registra_acoes_e_nao_grava_senha(servidor_local, cfg_tmp):
             return gravador.eventos
 
     eventos = asyncio.run(cenario())
-    tipos = [e.tipo for e in eventos]
-    assert "navegacao" in tipos
+    assert "navegacao" in [e.tipo for e in eventos]
     assert ("preencher", "ABC1D23") in [(e.tipo, e.valor) for e in eventos if e.tipo == "preencher"]
     assert ("selecionar", "REPROVADO") in [(e.tipo, e.valor) for e in eventos]
     assert any(e.tipo == "marcar" and e.marcado is True and e.alvo["nome"].startswith("Cinto") for e in eventos)
@@ -93,27 +100,24 @@ def test_gravador_registra_acoes_e_nao_grava_senha(servidor_local, cfg_tmp):
 
 @requer_navegador
 def test_execucao_dry_run_nao_envia_e_execucao_real_envia(servidor_local, cfg_tmp, tmp_path):
-    pasta = _playbooks_locais(tmp_path, servidor_local)
-    sistemas = {"local": carregar_sistema(pasta / "sistemas" / "local.yaml")}
-    tarefa = carregar_tarefa(pasta / "tarefas" / "checklist_carga_descarga.yaml", sistemas)
+    perfil, tarefa = _perfil_e_tarefa(tmp_path)
+    url_tela = servidor_local + "/checklist_local.html"
     pdf = _copiar_pdf(cfg_tmp)
     modelo = ModeloChecklistCargaDescarga()
-    contexto = modelo.contexto(modelo.extrair(pdf))
+    contexto = {**modelo.contexto(modelo.extrair(pdf)), "tarefa": {"url": url_tela}}
     politica = Politica(cfg_tmp)
 
     async def executar(enviar: bool):
         async with abrir_sessao(politica, visivel=False) as (_, pagina):
-            await pagina.goto(tarefa.destino_url)
-            executor = ExecutorTarefa(pagina, tarefa, sistemas["local"], contexto, politica,
-                                      enviar=enviar, obter_segredo=lambda n: "x")
+            await pagina.goto(url_tela)
+            executor = ExecutorTarefa(pagina, tarefa, contexto, politica, enviar=enviar, obter_segredo=lambda n: "x")
             return await executor.executar()
 
     seco = asyncio.run(executar(enviar=False))
     assert seco.sucesso, seco.erro
     assert not seco.enviado
     assert any(p.id == "salvar_formulario" and p.status == "suprimido" for p in seco.passos)
-    marcados = [p for p in seco.passos if p.id == "marcar_itens_checklist"]
-    assert len(marcados) == 6  # um passo por item do PDF
+    assert len([p for p in seco.passos if p.id == "marcar_itens_checklist"]) == 6  # um por item do PDF
 
     real = asyncio.run(executar(enviar=True))
     assert real.sucesso, real.erro
@@ -122,7 +126,8 @@ def test_execucao_dry_run_nao_envia_e_execucao_real_envia(servidor_local, cfg_tm
 
 @requer_navegador
 def test_navegador_bloqueia_dominio_fora_da_allowlist(servidor_local, cfg_tmp):
-    politica = Politica(dataclasses.replace(cfg_tmp, dominios_permitidos=("trilheo.vercel.app",)))
+    outro = SistemaConfig(nome="outro", perfil="trilheo", url="https://app.exemplo.test/", usuario="u")
+    politica = Politica(dataclasses.replace(cfg_tmp, sistemas={"outro": outro}, tarefas={}))
 
     async def cenario():
         async with abrir_sessao(politica, visivel=False) as (_, pagina):
@@ -133,36 +138,24 @@ def test_navegador_bloqueia_dominio_fora_da_allowlist(servidor_local, cfg_tmp):
 
 
 @requer_navegador
-def test_login_preenche_credenciais_e_so_quando_necessario(servidor_local, cfg_tmp, tmp_path):
-    pasta = _playbooks_locais(tmp_path, servidor_local)
-    dados = yaml.safe_load((pasta / "sistemas" / "local.yaml").read_text(encoding="utf-8"))
-    dados["login"] = {
-        "status": "confirmado",
-        "url": servidor_local + "/login_local.html",
-        "usuario": {"principal": {"rotulo": "E-mail"}},
-        "senha": {"principal": {"rotulo": "Senha"}},
-        "entrar": {"principal": {"papel": "button", "nome": "Entrar"}},
-        "segredos": {"usuario": "trilheo.usuario", "senha": "trilheo.senha"},
-    }
-    (pasta / "sistemas" / "local.yaml").write_text(yaml.safe_dump(dados), encoding="utf-8")
-    sistema = carregar_sistema(pasta / "sistemas" / "local.yaml")
+def test_login_usa_credenciais_do_sistema_e_so_quando_necessario(servidor_local, cfg_tmp, tmp_path):
+    perfil, _ = _perfil_e_tarefa(tmp_path)
     politica = Politica(cfg_tmp)
     usados = []
 
-    def segredo(nome):
-        usados.append(nome)
-        # o campo de usuário é type=email: o navegador só submete com um e-mail válido
-        return "operador@teste.local" if nome == "trilheo.usuario" else "senha-de-teste"
+    def segredo(campo):
+        usados.append(campo)
+        return "operador@teste.local" if campo == "usuario" else "senha-de-teste"
 
     async def cenario():
         async with abrir_sessao(politica, visivel=False) as (_, pagina):
             await pagina.goto(servidor_local + "/login_local.html")
-            fez_login = await garantir_login(pagina, sistema, segredo, timeout_ms=1500)
+            fez_login = await garantir_login(pagina, perfil, segredo, timeout_ms=1500)
             await pagina.goto(servidor_local + "/checklist_local.html")
-            depois = await garantir_login(pagina, sistema, segredo, timeout_ms=800)
+            depois = await garantir_login(pagina, perfil, segredo, timeout_ms=800)
             return fez_login, depois
 
     fez, depois = asyncio.run(cenario())
     assert fez is True
     assert depois is False  # já autenticado: não tenta login de novo
-    assert usados == ["trilheo.usuario", "trilheo.senha"]
+    assert usados == ["usuario", "senha"]

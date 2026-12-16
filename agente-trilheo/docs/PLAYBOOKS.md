@@ -1,47 +1,52 @@
-# Playbooks: como ensinar uma nova tarefa ou sistema (sem reescrever o código)
+# Playbooks e sistemas: como ensinar uma nova tarefa ou um novo sistema
 
-Um **sistema** descreve onde fica o sistema web, como fazer login e quais domínios podem ser acessados.
-Uma **tarefa** descreve o que fazer num sistema, a partir de um PDF: gatilho, passos e critério de sucesso.
-Ambos são YAML em `playbooks/sistemas/` e `playbooks/tarefas/`.
+O agente separa três coisas:
 
-## Sistema (`playbooks/sistemas/<nome>.yaml`)
+| O quê | Onde fica | Contém |
+|---|---|---|
+| **Perfil** (`playbooks/perfis/<perfil>.yaml`) | repositório | como operar um *tipo* de sistema web: seletores do login e dos campos. **Sem URL e sem credencial.** |
+| **Tarefa** (`playbooks/tarefas/<tarefa>.yaml`) | repositório | os passos a executar a partir de um PDF. **Sem URL.** |
+| **Sistema e tarefa configurados** (`%APPDATA%\AgenteTrilheo\agente.yaml`) | máquina do usuário | URL do sistema, usuário, ambiente, e a URL da tela de cada tarefa |
+| **Senha** | Credential Manager do Windows | a senha de cada sistema |
+
+Assim, o mesmo perfil serve a vários sistemas cadastrados, e nenhuma URL ou credencial vai para o código.
+
+## Perfil (`playbooks/perfis/trilheo.yaml`)
 
 ```yaml
-sistema: trilheo
-url_base: https://trilheo.vercel.app/
-dominios:               # allowlist: qualquer outro domínio é bloqueado pelo navegador
-  - trilheo.vercel.app
-login:                  # opcional
-  status: a_confirmar   # precisa virar 'confirmado' antes de executar
-  url: https://trilheo.vercel.app/login
-  usuario: {principal: {rotulo: "E-mail"}}
+perfil: trilheo
+login:                       # opcional: sem bloco login, o agente não faz login
+  status: a_confirmar        # precisa virar 'confirmado' antes de executar
+  usuario: {principal: {rotulo: "E-mail"}, alternativo: {papel: textbox, nome: "E-mail"}}
   senha:   {principal: {rotulo: "Senha"}}
   entrar:  {principal: {papel: button, nome: "Entrar"}}
-  segredos: {usuario: trilheo.usuario, senha: trilheo.senha}   # nomes no Credential Manager
+seletores:
+  botao_salvar: {papel: button, nome: "Salvar"}
 ```
 
-O login só é feito quando o formulário de login aparece. Se a sessão já estiver autenticada, nada acontece.
+Se um playbook tiver `url`, `url_base`, `destino` ou `dominios`, ou qualquer URL literal, o carregador **recusa** o arquivo. Use `{tarefa.url}`.
 
-## Tarefa (`playbooks/tarefas/<nome>.yaml`)
+## Tarefa (`playbooks/tarefas/<tarefa>.yaml`)
 
 ```yaml
 tarefa: checklist_carga_descarga
-sistema: trilheo
-status: rascunho            # 'confirmado' só pelo treinamento (agente treinar --confirmar)
+perfil: trilheo                # qual perfil sabe operar o sistema
+status: rascunho               # 'confirmado' só pelo treinamento
 gatilho:
-  padrao_nome: "*.pdf"      # quais arquivos da pasta monitorada disparam a tarefa
-modelo_documento: checklist_carga_descarga   # extrator de PDF (código) que lê os campos
+  padrao_nome: "*.pdf"
+modelo_documento: checklist_carga_descarga   # extrator de PDF (código)
 campos_obrigatorios: [motorista, placa, data, situacao, itens]
-destino:
-  url: https://trilheo.vercel.app/trilheo-deploy-test/forms/cmtxw74y000051046mevyafdo
-  ambiente: teste           # teste | producao (produção exige permitir_producao no agente.yaml)
-sucesso:                    # como provar que o envio deu certo
+sucesso:
   tipo: texto
   valor: "Checklist salvo com sucesso"
 passos:
+  - id: abrir_tela
+    acao: navegar
+    url: "{tarefa.url}"        # tela configurada para esta tarefa
+    status: confirmado
+    verificacao: {tipo: nenhuma}
   - id: preencher_placa
     acao: preencher
-    descricao: "Placa do veículo"
     alvo:
       principal: {rotulo: "Placa"}
       alternativo: {placeholder: "Placa"}
@@ -57,14 +62,14 @@ passos:
 | `id` | sim (único) | identificador do passo |
 | `acao` | sim | `navegar`, `preencher`, `clicar`, `marcar`, `selecionar`, `anexar_arquivo`, `aguardar`, `verificar` |
 | `alvo` | conforme a ação | `principal` e `alternativo`, cada um com **um** tipo de seletor |
-| `valor` | conforme a ação | texto fixo, placeholder do PDF, ou booleano (em `marcar`) |
-| `url` | em `navegar` | precisa estar nos `dominios` do sistema |
+| `valor` | conforme a ação | texto, placeholder do PDF, ou booleano (em `marcar`) |
+| `url` | em `navegar` | placeholder `{tarefa.url}` (ou `{sistema.url}`). URL literal não é aceita |
 | `verificacao` | **sim** (use `tipo: nenhuma` se não houver) | `nenhuma`, `texto`, `visivel`, `url_contem`, `valor`, `marcado` |
-| `para_cada` | não | repete o passo para cada item de `pdf.itens` (dentro do alvo use `{item.texto}`, no valor `{item.marcado}`) |
+| `para_cada` | não | repete o passo por item de `pdf.itens` (use `{item.texto}` e `{item.marcado}`) |
 | `envio` | não | `true` marca o passo que efetiva o envio. No modo `testar` ele é suprimido |
 | `status` | sim | `a_confirmar` bloqueia a execução. `confirmado` libera |
 
-### Seletores aceitos (ordem de preferência)
+### Seletores (ordem de preferência)
 
 1. `testid: campo-placa` (`data-testid`)
 2. `papel: button` + `nome: Salvar` (role + nome acessível)
@@ -73,30 +78,47 @@ passos:
 5. `placeholder: "Placa"`
 6. `css: "input[type=file]"` (último recurso)
 
-Se o principal encontrar mais de um elemento visível, o passo para (não preenche "um dos" campos).
+Se o seletor principal achar mais de um elemento visível, o passo para. Não preenche um campo qualquer.
 
 ### Placeholders
 
 | Placeholder | Valor |
 |---|---|
 | `{pdf.motorista}` `{pdf.placa}` | dados extraídos do PDF |
-| `{pdf.data}` | data ISO `2026-03-03` |
-| `{pdf.data_br}` | data `03/03/2026` |
+| `{pdf.data}` / `{pdf.data_br}` | data ISO `2026-03-03` / `03/03/2026` |
 | `{pdf.situacao}` | `APROVADO` ou `REPROVADO` |
 | `{pdf.caminho}` | caminho do PDF original (para anexar) |
 | `{pdf.itens[0].marcado}` | booleano do item de índice 0 |
 | `{item.texto}` `{item.marcado}` | dentro de `para_cada: pdf.itens` |
-| `{segredo.trilheo.senha}` | valor do Credential Manager (nunca gravado em log) |
+| `{tarefa.url}` | URL da tela (configuração local) |
+| `{sistema.url}` | URL base do sistema (configuração local) |
+| `{segredo.usuario}` `{segredo.senha}` | credenciais do sistema em execução (senha nunca é gravada em log) |
 
-## Fluxo de criação
+## Configuração local: sistemas e tarefas
 
-1. Crie `playbooks/sistemas/<sistema>.yaml` (se ainda não existir).
-2. Rode o treinamento: `agente treinar --sistema <sistema> --tarefa <tarefa> [--arquivo <pdf de amostra>] [--url <tela>] [--descricao "ordem em linguagem natural"]`.
-3. Revise `<tarefa>.rascunho.yaml`, troque `status` de cada passo para `confirmado`.
-4. `agente treinar --tarefa <tarefa> --confirmar` gera `<tarefa>.yaml` executável.
-5. `agente testar --tarefa <tarefa> --arquivo <pdf>` (dry run). Só depois, `--enviar`.
+Os comandos gravam tudo:
+
+```bash
+agente configurar                                  # cria agente.yaml, cadastra sistemas e a chave da API
+agente sistemas adicionar --nome sistema-a-teste --perfil trilheo --url https://... --usuario op@...
+agente sistemas listar
+agente sistemas senha --nome sistema-a-teste      # troca a senha (Credential Manager)
+agente sistemas remover --nome sistema-a-teste
+```
+
+A tela de cada tarefa é definida no treinamento (`--url`) e fica gravada em `tarefas:` do `agente.yaml`.
+Um sistema só é usado se a URL dele estiver cadastrada: a allowlist do navegador é formada **só** pelos domínios
+dos sistemas cadastrados (mais `seguranca.dominios_extras`, se houver).
+
+## Fluxo para uma nova tarefa ou sistema
+
+1. Cadastre o sistema com `agente sistemas adicionar`. Se o tipo de tela for novo, crie `perfis/<perfil>.yaml` (login e seletores comuns).
+2. Treine: `agente treinar --sistema <nome> --tarefa <tarefa> --url <tela> [--arquivo <pdf de amostra>] [--descricao "..."]`.
+3. Revise `playbooks/tarefas/<tarefa>.rascunho.yaml` e troque o `status` de cada passo para `confirmado`.
+4. Confirme: `agente treinar --tarefa <tarefa> --confirmar`.
+5. Teste sem envio: `agente testar --tarefa <tarefa> --arquivo <pdf>`. Só depois, com `--enviar`.
 
 ## Limite atual (honesto)
 
-- Um **sistema** novo ou uma **tarefa** nova com o **mesmo tipo de documento** não exige código: é só playbook.
-- Um **tipo de documento** novo (outro layout de PDF) exige um extrator em `agente_trilheo/documentos/`, registrado em `MODELOS`. Um extrator genérico guiado por configuração é uma evolução possível, mas não foi feita.
+- Um novo **sistema** ou uma nova **tarefa** com o **mesmo tipo de documento** não exige código: é configuração e treinamento.
+- Um **tipo de documento** novo (outro layout de PDF) exige um extrator em `agente_trilheo/documentos/`, registrado em `MODELOS`.

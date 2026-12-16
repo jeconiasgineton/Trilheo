@@ -12,7 +12,7 @@ from typing import Any
 from playwright.async_api import Page
 
 from agente_trilheo.navegador.alvos import localizar_alvo
-from agente_trilheo.playbook.modelos import Passo, Sistema, Tarefa, Verificacao
+from agente_trilheo.playbook.modelos import Passo, Tarefa, Verificacao
 from agente_trilheo.playbook.valores import buscar_caminho, resolver, resolver_alvo, resolver_texto
 from agente_trilheo.politica import Politica
 
@@ -54,7 +54,6 @@ class ExecutorTarefa:
         self,
         pagina: Page,
         tarefa: Tarefa,
-        sistema: Sistema,
         contexto: dict[str, Any],
         politica: Politica,
         *,
@@ -64,7 +63,6 @@ class ExecutorTarefa:
     ) -> None:
         self._pagina = pagina
         self._tarefa = tarefa
-        self._sistema = sistema
         self._contexto = contexto
         self._politica = politica
         self._enviar = enviar
@@ -77,10 +75,6 @@ class ExecutorTarefa:
             raise TarefaNaoConfirmada(
                 "tarefa não confirmada; passos pendentes: " + ", ".join(self._tarefa.passos_pendentes())
             )
-        self._politica.exigir_dominio(self._tarefa.destino_url)
-        if self._enviar:
-            self._politica.exigir_envio(self._tarefa.ambiente)
-
         resultado = ResultadoExecucao(sucesso=False)
         try:
             for passo in self._tarefa.passos:

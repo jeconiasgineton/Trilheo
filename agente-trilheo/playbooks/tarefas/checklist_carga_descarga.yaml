@@ -1,22 +1,20 @@
-# Tarefa: checklist de carga e descarga (ambiente de TESTE).
+# Tarefa: checklist de carga e descarga. Sem URL: a tela e o sistema são configurados localmente
+# (agente treinar --sistema <nome> --tarefa checklist_carga_descarga --url <tela>).
 # Todos os passos estão como "a_confirmar": a execução é recusada até que cada passo seja revisado
 # (ou gerado pelo treinamento: `agente treinar ... --confirmar`).
 tarefa: checklist_carga_descarga
-sistema: trilheo
+perfil: trilheo
 status: rascunho              # vira "confirmado" somente pelo treinamento
 aprovado_em: null
 gatilho:
   padrao_nome: "*.pdf"        # PDFs novos ou alterados na pasta monitorada
 modelo_documento: checklist_carga_descarga
 campos_obrigatorios: [motorista, placa, data, situacao, itens]
-destino:
-  url: https://trilheo.vercel.app/trilheo-deploy-test/forms/cmtxw74y000051046mevyafdo
-  ambiente: teste
 
 passos:
   - id: abrir_formulario
     acao: navegar
-    url: https://trilheo.vercel.app/trilheo-deploy-test/forms/cmtxw74y000051046mevyafdo
+    url: "{tarefa.url}"
     status: a_confirmar
     verificacao: {tipo: nenhuma}
 

@@ -12,7 +12,7 @@ from agente_trilheo.documentos import MODELOS, ErroExtracao, ErroValidacao
 from agente_trilheo.mascaramento import mascarar_nome
 from agente_trilheo.monitor import ArquivoPronto
 from agente_trilheo.navegador.executor import ResultadoExecucao
-from agente_trilheo.playbook.modelos import Sistema, Tarefa
+from agente_trilheo.playbook.modelos import Perfil, Tarefa
 from agente_trilheo.politica import Politica
 from agente_trilheo.registro import (
     STATUS_CONCLUIDO,
@@ -45,14 +45,14 @@ class Processador:
         cfg: Configuracao,
         politica: Politica,
         registro: RegistroProcessados,
-        sistemas: dict[str, Sistema],
+        perfis: dict[str, Perfil],
         tarefas: dict[str, Tarefa],
         executor: ExecutorFn,
     ) -> None:
         self._cfg = cfg
         self._politica = politica
         self._registro = registro
-        self._sistemas = sistemas
+        self._perfis = perfis
         self._tarefas = tarefas
         self._executor = executor
 
@@ -88,6 +88,16 @@ class Processador:
             log.warning("tarefa %s não confirmada (passos: %s); %s aguarda", tarefa.nome, pendentes, nome)
             return Resultado(nome, "pendente", f"tarefa não confirmada ({pendentes})")
 
+        # Configuração local: a tarefa precisa estar ligada a um sistema cadastrado com perfil compatível.
+        tcfg = self._cfg.tarefas.get(tarefa.nome)
+        scfg = self._cfg.sistemas.get(tcfg.sistema) if tcfg else None
+        if tcfg is None or scfg is None:
+            log.warning("tarefa %s sem sistema/URL configurados; %s aguarda (agente treinar ou sistemas adicionar)", tarefa.nome, nome)
+            return Resultado(nome, "pendente", "tarefa sem sistema/URL configurados")
+        if scfg.perfil != tarefa.perfil or tarefa.perfil not in self._perfis:
+            log.warning("sistema '%s' usa perfil '%s', tarefa exige '%s'", scfg.nome, scfg.perfil, tarefa.perfil)
+            return Resultado(nome, "pendente", f"perfil incompatível: sistema={scfg.perfil} tarefa={tarefa.perfil}")
+
         self._registro.iniciar(arq.sha256, nome, str(arq.caminho), tarefa.nome)
         modelo = MODELOS.get(tarefa.modelo_documento)
         if modelo is None:
@@ -114,12 +124,14 @@ class Processador:
         )
 
         # 2) Execução com no máximo cfg.tentativas tentativas.
-        sistema = self._sistemas[tarefa.sistema]
+        perfil = self._perfis[tarefa.perfil]
         resultado: ResultadoExecucao | None = None
         erro_final = ""
         for tentativa in range(1, self._cfg.tentativas + 1):
             try:
-                resultado = await self._executor(tarefa, sistema, contexto, self._cfg, self._politica, enviar=True)
+                resultado = await self._executor(
+                    tarefa, perfil, scfg, tcfg.url, contexto, self._cfg, self._politica, enviar=True
+                )
             except Exception as erro:  # noqa: BLE001 - qualquer falha entra no fluxo de erro
                 resultado = ResultadoExecucao(sucesso=False, erro=f"{type(erro).__name__}: {erro}")
             if resultado.sucesso:

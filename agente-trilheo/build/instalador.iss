@@ -27,8 +27,8 @@ Name: "iniciar_logon"; Description: "Iniciar o monitor automaticamente quando eu
 [Files]
 ; Programa, playbooks e Chromium (copiados pelo build.ps1 para saida\agente)
 Source: "saida\agente\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
-; Configuração inicial: só se ainda não existir (não sobrescreve ajustes existentes)
-Source: "saida\agente\agente.exemplo.yaml"; DestDir: "{app}"; DestName: "agente.yaml"; Flags: onlyifdoesntexist
+; Exemplo de configuração (referência). A configuração real fica por usuário em %APPDATA%\AgenteTrilheo.
+Source: "saida\agente\agente.exemplo.yaml"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
 ; Pastas de trabalho pedidas no escopo
@@ -38,15 +38,15 @@ Name: "C:\Projetos\Trilheo\_erro"
 Name: "C:\Projetos\Trilheo\_processados"
 
 [Icons]
-Name: "{group}\Configurar credenciais do Agente"; Filename: "{app}\agente.exe"; Parameters: "--config ""{app}\agente.yaml"" configurar"; WorkingDir: "{app}"
+Name: "{group}\Configurar sistemas e chave da API"; Filename: "{app}\agente.exe"; Parameters: "configurar"; WorkingDir: "{app}"
 Name: "{group}\Desinstalar Agente Trilheo"; Filename: "{uninstallexe}"
 
 [Run]
-; Credenciais e chave da API: pedidas no console e gravadas no Credential Manager do usuário que instala.
-; runasoriginaluser: a gravação vai para o usuário comum, não para a conta de administrador do UAC.
-Filename: "{app}\agente.exe"; Parameters: "--config ""{app}\agente.yaml"" configurar"; WorkingDir: "{app}"; Description: "Informar credenciais do Trilheo e chave da API Anthropic (obrigatório)"; Flags: runasoriginaluser waituntilterminated postinstall skipifsilent
+; Cadastro de sistemas (URL, login) e da chave da API. Senhas vão para o Credential Manager.
+; runasoriginaluser: a configuração e as senhas ficam no perfil do usuário comum, não no da conta de administrador.
+Filename: "{app}\agente.exe"; Parameters: "configurar"; WorkingDir: "{app}"; Description: "Cadastrar sistemas e a chave da API Anthropic"; Flags: runasoriginaluser waituntilterminated postinstall skipifsilent
 ; Início automático no logon (tarefa agendada do próprio usuário, sem privilégio elevado)
-Filename: "{app}\agente.exe"; Parameters: "--config ""{app}\agente.yaml"" tarefa-agendada"; WorkingDir: "{app}"; Flags: runasoriginaluser waituntilterminated runhidden; Tasks: iniciar_logon
+Filename: "{app}\agente.exe"; Parameters: "tarefa-agendada"; WorkingDir: "{app}"; Flags: runasoriginaluser waituntilterminated runhidden; Tasks: iniciar_logon
 
 [UninstallRun]
 Filename: "{app}\agente.exe"; Parameters: "tarefa-agendada --remover"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoverTarefa"
