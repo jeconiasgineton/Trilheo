@@ -1,0 +1,68 @@
+name: Build Windows (agente-trilheo)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/eager-knuth-xijtpr]
+    paths:
+      - 'agente-trilheo/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Testes, executável e instalador
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      AGENTE_TESTES_NAVEGADOR: "1"   # habilita os testes com Chromium real (páginas locais)
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: agente-trilheo
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Ambiente virtual e dependências
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt pyinstaller
+
+      - name: Chromium para os testes de navegador
+        run: .\.venv\Scripts\python.exe -m playwright install chromium
+
+      - name: Inno Setup 6
+        run: choco install innosetup --no-progress -y
+
+      - name: Build (testes, executável e instalador)
+        # build.ps1 reutiliza o .venv criado acima e roda pytest antes de empacotar.
+        run: powershell -ExecutionPolicy Bypass -File build\build.ps1
+
+      - name: Smoke test do executável
+        run: |
+          & build\saida\agente\agente.exe --help
+          if ($LASTEXITCODE -ne 0) { throw 'agente.exe --help falhou' }
+          & build\saida\agente\agente.exe validar-playbooks
+          if ($LASTEXITCODE -ne 0) { throw 'validar-playbooks falhou no executável' }
+          if (-not (Test-Path build\saida\agente\_internal\claude_agent_sdk\_bundled\claude.exe)) {
+            throw 'CLI do Claude Agent SDK (claude.exe) não foi empacotado'
+          }
+
+      - name: Publicar artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: agente-trilheo-windows
+          if-no-files-found: error
+          path: |
+            agente-trilheo/build/saida/AgenteTrilheo-Setup-*.exe
+            agente-trilheo/build/saida/agente/
