@@ -53,6 +53,7 @@ export async function getHomeSummary(organizationId: string, viewer: HomeViewer)
           phase: { select: { name: true, semantic: true, color: true } },
           workflow: { select: { id: true, name: true } },
           subtasks: { select: { status: true } },
+          createdBy: { select: { name: true, email: true } },
         },
       }),
       db.task.count({ where: openTasks }),

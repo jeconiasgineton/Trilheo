@@ -23,6 +23,10 @@ export default async function HomePage({ params }: { params: { orgSlug: string }
   });
 
   const firstName = (session.user.name ?? session.user.email ?? "").split(" ")[0];
+  const hour = Number(
+    new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: TZ }).format(new Date()),
+  );
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const rawDate = new Date().toLocaleDateString("pt-BR", {
     weekday: "long",
     day: "numeric",
@@ -38,6 +42,7 @@ export default async function HomePage({ params }: { params: { orgSlug: string }
     priority: t.priority,
     dueDate: t.dueDate ? t.dueDate.toISOString() : null,
     phase: { name: t.phase.name, color: t.phase.color },
+    createdBy: t.createdBy,
     workflow: { id: t.workflow.id, name: t.workflow.name },
     subtasksDone: t.subtasks.filter((s) => s.status === "done").length,
     subtasksTotal: t.subtasks.length,
@@ -59,9 +64,14 @@ export default async function HomePage({ params }: { params: { orgSlug: string }
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">{today}</p>
-          <h1 className="trilheo-heading mt-1 text-2xl font-semibold tracking-tight md:text-3xl">Olá, {firstName}.</h1>
+          <h1 className="trilheo-heading mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
+            {greeting}, {firstName}.
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">{summaryLine}</p>
         </div>
+        <span className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground">
+          Esta semana: {plural(summary.completedWeekCount, "concluída", "concluídas")}
+        </span>
         <Link
           href={`/${orgSlug}/workspace`}
           className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
@@ -76,9 +86,9 @@ export default async function HomePage({ params }: { params: { orgSlug: string }
             <h2 id="meu-trabalho-titulo" className="text-base font-semibold">
               Meu trabalho
             </h2>
-            {summary.myTaskCount > 0 && (
-              <span className="text-xs text-muted-foreground">{plural(summary.myTaskCount, "aberta", "abertas")}</span>
-            )}
+            <Link href={`/${orgSlug}/workspace`} className="text-sm font-medium text-primary hover:underline">
+              Ver todas →
+            </Link>
           </div>
           <MyWorkList orgSlug={orgSlug} tasks={myTasks} />
         </section>

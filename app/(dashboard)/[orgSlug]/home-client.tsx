@@ -11,6 +11,7 @@ export type HomeTask = {
   /** ISO. */
   dueDate: string | null;
   phase: { name: string; color: string | null };
+  createdBy: { name: string | null; email: string } | null;
   workflow: { id: string; name: string };
   subtasksDone: number;
   subtasksTotal: number;
@@ -28,6 +29,24 @@ const PRIORITY: Record<string, { label: string; className: string }> = {
   medium: { label: "Média", className: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200" },
   low: { label: "Baixa", className: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" },
 };
+
+/** Cor da fase com 12% de opacidade, para o fundo da pílula. */
+function tint(hex: string | null): { background: string; color: string } {
+  const base = hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : "#64748b";
+  return { background: `${base}1f`, color: base };
+}
+
+function initialsOf(name: string | null, email: string): string {
+  const source = name?.trim() || email;
+  return (
+    source
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("") || "?"
+  );
+}
 
 /** Fim do dia de hoje e de daqui a 7 dias, no fuso do aparelho. */
 function endOfDay(daysFromToday: number): number {
@@ -92,7 +111,7 @@ export function MyWorkList({ orgSlug, tasks }: { orgSlug: string; tasks: HomeTas
               <li key={t.id}>
                 <Link
                   href={`/${orgSlug}/workflows/${t.workflow.id}/task/${t.id}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-muted sm:grid-cols-[minmax(0,1fr)_120px_96px_120px]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-muted sm:grid-cols-[minmax(0,1fr)_128px_84px_112px_28px]"
                 >
                   <span className="min-w-0">
                     <span className="flex min-w-0 items-center gap-2">
@@ -116,6 +135,11 @@ export function MyWorkList({ orgSlug, tasks }: { orgSlug: string; tasks: HomeTas
                     </span>
                   </span>
                   <span className="hidden sm:block">
+                    <span className="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium" style={tint(t.phase.color)}>
+                      {t.phase.name}
+                    </span>
+                  </span>
+                  <span className="hidden sm:block">
                     {priority && (
                       <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${priority.className}`}>
                         {priority.label}
@@ -125,6 +149,16 @@ export function MyWorkList({ orgSlug, tasks }: { orgSlug: string; tasks: HomeTas
                   <span className={`hidden text-xs sm:block ${due.className}`}>{due.text}</span>
                   <span className="text-xs sm:hidden">
                     <span className={due.className}>{due.text}</span>
+                  </span>
+                  <span className="hidden justify-self-end sm:block">
+                    {t.createdBy && (
+                      <span
+                        title={`Criada por ${t.createdBy.name ?? t.createdBy.email}`}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary"
+                      >
+                        {initialsOf(t.createdBy.name, t.createdBy.email)}
+                      </span>
+                    )}
                   </span>
                 </Link>
               </li>
