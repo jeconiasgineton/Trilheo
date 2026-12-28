@@ -26,8 +26,10 @@ describe("Tela inicial (integração)", () => {
     );
     workflowId = wf.id;
     await createTask(orgId, { workflowId, title: "Sem prazo", assigneeId: userId });
-    await createTask(orgId, { workflowId, title: "Prazo longe", assigneeId: userId, dueDate: "2027-03-01T00:00:00.000Z" });
-    await createTask(orgId, { workflowId, title: "Prazo perto", assigneeId: userId, dueDate: "2026-12-20T00:00:00.000Z" });
+    const day = 86_400_000;
+    await createTask(orgId, { workflowId, title: "Prazo longe", assigneeId: userId, dueDate: new Date(Date.now() + 60 * day).toISOString() });
+    await createTask(orgId, { workflowId, title: "Prazo perto", assigneeId: userId, dueDate: new Date(Date.now() + 1 * day).toISOString() });
+    await createTask(orgId, { workflowId, title: "Vencida", assigneeId: userId, dueDate: new Date(Date.now() - 3 * day).toISOString() });
     const done = await createTask(orgId, { workflowId, title: "Já feita", assigneeId: userId });
     await db.task.update({ where: { id: done.id }, data: { status: "done", completedAt: new Date() } });
     await createTask(orgId, { workflowId, title: "De outra pessoa" });
@@ -45,8 +47,9 @@ describe("Tela inicial (integração)", () => {
 
   it("lista só tarefas abertas atribuídas à pessoa, do prazo mais próximo ao mais distante", async () => {
     const summary = await getHomeSummary(orgId, { userId, role: "OWNER" });
-    expect(summary.myTasks.map((t) => t.title)).toEqual(["Prazo perto", "Prazo longe", "Sem prazo"]);
-    expect(summary.myTaskCount).toBe(3);
+    expect(summary.myTasks.map((t) => t.title)).toEqual(["Vencida", "Prazo perto", "Prazo longe", "Sem prazo"]);
+    expect(summary.myTaskCount).toBe(4);
+    expect(summary.overdueCount).toBe(1);
     expect(summary.myTasks[0].workflow.name).toBe("Fluxo home");
   });
 
@@ -54,6 +57,22 @@ describe("Tela inicial (integração)", () => {
     const summary = await getHomeSummary(orgId, { userId, role: "OWNER" });
     expect(summary.unreadCount).toBe(1);
     expect(summary.notifications[0].message).toBe("Aviso de teste");
+  });
+
+  it("conclusões por dia cobrem 7 dias e contam a tarefa concluída hoje", async () => {
+    const summary = await getHomeSummary(orgId, { userId, role: "OWNER" });
+    expect(summary.completedByDay).toHaveLength(7);
+    expect(summary.completedByDay[6].count).toBe(1);
+    expect(summary.completedWeekCount).toBe(1);
+  });
+
+  it("progresso dos workflows visíveis: concluídas sobre o total", async () => {
+    const summary = await getHomeSummary(orgId, { userId, role: "OWNER" });
+    const wf = summary.workflows.find((w) => w.name === "Fluxo home");
+    expect(wf).toBeDefined();
+    expect(wf!.done).toBe(1);
+    expect(wf!.open).toBe(5);
+    expect(wf!.progress).toBe(17);
   });
 
   it("sem tarefas atribuídas, a lista volta vazia", async () => {
