@@ -32,7 +32,7 @@ export default async function BuscaPage({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Busca</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Busca</h1>
         <p className="text-sm text-muted-foreground">
           Procure tarefas, ideias, business cases e encerramentos pelo título ou pelo texto das lições.
         </p>
@@ -71,7 +71,7 @@ export default async function BuscaPage({
           <h2 className="text-sm font-semibold text-muted-foreground">
             {group.label} ({group.items.length})
           </h2>
-          <ul className="divide-y divide-border rounded-md border border-border bg-card">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
             {group.items.map((item) => (
               <li key={`${group.type}-${item.id}`}>
                 <Link href={item.href} className="block px-4 py-3 hover:bg-muted">

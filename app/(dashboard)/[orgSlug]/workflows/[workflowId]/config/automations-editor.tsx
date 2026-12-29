@@ -97,7 +97,7 @@ export function AutomationsEditor({ workflowId, stages, templates, groups, autom
 
   return (
     <section className="space-y-4">
-      <h2 className="font-semibold">Automações</h2>
+      <h2 className="text-base font-semibold tracking-tight">Automações</h2>
       <p className="text-xs text-muted-foreground">
         Regras que rodam sozinhas quando um envio ou uma entrada em etapa acontece. Uma automação nunca volta casos
         nem pula etapas sem a permissão do workflow, e não move um caso sem os formulários obrigatórios da etapa.

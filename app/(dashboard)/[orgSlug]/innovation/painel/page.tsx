@@ -58,7 +58,7 @@ export default async function InnovationPainelPage({
     <div className="trilheo-page mx-auto max-w-5xl space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="trilheo-heading text-2xl font-semibold">Painel de inovação</h1>
+          <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Painel de inovação</h1>
           <p className="text-sm text-muted-foreground">
             Funil de ideias, situação dos business cases e benefícios previstos x realizados.
           </p>
@@ -147,7 +147,7 @@ export default async function InnovationPainelPage({
       {/* Funil */}
       <section className="space-y-3 border-t border-border pt-6">
         <div>
-          <h2 className="font-semibold">Funil de ideias</h2>
+          <h2 className="text-base font-semibold tracking-tight">Funil de ideias</h2>
           <p className="text-xs text-muted-foreground">
             Quantidade de ideias por etapa. O tempo parado usa a data da última atualização da
             ideia, porque o sistema não guarda o histórico de cada movimentação.
@@ -163,7 +163,7 @@ export default async function InnovationPainelPage({
       {/* Business cases */}
       <section className="space-y-3 border-t border-border pt-6">
         <div>
-          <h2 className="font-semibold">Business cases</h2>
+          <h2 className="text-base font-semibold tracking-tight">Business cases</h2>
           <p className="text-xs text-muted-foreground">Situação atual de todos os casos da organização.</p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -177,7 +177,7 @@ export default async function InnovationPainelPage({
       {/* Benefícios */}
       <section className="space-y-4 border-t border-border pt-6">
         <div>
-          <h2 className="font-semibold">Benefícios: previsto x realizado</h2>
+          <h2 className="text-base font-semibold tracking-tight">Benefícios: previsto x realizado</h2>
           <p className="text-xs text-muted-foreground">
             Período de {formatMonthLabel(range.from)} a {formatMonthLabel(range.to)}.
           </p>

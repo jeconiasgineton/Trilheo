@@ -76,7 +76,7 @@ export function ToolsSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Ferramentas de análise (Melhoria Contínua)</h2>
+        <h2 className="text-base font-semibold tracking-tight">Ferramentas de análise (Melhoria Contínua)</h2>
         {canCreate && (
           <div className="relative">
             <Button type="button" size="sm" onClick={() => setPickerOpen((v) => !v)}>

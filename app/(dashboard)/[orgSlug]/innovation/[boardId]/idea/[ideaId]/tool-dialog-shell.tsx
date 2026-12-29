@@ -35,7 +35,7 @@ export function ToolDialogShell({
         className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg bg-card p-6 shadow-dialog trilheo-dialog motion-safe:animate-surface-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-4 trilheo-heading text-xl font-semibold">{heading}</h2>
+        <h2 className="mb-4 trilheo-heading text-xl font-semibold tracking-tight">{heading}</h2>
 
         {error && (
           <p role="alert" className="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

@@ -173,7 +173,7 @@ export function TaskBoardClient({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{list.name}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{list.name}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {canExport && <CsvExportLink href={`/api/export?type=tasks&id=${list.id}`} />}
           <div className="flex rounded-md border border-border p-0.5">

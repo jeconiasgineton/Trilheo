@@ -85,7 +85,7 @@ export function AttachmentSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="font-semibold">Anexos</h2>
+      <h2 className="text-base font-semibold tracking-tight">Anexos</h2>
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}

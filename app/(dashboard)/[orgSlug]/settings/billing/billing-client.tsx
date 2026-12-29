@@ -52,7 +52,7 @@ export function BillingClient({ status, configured }: { status: BillingStatus; c
   return (
     <div className="max-w-2xl space-y-7">
       <div>
-        <h1 className="trilheo-heading text-2xl font-semibold">Billing</h1>
+        <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Billing</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Plano atual: <strong>{status.planLabel}</strong>
           {status.memberLimit != null && ` · ${status.memberCount}/${status.memberLimit} membros`}
@@ -81,7 +81,7 @@ export function BillingClient({ status, configured }: { status: BillingStatus; c
       <div className="grid gap-4 sm:grid-cols-3">
         {(Object.entries(PLANS) as [PlanId, (typeof PLANS)[PlanId]][]).map(([id, plan]) => (
           <div key={id} className="rounded-lg border border-border bg-card p-4 shadow-sm">
-            <h2 className="font-semibold">{plan.label}</h2>
+            <h2 className="text-base font-semibold tracking-tight">{plan.label}</h2>
             <p className="mt-1 text-xl font-bold">{formatPrice(plan.priceMonthlyCents)}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {plan.memberLimit == null ? "Membros ilimitados" : `Até ${plan.memberLimit} membros`}

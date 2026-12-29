@@ -70,7 +70,7 @@ export function SpaceDetailClient({
         <span className="text-foreground">{space.name}</span>
       </div>
 
-      <h1 className="text-xl font-semibold">{space.name}</h1>
+      <h1 className="text-2xl font-bold tracking-tight">{space.name}</h1>
 
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

@@ -87,7 +87,7 @@ export function AccessAdminClient({
   return (
     <div className="trilheo-page mx-auto max-w-3xl space-y-7 p-0">
       <div>
-        <h1 className="trilheo-heading text-2xl font-semibold">Áreas e grupos</h1>
+        <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Áreas e grupos</h1>
         <p className="text-sm text-muted-foreground">
           Formulários só aparecem para membros de um grupo liberado, e só para grupos da mesma área — a menos que
           sejam marcados como Corporativo.
@@ -101,8 +101,8 @@ export function AccessAdminClient({
       )}
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Áreas</h2>
-        <ul className="divide-y divide-border rounded-md border border-border bg-card">
+        <h2 className="text-base font-semibold tracking-tight">Áreas</h2>
+        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
           {sortedAreas.length === 0 && (
             <li className="px-3 py-4 text-sm text-muted-foreground">Nenhuma área ainda.</li>
           )}
@@ -160,7 +160,7 @@ export function AccessAdminClient({
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Grupos</h2>
+        <h2 className="text-base font-semibold tracking-tight">Grupos</h2>
         {groups.length === 0 && (
           <p className="text-sm text-muted-foreground">
             Nenhum grupo ainda. Crie uma área antes e depois os grupos dentro dela.

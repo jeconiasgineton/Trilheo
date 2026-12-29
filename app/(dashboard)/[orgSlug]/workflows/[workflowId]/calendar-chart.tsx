@@ -174,7 +174,7 @@ export function CalendarChart({
           </Button>
           <h2 className="ml-2 text-sm font-semibold">{label}</h2>
         </div>
-        <div className="flex rounded-md border border-border bg-card p-0.5">
+        <div className="flex rounded-xl border border-border bg-card p-0.5">
           {(["mes", "semana"] as const).map((v) => (
             <button
               key={v}
@@ -192,7 +192,7 @@ export function CalendarChart({
         <div className="min-w-0">
           {view === "mes" ? (
             <div className="overflow-x-auto">
-              <div className="min-w-[640px] overflow-hidden rounded-md border border-border bg-card shadow-sm">
+              <div className="min-w-[640px] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
                 <div className="grid grid-cols-7 border-b border-border bg-muted/50 text-center text-xs uppercase text-muted-foreground">
                   {WEEKDAYS.map((w) => (
                     <div key={w} className="py-2">
@@ -236,7 +236,7 @@ export function CalendarChart({
               </div>
             </div>
           ) : (
-            <ol className="divide-y divide-border rounded-md border border-border bg-card shadow-sm">
+            <ol className="divide-y divide-border rounded-xl border border-border bg-card shadow-sm">
               {weekKeys(anchor).map((key) => {
                 const entries = index.get(key) ?? [];
                 return (
@@ -262,7 +262,7 @@ export function CalendarChart({
           )}
         </div>
 
-        <aside className="rounded-md border border-border bg-card p-3 shadow-sm">
+        <aside className="rounded-xl border border-border bg-card p-3 shadow-sm">
           <h3 className="text-sm font-semibold">Sem data</h3>
           <p className="mb-2 text-xs text-muted-foreground">
             Tarefas sem início nem prazo não aparecem no calendário.

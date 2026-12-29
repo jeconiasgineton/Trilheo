@@ -112,7 +112,7 @@ export function IntegrationsClient({
   return (
     <div className="space-y-10">
       <header>
-        <h1 className="text-2xl font-semibold">Integrações</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Integrações</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Chaves de API para ler e criar dados, e webhooks para receber eventos do Trilheo.
         </p>
@@ -125,7 +125,7 @@ export function IntegrationsClient({
       )}
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Chaves de API</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Chaves de API</h2>
         <p className="text-sm text-muted-foreground">
           Envie a chave no cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code>. Endpoints: <code>GET /api/v1/tasks?workflowId=…</code>, <code>POST /api/v1/tasks</code> e <code>GET /api/v1/business-cases</code>. Limite de 60 requisições por minuto por chave.
         </p>
@@ -193,7 +193,7 @@ export function IntegrationsClient({
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Webhooks</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Webhooks</h2>
         <p className="text-sm text-muted-foreground">
           Cada entrega é um POST em JSON, assinado com o cabeçalho <code>Trilheo-Signature</code> (<code>t=…,v1=…</code>, HMAC-SHA256 com o segredo do endpoint sobre <code>t.corpo</code>). Só HTTPS, e redirecionamentos não são seguidos.
         </p>
@@ -265,7 +265,7 @@ export function IntegrationsClient({
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Últimas entregas</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Últimas entregas</h2>
         {deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma entrega ainda.</p>
         ) : (

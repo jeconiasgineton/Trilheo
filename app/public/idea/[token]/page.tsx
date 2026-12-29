@@ -24,7 +24,7 @@ export default async function PublicIdeaPage({
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
       <div className="trilheo-auth w-full max-w-md rounded-lg border border-border bg-card p-5 sm:p-6">
-        <h1 className="trilheo-heading text-2xl font-semibold">Enviar uma ideia</h1>
+        <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Enviar uma ideia</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {board.name}
           {board.description ? ` — ${board.description}` : ""}

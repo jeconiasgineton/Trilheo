@@ -106,7 +106,7 @@ export function BusinessCaseSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Business Case</h2>
+        <h2 className="text-base font-semibold tracking-tight">Business Case</h2>
         {canCreate && !hasOpenCase && (
           <Button type="button" size="sm" onClick={() => setCreating(true)}>
             Novo Business Case

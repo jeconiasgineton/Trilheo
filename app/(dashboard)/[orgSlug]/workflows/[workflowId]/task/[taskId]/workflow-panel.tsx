@@ -86,7 +86,7 @@ export function WorkflowPanel({ orgSlug, view }: { orgSlug: string; view: CaseVi
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
+        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
           {view.task.flagColor && (
             <span className={`inline-block h-3 w-3 rounded-full ${FLAG_DOT[view.task.flagColor] ?? "bg-muted-foreground"}`} />
           )}
@@ -104,7 +104,7 @@ export function WorkflowPanel({ orgSlug, view }: { orgSlug: string; view: CaseVi
       )}
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Etapas</h2>
+        <h2 className="text-base font-semibold tracking-tight">Etapas</h2>
         {view.stages.map((stage) => (
           <div
             key={stage.id}
@@ -143,7 +143,7 @@ export function WorkflowPanel({ orgSlug, view }: { orgSlug: string; view: CaseVi
 
       {!closed && (
         <section className="space-y-3">
-          <h2 className="font-semibold">Movimentar</h2>
+          <h2 className="text-base font-semibold tracking-tight">Movimentar</h2>
           {view.moves.length === 0 && <p className="text-sm text-muted-foreground">Nenhum movimento disponível para você.</p>}
           <div className="flex flex-wrap gap-2">
             {view.moves.map((m) => {
@@ -184,7 +184,7 @@ export function WorkflowPanel({ orgSlug, view }: { orgSlug: string; view: CaseVi
       )}
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Histórico de envios</h2>
+        <h2 className="text-base font-semibold tracking-tight">Histórico de envios</h2>
         {view.submissions.length === 0 && <p className="text-sm text-muted-foreground">Nenhum envio ainda.</p>}
         <ul className="space-y-1 text-sm">
           {view.submissions.map((s) => (
@@ -197,7 +197,7 @@ export function WorkflowPanel({ orgSlug, view }: { orgSlug: string; view: CaseVi
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Automações</h2>
+        <h2 className="text-base font-semibold tracking-tight">Automações</h2>
         {view.runs.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma automação executou neste caso.</p>}
         <ul className="space-y-1 text-sm">
           {view.runs.map((r) => (
@@ -213,7 +213,7 @@ export function WorkflowPanel({ orgSlug, view }: { orgSlug: string; view: CaseVi
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Movimentações</h2>
+        <h2 className="text-base font-semibold tracking-tight">Movimentações</h2>
         <ul className="space-y-1 text-sm">
           {view.transitions.map((t) => (
             <li key={t.id}>

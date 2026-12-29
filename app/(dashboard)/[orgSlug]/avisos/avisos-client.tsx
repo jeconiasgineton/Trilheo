@@ -54,7 +54,7 @@ export function AvisosClient({ items }: { items: Item[] }) {
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Avisos</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Avisos</h1>
           <p className="text-sm text-muted-foreground">
             {unread > 0 ? `${unread} não lido(s)` : "Tudo em dia"}
           </p>

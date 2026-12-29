@@ -107,7 +107,7 @@ export function ProjectClosurePanel({
   }
 
   return (
-    <section className="space-y-3 rounded-md border border-border bg-card p-4">
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           Todas as tarefas estão concluídas. Registre o que aconteceu neste projeto para o time aprender com ele.

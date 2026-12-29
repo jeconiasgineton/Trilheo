@@ -652,7 +652,7 @@ export function GanttChart({
                         {hoveredId === row.task.id && (
                           <div
                             role="tooltip"
-                            className="pointer-events-none absolute z-30 w-56 rounded-md border border-border bg-card p-2.5 text-xs text-card-foreground shadow-lg"
+                            className="pointer-events-none absolute z-30 w-56 rounded-xl border border-border bg-card p-2.5 text-xs text-card-foreground shadow-lg"
                             style={{ left: Math.min(row.startDay * dayWidth, Math.max(0, chartWidth - 230)), top: ROW_HEIGHT - 4 }}
                           >
                             <p className="font-semibold">{row.task.title}</p>
@@ -802,7 +802,7 @@ export function GanttChart({
       )}
 
       {canEdit && tasks.length > 1 && (
-        <div className="rounded-md border border-border bg-card p-3">
+        <div className="rounded-xl border border-border bg-card p-3">
           <p className="mb-2 text-xs font-medium">Adicionar dependência</p>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={newPredecessor} onChange={(e) => setNewPredecessor(e.target.value)} className="w-auto text-xs">

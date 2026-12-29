@@ -343,7 +343,7 @@ export function FillFormClient({
         </span>
       </div>
 
-      <h1 className="trilheo-heading text-xl font-semibold">{template.title}</h1>
+      <h1 className="trilheo-heading text-2xl font-bold tracking-tight">{template.title}</h1>
       {template.description && <p className="text-sm text-muted-foreground">{template.description}</p>}
 
       {pending.length > 0 && (

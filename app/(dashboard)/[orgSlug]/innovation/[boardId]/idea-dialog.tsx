@@ -109,7 +109,7 @@ export function IdeaDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between">
-          <h2 className="trilheo-heading text-xl font-semibold">{isEdit ? "Editar ideia" : "Nova ideia"}</h2>
+          <h2 className="trilheo-heading text-xl font-semibold tracking-tight">{isEdit ? "Editar ideia" : "Nova ideia"}</h2>
           {isEdit && showDetailLink && orgSlug && (
             <Link
               href={`/${orgSlug}/innovation/${boardId}/idea/${idea!.id}`}

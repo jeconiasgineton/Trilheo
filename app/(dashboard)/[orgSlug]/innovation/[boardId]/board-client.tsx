@@ -103,7 +103,7 @@ export function BoardClient({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">{board.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{board.name}</h1>
           <p className="text-sm text-muted-foreground">
             {board.pipeline.name}
             {board.description ? ` · ${board.description}` : ""}

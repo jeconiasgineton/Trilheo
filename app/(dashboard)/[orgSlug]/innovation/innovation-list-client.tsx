@@ -95,7 +95,7 @@ export function InnovationListClient({
     <div className="trilheo-page mx-auto max-w-4xl space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="trilheo-heading text-2xl font-semibold">Inovação</h1>
+          <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Inovação</h1>
           <p className="text-sm text-muted-foreground">
             Boards de ideias e pipelines configuráveis.
           </p>
@@ -153,7 +153,7 @@ export function InnovationListClient({
         {boards.map((b) => (
           <li
             key={b.id}
-            className="flex min-w-0 flex-wrap items-center justify-between rounded-md border border-border bg-card px-4 py-3 shadow-sm trilheo-row"
+            className="flex min-w-0 flex-wrap items-center justify-between rounded-xl border border-border bg-card px-4 py-3 shadow-sm trilheo-row"
           >
             <Link
               href={`/${orgSlug}/innovation/${b.id}`}
@@ -193,7 +193,7 @@ export function InnovationListClient({
             className="w-full max-w-lg rounded-lg bg-card p-6 shadow-dialog max-h-[90dvh] overflow-y-auto trilheo-dialog motion-safe:animate-surface-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="mb-4 trilheo-heading text-xl font-semibold">Novo board</h2>
+            <h2 className="mb-4 trilheo-heading text-xl font-semibold tracking-tight">Novo board</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="board-name">Nome</Label>

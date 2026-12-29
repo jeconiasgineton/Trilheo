@@ -67,7 +67,7 @@ export function CommentSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="font-semibold">Comentários</h2>
+      <h2 className="text-base font-semibold tracking-tight">Comentários</h2>
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}

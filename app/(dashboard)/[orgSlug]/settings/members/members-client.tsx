@@ -88,7 +88,7 @@ export function MembersClient({
 
   return (
     <div className="trilheo-page mx-auto max-w-3xl space-y-7">
-      <h1 className="trilheo-heading text-2xl font-semibold">Membros da organização</h1>
+      <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Membros da organização</h1>
 
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -232,8 +232,8 @@ function InviteForm({
   }
 
   return (
-    <section className="rounded-md border border-border bg-card p-4 shadow-sm">
-      <h2 className="font-semibold">Convidar pessoa</h2>
+    <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
+      <h2 className="text-base font-semibold tracking-tight">Convidar pessoa</h2>
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
         <div className="space-y-2">
           <Label htmlFor="invite-email">Email</Label>

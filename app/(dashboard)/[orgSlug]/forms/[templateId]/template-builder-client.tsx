@@ -248,7 +248,7 @@ export function TemplateBuilderClient({
       )}
 
       <div className="flex min-w-0 flex-wrap items-center justify-between">
-        <h1 className="trilheo-heading text-2xl font-semibold">{template.title}</h1>
+        <h1 className="trilheo-heading text-3xl font-bold tracking-tight">{template.title}</h1>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link href={`/${orgSlug}/forms/${template.id}/fill`}>
             <Button type="button" variant="outline">
@@ -259,7 +259,7 @@ export function TemplateBuilderClient({
       </div>
 
       {canManage && (
-        <section className="space-y-3 rounded-md border border-border bg-card p-4 shadow-sm">
+        <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm">
           <div className="space-y-2">
             <Label htmlFor="tpl-title">Título</Label>
             <Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -286,7 +286,7 @@ export function TemplateBuilderClient({
 
       {canManage && (
         <section className="space-y-3 rounded-md border border-border p-3">
-          <h2 className="font-semibold">Acesso</h2>
+          <h2 className="text-base font-semibold tracking-tight">Acesso</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="tpl-area">Área</Label>
@@ -356,7 +356,7 @@ export function TemplateBuilderClient({
 
       <section className="space-y-3">
         <div className="flex min-w-0 flex-wrap items-center justify-between">
-          <h2 className="font-semibold">Campos</h2>
+          <h2 className="text-base font-semibold tracking-tight">Campos</h2>
           {canManage && dirty && (
             <Button type="button" size="sm" disabled={saving} onClick={handleSaveFields}>
               {saving ? "Salvando..." : "Salvar campos"}
@@ -366,7 +366,7 @@ export function TemplateBuilderClient({
 
         <ul className="space-y-2">
           {fields.map((f, index) => (
-            <li key={f._key} className="rounded-md border border-border bg-card p-3 shadow-sm">
+            <li key={f._key} className="rounded-xl border border-border bg-card p-3 shadow-sm">
               {canManage ? (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -451,10 +451,10 @@ export function TemplateBuilderClient({
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Coletas recebidas ({submissions.length})</h2>
+        <h2 className="text-base font-semibold tracking-tight">Coletas recebidas ({submissions.length})</h2>
         <ul className="space-y-2">
           {submissions.map((s) => (
-            <li key={s.id} className="rounded-md border border-border bg-card p-3 text-sm shadow-sm">
+            <li key={s.id} className="rounded-xl border border-border bg-card p-3 text-sm shadow-sm">
               <div className="flex min-w-0 flex-wrap items-center justify-between">
                 <span className="font-medium">
                   {s.submittedBy ? s.submittedBy.name ?? s.submittedBy.email : "Anônimo"}

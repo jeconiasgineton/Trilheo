@@ -126,7 +126,7 @@ export function PipelinesClient({
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-between">
-        <h1 className="trilheo-heading text-2xl font-semibold">Pipelines</h1>
+        <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Pipelines</h1>
         {canManage && <NewPipeline onCreate={handleCreatePipeline} />}
       </div>
 
@@ -228,7 +228,7 @@ function PipelineCard({
   const [name, setName] = useState(pipeline.name);
 
   return (
-    <section className="rounded-md border border-border bg-card p-4 shadow-sm">
+    <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         {editingName ? (
           <form
@@ -245,7 +245,7 @@ function PipelineCard({
             </Button>
           </form>
         ) : (
-          <h2 className="font-semibold">
+          <h2 className="text-base font-semibold tracking-tight">
             {pipeline.name}{" "}
             <span className="text-xs font-normal text-muted-foreground">
               ({pipeline.boardCount} board(s))

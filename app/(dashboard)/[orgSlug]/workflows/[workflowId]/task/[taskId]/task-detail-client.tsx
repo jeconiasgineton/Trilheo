@@ -84,7 +84,7 @@ export function TaskDetailClient({
 
       <div className="rounded-md border border-border bg-background p-5">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-xl font-semibold">{task.title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{task.title}</h1>
           {canUpdate && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               Editar

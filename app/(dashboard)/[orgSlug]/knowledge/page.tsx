@@ -42,13 +42,13 @@ export default async function KnowledgePage({
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Conhecimento</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Conhecimento</h1>
         <p className="text-sm text-muted-foreground">
           Lições aprendidas dos projetos encerrados. Use a busca para ver o que já funcionou ou não em projetos parecidos.
         </p>
       </div>
 
-      <form method="GET" className="grid gap-3 rounded-md border border-border bg-card p-4 md:grid-cols-[2fr_1fr_auto]">
+      <form method="GET" className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-[2fr_1fr_auto]">
         <div className="space-y-1">
           <label htmlFor="q" className="text-sm font-medium">Buscar</label>
           <Input id="q" name="q" defaultValue={q} placeholder="Texto nas lições ou no título do projeto" />
@@ -84,7 +84,7 @@ export default async function KnowledgePage({
       ) : (
         <ul className="space-y-4">
           {items.map((item) => (
-            <li key={item.id} className="space-y-3 rounded-md border border-border bg-card p-4">
+            <li key={item.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded px-2 py-0.5 text-xs font-medium ${OUTCOME_CLASS[item.outcome] ?? ""}`}
@@ -94,7 +94,7 @@ export default async function KnowledgePage({
                 {item.problemType && (
                   <span className="rounded bg-muted px-2 py-0.5 text-xs">{item.problemType}</span>
                 )}
-                <h2 className="text-base font-semibold">{item.businessCase.title}</h2>
+                <h2 className="text-base font-semibold tracking-tight">{item.businessCase.title}</h2>
               </div>
               <p className="text-xs text-muted-foreground">
                 Lista: {item.workflow.name} · Encerrado em {item.closedAt.toLocaleDateString("pt-BR")}

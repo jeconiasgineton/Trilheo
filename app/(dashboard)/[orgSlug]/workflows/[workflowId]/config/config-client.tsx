@@ -116,7 +116,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4">
       <header>
-        <h1 className="text-xl font-semibold">Configurar: {workflow.name}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Configurar: {workflow.name}</h1>
         {workflow.description && <p className="text-sm text-muted-foreground">{workflow.description}</p>}
       </header>
 
@@ -127,7 +127,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
       )}
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Regras de movimento</h2>
+        <h2 className="text-base font-semibold tracking-tight">Regras de movimento</h2>
         {(
           [
             ["allowBackward", "Permitir voltar etapas (gestores e admins)"],
@@ -149,7 +149,7 @@ export function WorkflowConfigClient({ orgSlug, workflow, stages, templates, ava
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Campos do identificador</h2>
+        <h2 className="text-base font-semibold tracking-tight">Campos do identificador</h2>
         <p className="text-xs text-muted-foreground">
           Campos dos formulários da primeira etapa que formam a chave do caso (ex.: placa + data).
         </p>

@@ -24,7 +24,7 @@ export function ActivityTimeline({ events }: { events: ActivityItem[] }) {
   return (
     <section className="space-y-3 rounded-lg border bg-card p-5">
       <div>
-        <h2 className="font-semibold">Histórico</h2>
+        <h2 className="text-base font-semibold tracking-tight">Histórico</h2>
         <p className="text-xs text-muted-foreground">
           Quem fez o quê nesta ideia e nos business cases dela.
         </p>

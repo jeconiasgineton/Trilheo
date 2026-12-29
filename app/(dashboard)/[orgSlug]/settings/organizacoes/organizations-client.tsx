@@ -92,7 +92,7 @@ export function OrganizationsClient({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Organizações</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Organizações</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Você pode fazer parte de mais de uma organização. A ativa é a que aparece no painel.
         </p>
@@ -139,7 +139,7 @@ export function OrganizationsClient({
 
       {canRename && active && (
         <form onSubmit={rename} className="rounded-xl border border-border bg-card p-4 shadow-sm">
-          <h2 className="font-semibold">Renomear “{active.name}”</h2>
+          <h2 className="text-base font-semibold tracking-tight">Renomear “{active.name}”</h2>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1 space-y-2">
               <Label htmlFor="org-rename">Novo nome</Label>
@@ -153,7 +153,7 @@ export function OrganizationsClient({
       )}
 
       <form onSubmit={create} className="rounded-xl border border-border bg-card p-4 shadow-sm">
-        <h2 className="font-semibold">Criar nova organização</h2>
+        <h2 className="text-base font-semibold tracking-tight">Criar nova organização</h2>
         <p className="mt-1 text-xs text-muted-foreground">Quem cria uma organização entra como proprietário.</p>
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1 space-y-2">

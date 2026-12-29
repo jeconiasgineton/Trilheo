@@ -60,7 +60,7 @@ export function FormsListClient({
     <div className="trilheo-page mx-auto max-w-3xl space-y-7">
       <div className="flex min-w-0 flex-wrap items-center justify-between">
         <div>
-          <h1 className="trilheo-heading text-2xl font-semibold">Formulários (coleta mobile)</h1>
+          <h1 className="trilheo-heading text-3xl font-bold tracking-tight">Formulários (coleta mobile)</h1>
           <p className="text-sm text-muted-foreground">
             Monte formulários aqui; colete em campo pelo celular — funciona offline.
           </p>
@@ -79,7 +79,7 @@ export function FormsListClient({
       )}
 
       {creating && (
-        <form onSubmit={handleCreate} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border bg-card p-3 shadow-sm">
+        <form onSubmit={handleCreate} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
           <Input
             placeholder="Título do formulário (ex.: Inspeção de segurança)"
             value={title}
@@ -97,7 +97,7 @@ export function FormsListClient({
 
       <ul className="space-y-2">
         {active.map((t) => (
-          <li key={t.id} className="flex min-w-0 flex-wrap items-center justify-between rounded-md border border-border bg-card p-4 shadow-sm trilheo-row">
+          <li key={t.id} className="flex min-w-0 flex-wrap items-center justify-between rounded-xl border border-border bg-card p-4 shadow-sm trilheo-row">
             <div>
               <Link href={`/${orgSlug}/forms/${t.id}`} className="font-medium hover:underline">
                 {t.title}
