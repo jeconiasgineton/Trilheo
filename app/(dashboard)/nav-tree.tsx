@@ -37,7 +37,7 @@ export function NavTree({ orgSlug, workspaces }: { orgSlug: string; workspaces: 
       aria-label="Árvore do workspace"
       className="fixed bottom-0 left-[88px] top-0 hidden w-[248px] overflow-y-auto border-r border-border bg-card/60 px-3 py-4 lg:block"
     >
-      {current === null && <p className="px-2 text-sm text-muted-foreground">Nenhum workspace ainda.</p>}
+      {current === null && <p className="px-2 text-sm text-muted-foreground">Você ainda não tem acesso a nenhum workspace. Peça para um gestor adicionar você.</p>}
 
       {current && (
         <>

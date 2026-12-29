@@ -24,7 +24,7 @@ export default async function MembersPage({
       members={members.map((m) => ({ id: m.id, role: m.role, user: m.user }))}
       currentUserRole={session.user.role}
       currentMemberId={members.find((m) => m.userId === session.user.id)?.id ?? null}
-      canInvite={can(session.user.role, "member:invite")}
+      canInvite={can(session.user.role, "invitation:create")}
       canChangeRole={can(session.user.role, "member:changeRole")}
       canRemove={can(session.user.role, "member:remove")}
       groups={groups.map((g) => ({

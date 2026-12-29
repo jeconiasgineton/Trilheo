@@ -29,11 +29,15 @@ import type { Role } from "./roles";
  *   destrutiva de maior impacto).
  */
 export const ACTIONS = {
-  "organization:update": "GESTOR",
+  "organization:update": "ADMIN",
 
   "apikey:manage": "ADMIN",
   "webhook:manage": "ADMIN",
 
+  // Qualquer membro convida por e-mail; o convidado entra sempre como CONVIDADO.
+  "invitation:create": "CONVIDADO",
+  // Revogar convite de outra pessoa: ADMIN e OWNER (quem convidou revoga o próprio).
+  "invitation:manage": "ADMIN",
   "member:invite": "ADMIN",
   "member:changeRole": "ADMIN",
   "member:remove": "ADMIN",

@@ -9,13 +9,8 @@ import {
 } from "@/lib/modules/permissions";
 import * as service from "./service";
 import { AuthError } from "./service";
-import {
-  changeRoleSchema,
-  inviteMemberSchema,
-  signupSchema,
-} from "./schemas";
-import { sendEmail, EmailError } from "@/lib/modules/email/service";
-import { inviteEmailContent, inviteEmailSubject } from "@/lib/modules/email/templates";
+import { changeRoleSchema, signupSchema } from "./schemas";
+import { sendVerificationEmail } from "./verification";
 
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -49,7 +44,9 @@ export async function signupAction(formData: unknown): Promise<ActionResult<{ or
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
   try {
-    const { organization } = await service.createOrganizationWithOwner(parsed.data);
+    const { organization, user } = await service.createOrganizationWithOwner(parsed.data);
+    // Confirmação de e-mail: a conta fica pendente até o link ser usado.
+    await sendVerificationEmail(user, process.env.NEXTAUTH_URL ?? "http://localhost:3000");
     return { ok: true, data: { organizationSlug: organization.slug } };
   } catch (err) {
     if (err instanceof AuthError) {
@@ -57,50 +54,6 @@ export async function signupAction(formData: unknown): Promise<ActionResult<{ or
     }
     throw err;
   }
-}
-
-/**
- * Se `RESEND_API_KEY` estiver configurada, tenta enviar a senha
- * temporária por e-mail em vez de só devolver na resposta da action.
- * Se o e-mail não estiver configurado ou o envio falhar, o convite
- * **não é desfeito** — a senha continua vindo na resposta (`
- * temporaryPassword`) para o admin repassar manualmente, exatamente
- * como funcionava antes do e-mail existir. `emailSent` diz para a UI
- * qual mensagem mostrar.
- */
-export async function inviteMemberAction(formData: unknown) {
-  const parsed = inviteMemberSchema.safeParse(formData);
-  if (!parsed.success) {
-    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
-  }
-  return withSession(async ({ organizationId, role }) => {
-    requirePermission(role, "member:invite");
-    const result = await service.inviteMember(organizationId, parsed.data);
-
-    let emailSent = false;
-    if (result.temporaryPassword) {
-      try {
-        const loginUrl = `${process.env.NEXTAUTH_URL ?? "http://localhost:3000"}/login`;
-        const { html, text } = inviteEmailContent({
-          organizationName: result.organizationName,
-          recipientEmail: result.user.email,
-          temporaryPassword: result.temporaryPassword,
-          loginUrl,
-        });
-        await sendEmail({
-          to: result.user.email,
-          subject: inviteEmailSubject(result.organizationName),
-          html,
-          text,
-        });
-        emailSent = true;
-      } catch (err) {
-        if (!(err instanceof EmailError)) throw err;
-        emailSent = false;
-      }
-    }
-    return { ...result, emailSent };
-  });
 }
 
 export async function changeRoleAction(formData: unknown) {

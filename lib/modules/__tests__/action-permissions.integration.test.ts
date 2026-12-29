@@ -5,7 +5,8 @@ import { createOrganizationWithOwner } from "@/lib/modules/auth/service";
 import type { Role } from "@/lib/modules/permissions";
 import { createWorkspaceAction } from "@/lib/modules/workspace/actions";
 import { createTaskAction, deleteTaskAction, updateTaskAction } from "@/lib/modules/task/actions";
-import { inviteMemberAction, removeMemberAction } from "@/lib/modules/auth/actions";
+import { removeMemberAction } from "@/lib/modules/auth/actions";
+import { createInvitationAction } from "@/lib/modules/invitation/actions";
 import { createCommentAction, deleteCommentAction } from "@/lib/modules/comment/actions";
 import * as workspace from "@/lib/modules/workspace/service";
 import * as task from "@/lib/modules/task/service";
@@ -136,17 +137,15 @@ describe("permissões nas server actions (sessão mockada)", () => {
     expect(stillNoAssignee?.assigneeId).toBeNull();
   });
 
-  it("MEMBRO não consegue convidar nem remover membro (member:invite/member:remove exigem ADMIN+); banco não muda", async () => {
+  it("qualquer membro convida por e-mail (vira convite, não conta), mas MEMBRO não remove membro; banco reflete isso", async () => {
     mockSession(org.organization.id, "MEMBRO", memberUserId);
+    const email = `convidado-${suffix}@test.local`;
 
-    const inviteResult = await inviteMemberAction({
-      email: `nao-deveria-existir-${suffix}@test.local`,
-      role: "MEMBRO",
-    });
-    expect(inviteResult.ok).toBe(false);
-    expect(
-      await db.user.findUnique({ where: { email: `nao-deveria-existir-${suffix}@test.local` } }),
-    ).toBeNull();
+    const inviteResult = await createInvitationAction({ email });
+    expect(inviteResult.ok).toBe(true);
+    // Só um convite pendente é criado; nenhuma conta nova existe até o aceite.
+    expect(await db.user.findUnique({ where: { email } })).toBeNull();
+    expect(await db.invitation.count({ where: { organizationId: org.organization.id, email, acceptedAt: null } })).toBe(1);
 
     const targetMembership = await db.organizationMember.findFirst({
       where: { organizationId: org.organization.id, userId: liderUserId },

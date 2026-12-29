@@ -221,7 +221,7 @@ export function WorkspaceOverviewClient({
           ))}
           {model.workspaces.length === 0 && (
             <p className="rounded-md border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-              Nenhum workspace ainda.
+              Você ainda não tem acesso a nenhum workspace. Peça para um gestor adicionar você.
             </p>
           )}
         </div>

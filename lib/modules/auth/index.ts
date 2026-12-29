@@ -14,13 +14,12 @@ export * from "./service";
  * Configuração NextAuth (JWT strategy). O login é por email/senha —
  * a checagem em si fica em `verifyCredentials` (service.ts), fora do
  * provider, para ser testável sem subir o Next. No callback jwt
- * buscamos o primeiro membership do usuário para popular
+ * buscamos a organização ativa (a escolhida, ou a mais antiga) para popular
  * role + organizationId/Slug na sessão — toda query do app filtra
  * por organizationId da sessão (isolamento multi-tenant).
  *
- * (Fase 3: trocar "primeiro membership" por seleção de organização
- * ativa quando um usuário pertence a mais de uma org — ver
- * CONTEXTO.MD, pendência sinalizada pela auditoria da Fase 1.)
+ * Uma pessoa pode pertencer a várias organizações; a ativa é trocada pelo
+ * menu da conta (useSession().update).
  */
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -61,18 +60,41 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user?.id) token.id = user.id;
-      if (token.id) {
-        const membership = await db.organizationMember.findFirst({
-          where: { userId: token.id },
-          include: { organization: { select: { slug: true } } },
+      if (!token.id) return token;
+      const userId = token.id as string;
+
+      // Troca de organização ativa (useSession().update({ organizationId })).
+      // Só aceita organização em que a pessoa tem vínculo.
+      if (trigger === "update" && typeof session?.organizationId === "string") {
+        const requested = await db.organizationMember.findUnique({
+          where: { organizationId_userId: { organizationId: session.organizationId, userId } },
+          select: { organizationId: true },
         });
-        if (membership) {
-          token.role = membership.role;
-          token.organizationId = membership.organizationId;
-          token.organizationSlug = membership.organization.slug;
-        }
+        if (requested) token.organizationId = requested.organizationId;
+      }
+
+      // Organização ativa: a escolhida (se ainda existe o vínculo); senão, a mais antiga.
+      const include = { organization: { select: { slug: true } } } as const;
+      const active = token.organizationId
+        ? await db.organizationMember.findFirst({
+            where: { userId, organizationId: token.organizationId as string },
+            include,
+          })
+        : null;
+      const membership =
+        active ??
+        (await db.organizationMember.findFirst({ where: { userId }, orderBy: { createdAt: "asc" }, include }));
+
+      if (membership) {
+        token.role = membership.role;
+        token.organizationId = membership.organizationId;
+        token.organizationSlug = membership.organization.slug;
+      } else {
+        delete token.role;
+        delete token.organizationId;
+        delete token.organizationSlug;
       }
       return token;
     },

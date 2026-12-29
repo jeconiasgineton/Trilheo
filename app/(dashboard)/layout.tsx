@@ -8,7 +8,11 @@ import { getTranslator } from "@/lib/i18n/translate";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { can } from "@/lib/modules/permissions";
 import { countUnreadNotifications } from "@/lib/modules/notification/service";
+import { db } from "@/lib/db";
+import { emailConfirmationRequired } from "@/lib/modules/auth/verification";
 import { getNavTree } from "@/lib/modules/workspace/nav";
+import { listMyOrganizations } from "@/lib/modules/organization/service";
+import { OrgSwitcher } from "./org-switcher";
 import { SignOutButton } from "./sign-out-button";
 import { NavRail, type RailItem, type RailMoreItem } from "./nav-rail";
 import { NavTree } from "./nav-tree";
@@ -37,6 +41,12 @@ export default async function DashboardLayout({
   }
 
   const orgSlug = session.user.organizationSlug;
+
+  // Confirmação de e-mail: enquanto não confirmada (com serviço de e-mail ativo), só a tela de confirmação.
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { emailVerifiedAt: true } });
+  if (me && emailConfirmationRequired(me)) {
+    redirect("/verificar-email");
+  }
   const role = session.user.role;
   const t = getTranslator(getLocale());
   const displayName = session.user.name ?? session.user.email ?? "";
@@ -47,9 +57,10 @@ export default async function DashboardLayout({
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase() ?? "")
       .join("") || "?";
-  const [unreadCount, tree] = await Promise.all([
+  const [unreadCount, tree, myOrgs] = await Promise.all([
     countUnreadNotifications(session.user.organizationId, session.user.id),
     getNavTree(session.user.organizationId, { userId: session.user.id, role }),
+    listMyOrganizations(session.user.id),
   ]);
 
   const items: RailItem[] = [
@@ -63,6 +74,7 @@ export default async function DashboardLayout({
 
   const moreItems: RailMoreItem[] = [
     { href: `/${orgSlug}/settings/members`, label: t("nav.members") },
+    { href: `/${orgSlug}/settings/organizacoes`, label: "Organizações" },
     ...(can(role, "group:manage") ? [{ href: `/${orgSlug}/settings/access`, label: "Áreas e grupos" }] : []),
     ...(can(role, "apikey:manage") ? [{ href: `/${orgSlug}/settings/integracoes`, label: "Integrações" }] : []),
     ...(can(role, "billing:manage") ? [{ href: `/${orgSlug}/settings/billing`, label: "Billing" }] : []),
@@ -103,6 +115,11 @@ export default async function DashboardLayout({
                 <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
                 {session.user.email && <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>}
               </div>
+              {myOrgs.length > 1 && (
+                <div className="border-t border-border pt-3">
+                  <OrgSwitcher orgs={myOrgs} activeId={session.user.organizationId} />
+                </div>
+              )}
               <div className="border-t border-border pt-3">
                 <LocaleSwitcher />
               </div>

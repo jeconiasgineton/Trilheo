@@ -47,3 +47,20 @@ tela para gerenciar organizações.
 5. Confirmação de e-mail (envio, link, bloqueio do painel até confirmar).
 6. Organizações: sessão com organização ativa, troca, criar/renomear/sair.
 7. Testes de integração de cada regra e checagem de tipos.
+
+## Status
+
+- [x] 1. Schema e migração (`20261229160000_convites_workspace_membros`): `WorkspaceMember`, `Invitation`, campos de confirmação em `User`. Migração preenche dados existentes.
+- [x] 2. Visibilidade por workspace em listagens, árvore, visão geral, workflows e páginas por id.
+- [x] 3. Pessoas de um workspace: GESTOR+ adiciona e remove (entra como convidado); ADMIN e OWNER mudam o papel.
+- [x] 4. Convites por qualquer membro; aceite por conta existente; cadastro próprio pelo link (`/convite/<token>`).
+- [x] 5. Confirmação de e-mail (`/verificar-email/<token>`); o painel fica bloqueado até confirmar, quando há serviço de e-mail configurado.
+- [x] 6. Organizações: a sessão tem organização ativa, troca pelo menu da conta, criar, renomear (ADMIN/OWNER) e sair (sem deixar a organização sem OWNER).
+- [x] 7. Testes de integração de cada regra; suíte completa passa.
+
+### Pendências e decisões a confirmar
+
+- O papel dentro do workspace é gravado e mostrado, mas ainda não limita ações (criar tarefa, mover caso etc.). Hoje as ações usam só o papel da organização.
+- Sem `RESEND_API_KEY` não há envio: o link do convite aparece para quem convidou copiar, e a confirmação de e-mail não bloqueia o painel (senão ninguém conseguiria entrar).
+- Quem já tem conta e recebe convite precisa entrar pelo login e abrir o link de novo (o login ainda não aceita `callbackUrl`).
+- Criar pastas, espaços e workflows dentro de um workspace que a pessoa não vê ainda não é bloqueado nas ações de escrita (só a leitura foi coberta).

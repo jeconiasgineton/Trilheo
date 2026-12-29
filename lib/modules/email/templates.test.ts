@@ -1,35 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { inviteEmailContent, inviteEmailSubject } from "./templates";
+import {
+  emailVerificationContent,
+  invitationEmailContent,
+  invitationEmailSubject,
+} from "./templates";
 
-describe("inviteEmailSubject", () => {
+describe("invitationEmailSubject", () => {
   it("inclui o nome da organização", () => {
-    expect(inviteEmailSubject("Acme")).toBe("Você foi convidado para Acme no Trilheo");
+    expect(invitationEmailSubject("Acme")).toBe("Você foi convidado para Acme no Trilheo");
   });
 });
 
-describe("inviteEmailContent", () => {
-  it("inclui email, senha e link de login no texto e no html", () => {
-    const { html, text } = inviteEmailContent({
+describe("invitationEmailContent", () => {
+  it("inclui quem convidou, a organização e o link de aceite, no texto e no html", () => {
+    const { html, text } = invitationEmailContent({
       organizationName: "Acme",
-      recipientEmail: "novo@acme.com",
-      temporaryPassword: "Abc12345",
-      loginUrl: "https://trilheo.com/login",
+      inviterName: "Marina",
+      acceptUrl: "https://trilheo.com/convite/abc",
+      expiresInDays: 7,
     });
-    expect(text).toContain("novo@acme.com");
-    expect(text).toContain("Abc12345");
-    expect(text).toContain("https://trilheo.com/login");
-    expect(html).toContain("novo@acme.com");
-    expect(html).toContain("Abc12345");
+    expect(text).toContain("Marina");
+    expect(text).toContain("Acme");
+    expect(text).toContain("https://trilheo.com/convite/abc");
+    expect(html).toContain("https://trilheo.com/convite/abc");
   });
 
-  it("escapa HTML no nome da organização (única string não validada por Zod)", () => {
-    const { html } = inviteEmailContent({
-      organizationName: '<script>alert(1)</script>',
-      recipientEmail: "a@b.com",
-      temporaryPassword: "x",
-      loginUrl: "https://trilheo.com/login",
+  it("escapa HTML no nome da organização e de quem convidou", () => {
+    const { html } = invitationEmailContent({
+      organizationName: "<script>alert(1)</script>",
+      inviterName: "<b>x</b>",
+      acceptUrl: "https://trilheo.com/convite/abc",
+      expiresInDays: 7,
     });
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("&lt;b&gt;");
+  });
+});
+
+describe("emailVerificationContent", () => {
+  it("inclui o link de confirmação e o prazo", () => {
+    const { text } = emailVerificationContent({ name: "Ana", verifyUrl: "https://trilheo.com/verificar-email/t", expiresInHours: 24 });
+    expect(text).toContain("https://trilheo.com/verificar-email/t");
+    expect(text).toContain("24 horas");
   });
 });

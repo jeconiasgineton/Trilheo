@@ -7,17 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { canChangeRole, type Role } from "@/lib/modules/permissions";
-import {
-  changeRoleAction,
-  inviteMemberAction,
-  removeMemberAction,
-} from "@/lib/modules/auth/actions";
+import { changeRoleAction, removeMemberAction } from "@/lib/modules/auth/actions";
+import { createInvitationAction } from "@/lib/modules/invitation/actions";
 import {
   addGroupMemberAction,
   removeGroupMemberAction,
 } from "@/lib/modules/access/actions";
 
-const INVITE_ROLES: Role[] = ["ADMIN", "GESTOR", "LIDER", "MEMBRO", "CONVIDADO"];
 const ALL_ROLES: Role[] = ["OWNER", "ADMIN", "GESTOR", "LIDER", "MEMBRO", "CONVIDADO"];
 
 type MemberRow = {
@@ -60,20 +56,15 @@ export function MembersClient({
     }
   }
 
-  async function handleInvite(email: string, name: string, role: Role) {
-    const result = await inviteMemberAction({ email, name: name || undefined, role });
+  async function handleInvite(email: string) {
+    const result = await createInvitationAction({ email });
     if (result.ok) {
       setError(null);
-      if (result.data.temporaryPassword) {
-        setNotice(
-          result.data.emailSent
-            ? `Membro criado. Um e-mail com a senha temporária foi enviado para ${result.data.user.email}.`
-            : `Membro criado. Senha temporária (repasse manualmente): ${result.data.temporaryPassword}`,
-        );
-      } else {
-        setNotice("Usuário já existente adicionado à organização.");
-      }
-      router.refresh();
+      setNotice(
+        result.data.emailSent
+          ? `Convite enviado para ${result.data.email}. A pessoa entra como convidado após criar a conta.`
+          : `Convite criado para ${result.data.email}. Copie o link e envie para a pessoa: ${result.data.acceptUrl}`,
+      );
     } else {
       report(result);
     }
@@ -226,26 +217,23 @@ export function MembersClient({
 function InviteForm({
   onInvite,
 }: {
-  onInvite: (email: string, name: string, role: Role) => Promise<void>;
+  onInvite: (email: string) => Promise<void>;
 }) {
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>("MEMBRO");
   const [saving, setSaving] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!email.trim()) return;
     setSaving(true);
-    await onInvite(email.trim(), name.trim(), role);
+    await onInvite(email.trim());
     setSaving(false);
     setEmail("");
-    setName("");
   }
 
   return (
     <section className="rounded-md border border-border bg-card p-4 shadow-sm">
-      <h2 className="font-semibold">Convidar membro</h2>
+      <h2 className="font-semibold">Convidar pessoa</h2>
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
         <div className="space-y-2">
           <Label htmlFor="invite-email">Email</Label>
@@ -257,28 +245,13 @@ function InviteForm({
             required
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="invite-name">Nome (opcional)</Label>
-          <Input id="invite-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="invite-role">Papel</Label>
-          <Select id="invite-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {INVITE_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </Select>
-        </div>
         <Button type="submit" disabled={saving}>
           {saving ? "..." : "Convidar"}
         </Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">
-        Se o email não tiver conta, uma senha temporária é gerada e enviada por e-mail
-        automaticamente; se o envio não estiver configurado ou falhar, ela aparece aqui uma
-        única vez para repassar manualmente.
+        A pessoa cria a própria conta e define a senha pelo link do convite, e entra como convidado.
+        Quem não tiver e-mail configurado copia o link que aparece aqui.
       </p>
     </section>
   );

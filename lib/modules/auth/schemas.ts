@@ -23,13 +23,6 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const inviteMemberSchema = z.object({
-  email: emailSchema,
-  name: z.string().min(2).max(120).optional(),
-  role: z.enum(["ADMIN", "GESTOR", "LIDER", "MEMBRO", "CONVIDADO"]),
-});
-export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
-
 export const changeRoleSchema = z.object({
   memberId: z.string().min(1),
   role: z.enum(["OWNER", "ADMIN", "GESTOR", "LIDER", "MEMBRO", "CONVIDADO"]),
