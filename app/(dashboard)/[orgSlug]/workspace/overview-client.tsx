@@ -95,10 +95,7 @@ export function WorkspaceOverviewClient({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const { totals } = model;
-  // Um workspace por vez, como no protótipo. Sem escolha (ou se o escolhido sumiu), usa o primeiro.
-  const current = model.workspaces.find((w) => w.id === workspaceId) ?? model.workspaces[0] ?? null;
 
   function report(result: { ok: true; data: unknown } | { ok: false; error: string }) {
     if (!result.ok) setError(result.error);
@@ -177,46 +174,17 @@ export function WorkspaceOverviewClient({
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-6">
-          {current && (
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <span
-                className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold",
-                  colorFor(current.id),
-                )}
-                aria-hidden="true"
-              >
-                {initialsOf(current.name)}
-              </span>
-              <label className="sr-only" htmlFor="workspace-switch">
-                Workspace
-              </label>
-              <select
-                id="workspace-switch"
-                value={current.id}
-                onChange={(e) => setWorkspaceId(e.target.value)}
-                className="h-10 min-w-0 max-w-xs flex-1 rounded-lg border border-input bg-card px-3 text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {model.workspaces.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {current && (
+          {model.workspaces.map((w) => (
             <WorkspaceSection
-              key={current.id}
+              key={w.id}
               orgSlug={orgSlug}
-              workspace={current}
+              workspace={w}
               filter={filter}
               canCreateSpace={canCreateSpace}
-              onCreateSpace={async (name) => report(await createSpaceAction({ workspaceId: current.id, name }))}
-              onReorder={async (orderedIds) => report(await reorderSpacesAction({ parentId: current.id, orderedIds }))}
+              onCreateSpace={async (name) => report(await createSpaceAction({ workspaceId: w.id, name }))}
+              onReorder={async (orderedIds) => report(await reorderSpacesAction({ parentId: w.id, orderedIds }))}
             />
-          )}
+          ))}
           {model.workspaces.length === 0 && (
             <p className="rounded-md border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
               Nenhum workspace ainda.
@@ -321,6 +289,7 @@ function WorkspaceSection({
   return (
     <section aria-label={workspace.name}>
       <div className="mb-3 flex min-w-0 flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">{workspace.name}</h2>
         {workspace.late > 0 ? (
           <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
             {workspace.late} {workspace.late === 1 ? "atrasada" : "atrasadas"}
