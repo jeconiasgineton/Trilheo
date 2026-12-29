@@ -3,6 +3,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/modules/auth";
 import { requirePermission, type Role } from "@/lib/modules/permissions";
+import { assertTargetAction } from "@/lib/modules/workspace/access";
 import * as service from "./service";
 import { CommentError } from "./service";
 import { createCommentSchema } from "./schemas";
@@ -44,8 +45,12 @@ export async function createCommentAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role, id: userId }) => {
-    requirePermission(role, "comment:create");
+  return withSession(async ({ organizationId, role, id: userId }) => {
+    if (parsed.data.commentableType === "Task") {
+      await assertTargetAction(organizationId, { userId, role }, { taskId: parsed.data.commentableId }, "comment:create");
+    } else {
+      requirePermission(role, "comment:create");
+    }
     return service.createComment(organizationId, userId, parsed.data);
   });
 }
@@ -53,7 +58,11 @@ export async function createCommentAction(formData: unknown) {
 export async function deleteCommentAction(id: string) {
   return withSession(async ({ organizationId, role, id: userId }) => {
     const comment = await service.getComment(organizationId, id);
-    if (comment.authorId !== userId) {
+    if (comment.commentableType === "Task") {
+      if (comment.authorId !== userId) {
+        await assertTargetAction(organizationId, { userId, role }, { taskId: comment.commentableId }, "comment:delete");
+      }
+    } else if (comment.authorId !== userId) {
       requirePermission(role, "comment:delete");
     }
     return service.deleteComment(organizationId, id);

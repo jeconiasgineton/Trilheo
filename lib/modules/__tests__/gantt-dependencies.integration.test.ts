@@ -125,7 +125,7 @@ describe("dependências entre tasks e marcos (Fase 4)", () => {
       status: "done",
     });
 
-    const summary = await task.getWorkloadSummary(org.organization.id);
+    const summary = await task.getWorkloadSummary(org.organization.id, { userId: org.user.id, role: "OWNER" });
     const entry = summary.find((s) => s.user.id === member.id)!;
     expect(entry.tasks.map((t) => t.title)).toContain("Task carga 1");
     expect(entry.tasks.map((t) => t.title)).not.toContain("Task carga concluída");

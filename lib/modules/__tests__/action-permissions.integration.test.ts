@@ -7,6 +7,7 @@ import { createWorkspaceAction } from "@/lib/modules/workspace/actions";
 import { createTaskAction, deleteTaskAction, updateTaskAction } from "@/lib/modules/task/actions";
 import { removeMemberAction } from "@/lib/modules/auth/actions";
 import { createInvitationAction } from "@/lib/modules/invitation/actions";
+import { grantOrgMembersAccessToWorkflow } from "./helpers/workspace-access";
 import { createCommentAction, deleteCommentAction } from "@/lib/modules/comment/actions";
 import * as workspace from "@/lib/modules/workspace/service";
 import * as task from "@/lib/modules/task/service";
@@ -103,6 +104,7 @@ describe("permissões nas server actions (sessão mockada)", () => {
     const space = await workspace.createSpace(org.organization.id, { workspaceId: ws.id, name: "Space perms" });
     const folder = await workspace.createFolder(org.organization.id, { spaceId: space.id, name: "Folder perms" });
     const list = await workspace.createWorkflowInFolder(org.organization.id, { folderId: folder.id, name: "List perms" });
+    await grantOrgMembersAccessToWorkflow(org.organization.id, list.id);
 
     mockSession(org.organization.id, "MEMBRO", memberUserId);
     const createResult = await createTaskAction({ workflowId: list.id, title: "Task do MEMBRO" });
@@ -127,6 +129,7 @@ describe("permissões nas server actions (sessão mockada)", () => {
     const space = await workspace.createSpace(org.organization.id, { workspaceId: ws.id, name: "Space assign" });
     const folder = await workspace.createFolder(org.organization.id, { spaceId: space.id, name: "Folder assign" });
     const list = await workspace.createWorkflowInFolder(org.organization.id, { folderId: folder.id, name: "List assign" });
+    await grantOrgMembersAccessToWorkflow(org.organization.id, list.id);
     const t = await task.createTask(org.organization.id, { workflowId: list.id, title: "Task sem assignee" });
 
     mockSession(org.organization.id, "MEMBRO", memberUserId);
@@ -160,6 +163,7 @@ describe("permissões nas server actions (sessão mockada)", () => {
     const space = await workspace.createSpace(org.organization.id, { workspaceId: ws.id, name: "Space comment" });
     const folder = await workspace.createFolder(org.organization.id, { spaceId: space.id, name: "Folder comment" });
     const list = await workspace.createWorkflowInFolder(org.organization.id, { folderId: folder.id, name: "List comment" });
+    await grantOrgMembersAccessToWorkflow(org.organization.id, list.id);
     const t = await task.createTask(org.organization.id, { workflowId: list.id, title: "Task com comentários" });
 
     mockSession(org.organization.id, "MEMBRO", memberUserId);

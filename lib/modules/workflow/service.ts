@@ -3,7 +3,14 @@ import { DEFAULT_TASK_PHASES, statusForPhase } from "@/lib/modules/phase/task-ph
 import { db } from "@/lib/db";
 import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
 import { assertAreaInOrg, getViewerGroups } from "@/lib/modules/access/service";
-import { canSeeWorkspace, visibleWorkspaceIds } from "@/lib/modules/workspace/access";
+import {
+  canSeeWorkspace,
+  effectiveWorkspaceRole,
+  joinWorkspaceOfFolder,
+  workspaceIdOf,
+  visibleWorkspaceIds,
+  type WorkspaceTarget,
+} from "@/lib/modules/workspace/access";
 import {
   idleTriggerKey,
   isCompareOp,
@@ -125,6 +132,23 @@ async function workspaceVisibleForWorkflow(
   return canSeeWorkspace(await visibleWorkspaceIds(organizationId, viewer), workspaceId);
 }
 
+/**
+ * Ação sobre um alvo do workflow: a permissão é checada no workspace do alvo, com o papel
+ * efetivo da pessoa nele (ver workspace/access.ts). Quem não vê o workspace recebe "sem permissão".
+ */
+async function guardTarget(
+  organizationId: string,
+  viewer: Viewer,
+  target: WorkspaceTarget,
+  action: Parameters<typeof can>[1],
+) {
+  const workspaceId = await workspaceIdOf(organizationId, target);
+  if (!workspaceId) notFound("Workflow");
+  const role = await effectiveWorkspaceRole(organizationId, viewer, workspaceId);
+  if (!role) notFound("Workflow");
+  if (!can(role, action)) throw new WorkflowError("Você não tem permissão para esta ação.", "FORBIDDEN");
+}
+
 async function loadVisibleWorkflow(organizationId: string, viewer: Viewer, workflowId: string) {
   const workflow = await db.workflow.findFirst({
     where: { id: workflowId, organizationId },
@@ -166,7 +190,7 @@ export async function listWorkflows(organizationId: string, viewer: Viewer) {
 
 /** Tela de configuração (só gestor). Inclui formulários de cada etapa e campos da primeira. */
 export async function getWorkflowConfig(organizationId: string, viewer: Viewer, workflowId: string) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { workflowId }, "workflow:manage");
   const workflow = await db.workflow.findFirst({
     where: { id: workflowId, organizationId },
     include: { folder: { select: { space: { select: { workspaceId: true } } } } },
@@ -328,6 +352,8 @@ export async function createWorkflow(organizationId: string, viewer: Viewer, inp
   const folderId = input.folderId ?? (await defaultFolderId(organizationId));
   const folder = await db.folder.findFirst({ where: { id: folderId, organizationId }, select: { id: true } });
   if (!folder) notFound("Pasta");
+  if (!input.folderId) await joinWorkspaceOfFolder(organizationId, folderId, viewer.userId);
+  await guardTarget(organizationId, viewer, { folderId }, "workflow:manage");
   return db.$transaction((tx) => insertWorkflow(tx, organizationId, { ...input, folderId }));
 }
 
@@ -412,7 +438,7 @@ async function firstStage(workflowId: string, organizationId: string) {
 }
 
 export async function updateWorkflow(organizationId: string, viewer: Viewer, input: UpdateWorkflowInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { workflowId: input.id }, "workflow:manage");
   const existing = await db.workflow.findFirst({ where: { id: input.id, organizationId } });
   if (!existing) notFound("Workflow");
 
@@ -452,7 +478,7 @@ export async function updateWorkflow(organizationId: string, viewer: Viewer, inp
 }
 
 export async function deleteWorkflow(organizationId: string, viewer: Viewer, workflowId: string) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { workflowId }, "workflow:manage");
   const workflow = await db.workflow.findFirst({ where: { id: workflowId, organizationId } });
   if (!workflow) notFound("Workflow");
   const casesCount = await db.task.count({ where: { workflowId, organizationId } });
@@ -469,7 +495,7 @@ export async function deleteWorkflow(organizationId: string, viewer: Viewer, wor
 // ── Etapas ───────────────────────────────────────────────────────────
 
 export async function createStage(organizationId: string, viewer: Viewer, input: CreateStageInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { workflowId: input.workflowId }, "workflow:manage");
   const workflow = await db.workflow.findFirst({ where: { id: input.workflowId, organizationId } });
   if (!workflow) notFound("Workflow");
   const last = await db.pipelinePhase.findFirst({
@@ -489,7 +515,7 @@ export async function createStage(organizationId: string, viewer: Viewer, input:
 }
 
 export async function updateStage(organizationId: string, viewer: Viewer, input: UpdateStageInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { phaseId: input.id }, "workflow:manage");
   const stage = await db.pipelinePhase.findFirst({ where: { id: input.id, organizationId, ...WORKFLOW_PHASE } });
   if (!stage) notFound("Etapa");
   const { id, ...data } = input;
@@ -497,7 +523,7 @@ export async function updateStage(organizationId: string, viewer: Viewer, input:
 }
 
 export async function reorderStages(organizationId: string, viewer: Viewer, input: ReorderStagesInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { workflowId: input.workflowId }, "workflow:manage");
   const stages = await db.pipelinePhase.findMany({
     where: { pipelineId: input.workflowId, organizationId },
     select: { id: true },
@@ -577,7 +603,7 @@ export async function getStageDeleteSummary(
   viewer: Viewer,
   stageId: string,
 ): Promise<PhaseDeleteSummary> {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { phaseId: stageId }, "workflow:manage");
   const stage = await db.pipelinePhase.findFirst({
     where: { id: stageId, organizationId, ...WORKFLOW_PHASE },
     select: { id: true, name: true, pipelineId: true },
@@ -604,7 +630,7 @@ export async function getStageDeleteSummary(
 }
 
 export async function deleteStage(organizationId: string, viewer: Viewer, stageId: string) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { phaseId: stageId }, "workflow:manage");
   const stage = await db.pipelinePhase.findFirst({ where: { id: stageId, organizationId, ...WORKFLOW_PHASE } });
   if (!stage) notFound("Etapa");
   const blocker = await findStageDeleteBlocker(organizationId, stage);
@@ -616,7 +642,7 @@ export async function deleteStage(organizationId: string, viewer: Viewer, stageI
 
 /** Substitui a lista de formulários da etapa (ordem e obrigatoriedade). */
 export async function setStageForms(organizationId: string, viewer: Viewer, input: SetStageFormsInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { phaseId: input.stageId }, "workflow:manage");
   const stage = await db.pipelinePhase.findFirst({
     where: { id: input.stageId, organizationId, ...WORKFLOW_PHASE },
     select: { id: true, pipelineId: true },
@@ -750,7 +776,7 @@ async function loadCaseContext(organizationId: string, taskId: string) {
 }
 
 export async function startCase(organizationId: string, viewer: Viewer, input: StartCaseInput) {
-  requireCan(viewer.role, "form:submit");
+  await guardTarget(organizationId, viewer, { workflowId: input.workflowId }, "form:submit");
   const workflow = await loadVisibleWorkflow(organizationId, viewer, input.workflowId);
   if (!workflow.isActive) throw new WorkflowError("Este workflow está desativado.", "INVALID");
 
@@ -821,7 +847,7 @@ export async function startCase(organizationId: string, viewer: Viewer, input: S
 }
 
 export async function submitCaseForm(organizationId: string, viewer: Viewer, input: SubmitCaseFormInput) {
-  requireCan(viewer.role, "form:submit");
+  await guardTarget(organizationId, viewer, { taskId: input.taskId }, "form:submit");
   const { row } = await loadCaseContext(organizationId, input.taskId);
   await loadVisibleWorkflow(organizationId, viewer, row.workflowId);
   if (row.completedAt) {
@@ -898,7 +924,7 @@ export async function moveCase(organizationId: string, viewer: Viewer, taskId: s
 
   const permission =
     plan.kind === "backward" ? "case:revert" : plan.kind === "reopen" ? "case:reopen" : "case:advance";
-  requireCan(viewer.role, permission);
+  await guardTarget(organizationId, viewer, { taskId }, permission);
 
   const gate = stages.find((s) => s.id === plan.gateStageId);
   if (!gate) notFound("Etapa");
@@ -943,7 +969,7 @@ export async function moveCase(organizationId: string, viewer: Viewer, taskId: s
  * e destino iguais e `reopened = false`.
  */
 export async function completeCase(organizationId: string, viewer: Viewer, taskId: string) {
-  requireCan(viewer.role, "case:advance");
+  await guardTarget(organizationId, viewer, { taskId }, "case:advance");
   const { row, stages } = await loadCaseContext(organizationId, taskId);
   await loadVisibleWorkflow(organizationId, viewer, row.workflowId);
   if (row.completedAt) throw new WorkflowError("Este caso já foi concluído.", "CASE_COMPLETED");
@@ -1224,7 +1250,7 @@ function storedTrigger(trigger: CreateAutomationInput["trigger"]): { triggerType
 }
 
 export async function createAutomation(organizationId: string, viewer: Viewer, input: CreateAutomationInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { workflowId: input.workflowId }, "workflow:manage");
   await loadManagedWorkflow(organizationId, input.workflowId);
   await assertAutomationRefs(organizationId, input.workflowId, input.trigger, input.action);
 
@@ -1253,7 +1279,7 @@ export async function createAutomation(organizationId: string, viewer: Viewer, i
 }
 
 export async function updateAutomation(organizationId: string, viewer: Viewer, input: UpdateAutomationInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { automationId: input.id }, "workflow:manage");
   const current = await db.workflowAutomation.findFirst({ where: { id: input.id, organizationId } });
   if (!current) notFound("Automação");
 
@@ -1283,7 +1309,7 @@ export async function updateAutomation(organizationId: string, viewer: Viewer, i
 }
 
 export async function deleteAutomation(organizationId: string, viewer: Viewer, automationId: string) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { automationId }, "workflow:manage");
   const current = await db.workflowAutomation.findFirst({ where: { id: automationId, organizationId }, select: { id: true } });
   if (!current) notFound("Automação");
   await db.workflowAutomation.delete({ where: { id: current.id } });
@@ -1510,7 +1536,7 @@ export type ReorderAutomationsInput = { workflowId: string; stageId: string; ord
  * etapa, porque só elas avaliam no mesmo envio. Só o gestor reordena.
  */
 export async function reorderAutomations(organizationId: string, viewer: Viewer, input: ReorderAutomationsInput) {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { workflowId: input.workflowId }, "workflow:manage");
   await loadManagedWorkflow(organizationId, input.workflowId);
   const stage = await db.pipelinePhase.findFirst({
     where: { id: input.stageId, pipelineId: input.workflowId, organizationId, ...WORKFLOW_PHASE },
@@ -1613,7 +1639,7 @@ export async function simulateAutomation(
   viewer: Viewer,
   input: { automationId: string; taskId: string },
 ): Promise<SimulationResult> {
-  requireCan(viewer.role, "workflow:manage");
+  await guardTarget(organizationId, viewer, { automationId: input.automationId }, "workflow:manage");
   const automation = await db.workflowAutomation.findFirst({
     where: { id: input.automationId, organizationId },
   });

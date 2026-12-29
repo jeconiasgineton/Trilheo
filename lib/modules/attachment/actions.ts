@@ -3,6 +3,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/modules/auth";
 import { requirePermission, type Role } from "@/lib/modules/permissions";
+import { assertTargetAction } from "@/lib/modules/workspace/access";
 import * as service from "./service";
 import { AttachmentError } from "./service";
 import { createAttachmentSchema } from "./schemas";
@@ -44,8 +45,12 @@ export async function createAttachmentAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role, id: userId }) => {
-    requirePermission(role, "attachment:create");
+  return withSession(async ({ organizationId, role, id: userId }) => {
+    if (parsed.data.attachableType === "Task") {
+      await assertTargetAction(organizationId, { userId, role }, { taskId: parsed.data.attachableId }, "attachment:create");
+    } else {
+      requirePermission(role, "attachment:create");
+    }
     return service.createAttachment(organizationId, userId, parsed.data);
   });
 }
@@ -53,7 +58,11 @@ export async function createAttachmentAction(formData: unknown) {
 export async function deleteAttachmentAction(id: string) {
   return withSession(async ({ organizationId, role, id: userId }) => {
     const attachment = await service.getAttachment(organizationId, id);
-    if (attachment.uploadedById !== userId) {
+    if (attachment.attachableType === "Task") {
+      if (attachment.uploadedById !== userId) {
+        await assertTargetAction(organizationId, { userId, role }, { taskId: attachment.attachableId }, "attachment:delete");
+      }
+    } else if (attachment.uploadedById !== userId) {
       requirePermission(role, "attachment:delete");
     }
     return service.deleteAttachment(organizationId, id);

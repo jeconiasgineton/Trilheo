@@ -59,7 +59,7 @@ export function listAttachments(
 export async function getAttachment(organizationId: string, id: string) {
   const attachment = await db.attachment.findFirst({
     where: { id, organizationId },
-    select: { id: true, uploadedById: true },
+    select: { id: true, uploadedById: true, attachableType: true, attachableId: true },
   });
   if (!attachment) notFound("Anexo");
   return attachment;

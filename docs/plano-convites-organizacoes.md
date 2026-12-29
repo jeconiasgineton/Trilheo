@@ -58,9 +58,15 @@ tela para gerenciar organizações.
 - [x] 6. Organizações: a sessão tem organização ativa, troca pelo menu da conta, criar, renomear (ADMIN/OWNER) e sair (sem deixar a organização sem OWNER).
 - [x] 7. Testes de integração de cada regra; suíte completa passa.
 
-### Pendências e decisões a confirmar
+### Lacunas de acesso fechadas (segunda etapa)
 
-- O papel dentro do workspace é gravado e mostrado, mas ainda não limita ações (criar tarefa, mover caso etc.). Hoje as ações usam só o papel da organização.
-- Sem `RESEND_API_KEY` não há envio: o link do convite aparece para quem convidou copiar, e a confirmação de e-mail não bloqueia o painel (senão ninguém conseguiria entrar).
-- Quem já tem conta e recebe convite precisa entrar pelo login e abrir o link de novo (o login ainda não aceita `callbackUrl`).
-- Criar pastas, espaços e workflows dentro de um workspace que a pessoa não vê ainda não é bloqueado nas ações de escrita (só a leitura foi coberta).
+- Papel efetivo no workspace: quem não é ADMIN/OWNER age com o menor entre o papel da organização e o do workspace. ADMIN e OWNER mantêm o papel da organização em todos os workspaces.
+- Ações de escrita (workspace, espaço, pasta, workflow, fase, etapa, automação, caso, tarefa, comentário, anexo, dependência) checam a permissão no workspace do item. Quem não vê o workspace recebe "sem permissão".
+- Leituras: páginas de workflow e de tarefa, detalhe da tarefa, Gantt, exportação CSV, busca global, "Meu trabalho" e carga de trabalho só mostram o que a pessoa vê.
+- Quem cria a pasta padrão de uma organização, ao criar um workflow sem pasta escolhida, entra no workspace dela como gestor.
+
+### Fora desta etapa (decisões a confirmar)
+
+- API v1 e webhooks: as chaves de API agem para a organização inteira, como configuradas por um administrador. Não passam pelo filtro de workspace.
+- Avisos (notificações): continuam filtrados pelos grupos, não pelo workspace.
+- Inovação (boards, ideias, casos de negócio, ferramentas) e modelos de formulário não pertencem a um workspace; continuam pelo papel da organização.

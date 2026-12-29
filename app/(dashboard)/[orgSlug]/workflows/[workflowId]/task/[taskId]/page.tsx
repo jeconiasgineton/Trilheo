@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
+import { canViewTarget } from "@/lib/modules/workspace/access";
 import { authOptions } from "@/lib/modules/auth";
 import { listOrganizationMembers } from "@/lib/modules/auth/service";
 import { getWorkflowSummary, WorkspaceError } from "@/lib/modules/workspace";
@@ -19,6 +20,9 @@ export default async function TaskDetailPage({
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   const organizationId = session.user.organizationId;
+  if (!(await canViewTarget(organizationId, { userId: session.user.id, role: session.user.role }, { taskId: params.taskId }))) {
+    notFound();
+  }
 
   let task;
   let list;

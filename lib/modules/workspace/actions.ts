@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/modules/auth";
 import { requirePermission, type Action, type Role } from "@/lib/modules/permissions";
 import * as service from "./service";
 import * as members from "./members";
+import { assertTargetAction } from "./access";
+import { db } from "@/lib/db";
 import { WorkspaceError } from "./service";
 import {
   createFolderSchema,
@@ -55,6 +57,15 @@ function assertCan(role: Role, action: Action) {
   requirePermission(role, action);
 }
 
+/** Ação dentro de um workspace: papel efetivo da pessoa no workspace do alvo (ver access.ts). */
+function inWorkspace(
+  session: { organizationId: string; id: string; role: Role },
+  target: Parameters<typeof assertTargetAction>[2],
+  action: Action,
+) {
+  return assertTargetAction(session.organizationId, { userId: session.id, role: session.role }, target, action);
+}
+
 // ── Workspace ──────────────────────────────────────────────────────
 
 export async function createWorkspaceAction(formData: unknown) {
@@ -62,9 +73,14 @@ export async function createWorkspaceAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
+  return withSession(async ({ organizationId, role, id }) => {
     assertCan(role, "workspace:create");
-    return service.createWorkspace(organizationId, parsed.data);
+    const created = await service.createWorkspace(organizationId, parsed.data);
+    // Quem cria o workspace fica nele como gestor; sem isso não conseguiria vê-lo depois.
+    await db.workspaceMember.create({
+      data: { organizationId, workspaceId: created.id, userId: id, role: "GESTOR" },
+    });
+    return created;
   });
 }
 
@@ -73,15 +89,17 @@ export async function updateWorkspaceAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "workspace:update");
+  return withSession(async (session) => {
+    await inWorkspace(session, { workspaceId: parsed.data.id }, "workspace:update");
+    const { organizationId } = session;
     return service.updateWorkspace(organizationId, parsed.data.id, parsed.data);
   });
 }
 
 export async function deleteWorkspaceAction(id: string) {
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "workspace:delete");
+  return withSession(async (session) => {
+    await inWorkspace(session, { workspaceId: id }, "workspace:delete");
+    const { organizationId } = session;
     return service.deleteWorkspace(organizationId, id);
   });
 }
@@ -93,8 +111,9 @@ export async function createSpaceAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "space:create");
+  return withSession(async (session) => {
+    await inWorkspace(session, { workspaceId: parsed.data.workspaceId }, "space:create");
+    const { organizationId } = session;
     return service.createSpace(organizationId, parsed.data);
   });
 }
@@ -104,15 +123,17 @@ export async function updateSpaceAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "space:update");
+  return withSession(async (session) => {
+    await inWorkspace(session, { spaceId: parsed.data.id }, "space:update");
+    const { organizationId } = session;
     return service.updateSpace(organizationId, parsed.data.id, parsed.data);
   });
 }
 
 export async function deleteSpaceAction(id: string) {
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "space:delete");
+  return withSession(async (session) => {
+    await inWorkspace(session, { spaceId: id }, "space:delete");
+    const { organizationId } = session;
     return service.deleteSpace(organizationId, id);
   });
 }
@@ -122,8 +143,9 @@ export async function reorderSpacesAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "space:update");
+  return withSession(async (session) => {
+    await inWorkspace(session, { workspaceId: parsed.data.parentId }, "space:update");
+    const { organizationId } = session;
     return service.reorderSpaces(organizationId, parsed.data.parentId, parsed.data.orderedIds);
   });
 }
@@ -135,8 +157,9 @@ export async function createFolderAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "folder:create");
+  return withSession(async (session) => {
+    await inWorkspace(session, { spaceId: parsed.data.spaceId }, "folder:create");
+    const { organizationId } = session;
     return service.createFolder(organizationId, parsed.data);
   });
 }
@@ -146,15 +169,17 @@ export async function updateFolderAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "folder:update");
+  return withSession(async (session) => {
+    await inWorkspace(session, { folderId: parsed.data.id }, "folder:update");
+    const { organizationId } = session;
     return service.updateFolder(organizationId, parsed.data.id, parsed.data);
   });
 }
 
 export async function deleteFolderAction(id: string) {
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "folder:delete");
+  return withSession(async (session) => {
+    await inWorkspace(session, { folderId: id }, "folder:delete");
+    const { organizationId } = session;
     return service.deleteFolder(organizationId, id);
   });
 }
@@ -164,8 +189,9 @@ export async function reorderFoldersAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "folder:update");
+  return withSession(async (session) => {
+    await inWorkspace(session, { spaceId: parsed.data.parentId }, "folder:update");
+    const { organizationId } = session;
     return service.reorderFolders(organizationId, parsed.data.parentId, parsed.data.orderedIds);
   });
 }
@@ -177,8 +203,9 @@ export async function createWorkflowInFolderAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "list:create");
+  return withSession(async (session) => {
+    await inWorkspace(session, { folderId: parsed.data.folderId }, "list:create");
+    const { organizationId } = session;
     return service.createWorkflowInFolder(organizationId, parsed.data);
   });
 }
@@ -188,15 +215,17 @@ export async function updateWorkflowInSpaceAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "list:update");
+  return withSession(async (session) => {
+    await inWorkspace(session, { workflowId: parsed.data.id }, "list:update");
+    const { organizationId } = session;
     return service.updateWorkflowInSpace(organizationId, parsed.data.id, parsed.data);
   });
 }
 
 export async function deleteWorkflowInSpaceAction(id: string) {
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "list:delete");
+  return withSession(async (session) => {
+    await inWorkspace(session, { workflowId: id }, "list:delete");
+    const { organizationId } = session;
     return service.deleteWorkflowInSpace(organizationId, id);
   });
 }
@@ -232,8 +261,9 @@ export async function reorderWorkflowsAction(formData: unknown) {
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
-  return withSession(({ organizationId, role }) => {
-    assertCan(role, "list:update");
+  return withSession(async (session) => {
+    await inWorkspace(session, { folderId: parsed.data.parentId }, "list:update");
+    const { organizationId } = session;
     return service.reorderWorkflows(organizationId, parsed.data.parentId, parsed.data.orderedIds);
   });
 }

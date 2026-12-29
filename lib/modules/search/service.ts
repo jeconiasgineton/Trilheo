@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { can, type Action, type Role } from "@/lib/modules/permissions";
 import { parseSearchQuery } from "./query";
+import { listWorkflows } from "@/lib/modules/workflow/service";
 
 export const SEARCH_TYPES = ["TASK", "IDEA", "BUSINESS_CASE", "RETROSPECTIVE"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -28,6 +29,8 @@ export const SEARCH_LIMIT_PER_TYPE = 8;
 export type SearchInput = {
   organizationId: string;
   orgSlug: string;
+  /** Quem busca: só tarefas e retrospectivas de workflows que essa pessoa vê. */
+  userId: string;
   role: Role;
   query: string | null | undefined;
   /** Substitui a checagem por papel (usado em testes e para regras futuras). */
@@ -48,11 +51,12 @@ export async function searchOrganization(input: SearchInput): Promise<SearchGrou
   const take = input.limit ?? SEARCH_LIMIT_PER_TYPE;
   const canSee = input.canSee ?? ((type: SearchType) => can(input.role, SEARCH_POLICY[type]));
   const byTitle = terms.map((t) => ({ title: { contains: t, mode: "insensitive" as const } }));
+  const visibleWorkflowIds = (await listWorkflows(org, { userId: input.userId, role: input.role })).map((w) => w.id);
 
   const [tasks, ideas, cases, retros] = await Promise.all([
     canSee("TASK")
       ? db.task.findMany({
-          where: { organizationId: org, AND: byTitle },
+          where: { organizationId: org, workflowId: { in: visibleWorkflowIds }, AND: byTitle },
           orderBy: { updatedAt: "desc" },
           take,
           select: {
@@ -86,6 +90,7 @@ export async function searchOrganization(input: SearchInput): Promise<SearchGrou
       ? db.projectRetrospective.findMany({
           where: {
             organizationId: org,
+            workflowId: { in: visibleWorkflowIds },
             AND: terms.map((t) => ({
               OR: [
                 { whatWorked: { contains: t, mode: "insensitive" as const } },

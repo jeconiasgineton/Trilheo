@@ -23,6 +23,7 @@ export default async function BuscaPage({
   const groups = await searchOrganization({
     organizationId: session.user.organizationId,
     orgSlug: params.orgSlug,
+    userId: session.user.id,
     role: session.user.role as Role,
     query: q,
   });

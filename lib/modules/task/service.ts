@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { notify } from "@/lib/modules/notification/service";
 import { enqueueWebhookEvent } from "@/lib/modules/webhook/service";
 import { resolveTaskPhase } from "@/lib/modules/phase/service";
+import { listWorkflows } from "@/lib/modules/workflow/service";
+import type { Role } from "@/lib/modules/permissions";
 import { statusForPhase } from "@/lib/modules/phase/task-phases";
 import { computeOrderUpdates, isCompleteOrderSet } from "@/lib/modules/workspace/reorder";
 import { DEFAULT_TASK_STATUS } from "./constants";
@@ -532,13 +534,20 @@ export async function removeDependency(organizationId: string, id: string) {
  * simples sem exigir campo de estimativa de horas (que não existe
  * no modelo hoje; ver CONTEXTO.MD).
  */
-export async function getWorkloadSummary(organizationId: string) {
+/** Carga de trabalho: só tarefas de workflows que quem consulta vê (mesma regra das listas). */
+export async function getWorkloadSummary(organizationId: string, viewer: { userId: string; role: Role }) {
   const members = await db.organizationMember.findMany({
     where: { organizationId },
     select: { user: { select: { id: true, name: true, email: true } } },
   });
+  const visible = await listWorkflows(organizationId, viewer);
   const tasks = await db.task.findMany({
-    where: { organizationId, status: { not: "done" }, assigneeId: { not: null } },
+    where: {
+      organizationId,
+      status: { not: "done" },
+      assigneeId: { not: null },
+      workflowId: { in: visible.map((w) => w.id) },
+    },
     select: { assigneeId: true, priority: true, status: true, dueDate: true, title: true, id: true },
   });
   return members.map(({ user }) => ({

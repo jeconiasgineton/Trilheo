@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/modules/auth";
 import { can } from "@/lib/modules/permissions";
 import { exportCsv, ExportError, parseExportKind } from "@/lib/modules/export";
+import { canViewTarget } from "@/lib/modules/workspace/access";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,14 @@ export async function GET(req: Request) {
   }
   const sep = url.searchParams.get("sep") === "," ? "," : ";";
   const id = url.searchParams.get("id") ?? undefined;
+
+  // Tarefas de um workflow: só para quem vê o workspace dele (senão, 404 como "não existe").
+  if (kind === "tasks" && id) {
+    const viewer = { userId: session.user.id, role: session.user.role };
+    if (!(await canViewTarget(session.user.organizationId, viewer, { workflowId: id }))) {
+      return new Response("Não encontrado ou fora da sua organização.", { status: 404 });
+    }
+  }
 
   try {
     const { filename, body } = await exportCsv(session.user.organizationId, kind, { sep, id });

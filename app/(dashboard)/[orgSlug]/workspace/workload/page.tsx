@@ -8,7 +8,10 @@ export default async function WorkloadPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
 
-  const summary = await getWorkloadSummary(session.user.organizationId);
+  const summary = await getWorkloadSummary(session.user.organizationId, {
+    userId: session.user.id,
+    role: session.user.role,
+  });
 
   return <WorkloadClient summary={summary} />;
 }

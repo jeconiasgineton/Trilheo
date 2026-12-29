@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { canViewTarget } from "@/lib/modules/workspace/access";
 import { authOptions } from "@/lib/modules/auth";
 import { listOrganizationMembers } from "@/lib/modules/auth/service";
 import { getWorkflowSummary, WorkspaceError } from "@/lib/modules/workspace";
@@ -18,6 +19,8 @@ export default async function WorkflowPage({ params }: { params: { orgSlug: stri
   if (!session?.user) redirect("/login");
   const viewer = { userId: session.user.id, role: session.user.role };
   const orgId = session.user.organizationId;
+  // Quem não vê o workspace do workflow recebe 404 (mesma resposta de "não existe").
+  if (!(await canViewTarget(orgId, viewer, { workflowId: params.workflowId }))) notFound();
 
   let workflow;
   let board;

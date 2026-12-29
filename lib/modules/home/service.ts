@@ -25,11 +25,14 @@ export async function getHomeSummary(organizationId: string, viewer: HomeViewer)
   const today = startOfUtcDay(0);
   const weekAgo = startOfUtcDay(6);
 
+  // Tarefas só de workflows visíveis: quem saiu de um workspace não vê mais as tarefas dele.
+  const visibleWorkflowIds = (await listWorkflows(organizationId, { userId: viewer.userId, role })).map((w) => w.id);
   const openTasks = {
     organizationId,
     assigneeId: viewer.userId,
     completedAt: null,
     status: { not: "done" },
+    workflowId: { in: visibleWorkflowIds },
   };
   const unread = {
     organizationId,

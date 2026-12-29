@@ -74,7 +74,7 @@ export function listComments(
 export async function getComment(organizationId: string, id: string) {
   const comment = await db.comment.findFirst({
     where: { id, organizationId },
-    select: { id: true, authorId: true },
+    select: { id: true, authorId: true, commentableType: true, commentableId: true },
   });
   if (!comment) notFound("Comentário");
   return comment;

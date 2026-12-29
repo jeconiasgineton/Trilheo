@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createOrganizationWithOwner } from "@/lib/modules/auth/service";
 import * as workspace from "@/lib/modules/workspace/service";
+import { listWorkflows } from "@/lib/modules/workflow/service";
 import * as innovation from "@/lib/modules/innovation/service";
 import * as bc from "@/lib/modules/business-case/service";
 import { createTask } from "@/lib/modules/task/service";
@@ -91,7 +92,7 @@ describe("Busca global (integração)", () => {
   });
 
   const search = (query: string, extra: Partial<Parameters<typeof searchOrganization>[0]> = {}) =>
-    searchOrganization({ organizationId: orgA.organization.id, orgSlug: slugA, role: "OWNER", query, ...extra });
+    searchOrganization({ organizationId: orgA.organization.id, orgSlug: slugA, userId: orgA.user.id, role: "OWNER", query, ...extra });
 
   it("acha parte do título em todos os tipos", async () => {
     const groups = await search("alfa");
@@ -125,6 +126,7 @@ describe("Busca global (integração)", () => {
     const fromB = await searchOrganization({
       organizationId: orgB.organization.id,
       orgSlug: "outra",
+      userId: orgB.user.id,
       role: "OWNER",
       query: "alfa",
     });
@@ -153,7 +155,11 @@ describe("Busca global (integração)", () => {
   it("o resultado por papel segue a política de cada tipo", async () => {
     for (const role of ALL_ROLES) {
       const groups = await search("alfa", { role });
-      const expected = SEARCH_TYPES.filter((t) => can(role, SEARCH_POLICY[t]));
+      // Tarefas e retrospectivas também dependem de ver algum workflow (não só do papel).
+      const seesWorkflows = (await listWorkflows(orgA.organization.id, { userId: orgA.user.id, role })).length > 0;
+      const expected = SEARCH_TYPES.filter(
+        (t) => can(role, SEARCH_POLICY[t]) && (seesWorkflows || !["TASK", "RETROSPECTIVE"].includes(t)),
+      );
       expect(groups.map((g) => g.type)).toEqual(expected);
     }
   });
