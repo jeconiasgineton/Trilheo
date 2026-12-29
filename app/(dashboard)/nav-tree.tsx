@@ -2,32 +2,67 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { NavWorkspace } from "@/lib/modules/workspace/nav";
 
+/** Iniciais para o ícone do combo (mesma regra do resto do app). */
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 /**
- * Árvore lateral (desktop): workspace → espaço → workflow.
- * O item da rota atual fica destacado; espaços abrem e fecham pelo próprio <details>.
+ * Árvore lateral (desktop): um workspace por vez, escolhido num combo no topo,
+ * como no protótipo. Abre no workspace da página atual; senão, no primeiro.
+ * Espaços abrem e fecham pelo próprio <details>; o item da rota atual fica destacado.
  */
 export function NavTree({ orgSlug, workspaces }: { orgSlug: string; workspaces: NavWorkspace[] }) {
   const pathname = usePathname();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const routeWorkspace = workspaces.find((w) =>
+    w.spaces.some((s) => pathname.includes(s.id) || s.workflows.some((f) => pathname.includes(f.id))),
+  );
+  const current = workspaces.find((w) => w.id === selectedId) ?? routeWorkspace ?? workspaces[0] ?? null;
 
   return (
     <aside
       aria-label="Árvore do workspace"
       className="fixed bottom-0 left-[88px] top-0 hidden w-[248px] overflow-y-auto border-r border-border bg-card/60 px-3 py-4 lg:block"
     >
-      {workspaces.length === 0 && (
-        <p className="px-2 text-sm text-muted-foreground">Nenhum workspace ainda.</p>
-      )}
+      {current === null && <p className="px-2 text-sm text-muted-foreground">Nenhum workspace ainda.</p>}
 
-      {workspaces.map((w) => (
-        <div key={w.id} className="mb-5">
-          <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {w.name}
-          </p>
+      {current && (
+        <>
+          <div className="mb-4 flex items-center gap-2.5">
+            <span
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary"
+              aria-hidden="true"
+            >
+              {initialsOf(current.name)}
+            </span>
+            <label className="sr-only" htmlFor="nav-workspace-switch">
+              Workspace
+            </label>
+            <select
+              id="nav-workspace-switch"
+              value={current.id}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-card px-2.5 text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <ul className="space-y-0.5">
-            {w.spaces.map((s) => (
+            {current.spaces.map((s) => (
               <li key={s.id}>
                 <details open className="group">
                   <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-foreground hover:bg-muted [&::-webkit-details-marker]:hidden">
@@ -68,17 +103,17 @@ export function NavTree({ orgSlug, workspaces }: { orgSlug: string; workspaces: 
                 </details>
               </li>
             ))}
-            {w.spaces.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">Sem espaços</li>}
+            {current.spaces.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">Sem espaços</li>}
           </ul>
-        </div>
-      ))}
 
-      <Link
-        href={`/${orgSlug}/workspace`}
-        className="mt-2 block rounded-lg px-2 py-1.5 text-sm font-medium text-primary hover:bg-muted"
-      >
-        + Novo espaço
-      </Link>
+          <Link
+            href={`/${orgSlug}/workspace`}
+            className="mt-2 block rounded-lg px-2 py-1.5 text-sm font-medium text-primary hover:bg-muted"
+          >
+            + Novo espaço
+          </Link>
+        </>
+      )}
     </aside>
   );
 }
