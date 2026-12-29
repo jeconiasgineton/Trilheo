@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { NavWorkspace } from "@/lib/modules/workspace/nav";
 
@@ -15,13 +14,18 @@ function initialsOf(name: string): string {
 }
 
 /**
- * Árvore lateral (desktop): um workspace por vez, escolhido num combo no topo,
- * como no protótipo. Abre no workspace da página atual; senão, no primeiro.
+ * Árvore lateral (desktop): um workspace por vez, escolhido num combo no topo.
+ * A escolha vai para a URL (?ws=), e a página de Workspace mostra esse mesmo workspace.
+ * Sem escolha, abre no workspace da página atual; senão, no primeiro.
  * Espaços abrem e fecham pelo próprio <details>; o item da rota atual fica destacado.
  */
 export function NavTree({ orgSlug, workspaces }: { orgSlug: string; workspaces: NavWorkspace[] }) {
   const pathname = usePathname();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const listPath = `/${orgSlug}/workspace`;
+  const onListPage = pathname === listPath;
+  const selectedId = onListPage ? searchParams.get("ws") : null;
 
   const routeWorkspace = workspaces.find((w) =>
     w.spaces.some((s) => pathname.includes(s.id) || s.workflows.some((f) => pathname.includes(f.id))),
@@ -50,7 +54,7 @@ export function NavTree({ orgSlug, workspaces }: { orgSlug: string; workspaces: 
             <select
               id="nav-workspace-switch"
               value={current.id}
-              onChange={(e) => setSelectedId(e.target.value)}
+              onChange={(e) => router.push(`${listPath}?ws=${encodeURIComponent(e.target.value)}`)}
               className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-card px-2.5 text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
             >
               {workspaces.map((w) => (

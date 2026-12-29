@@ -45,8 +45,10 @@ function toAttention(a: OverviewAttention, orgSlug: string) {
 
 export default async function WorkspacePage({
   params,
+  searchParams,
 }: {
   params: { orgSlug: string };
+  searchParams: { ws?: string };
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
@@ -57,13 +59,20 @@ export default async function WorkspacePage({
     role: session.user.role,
   });
 
+  // Um workspace por vez: o escolhido no painel (?ws=); sem escolha válida, o primeiro.
+  const selectedId = overview.workspaces.some((w) => w.id === searchParams.ws)
+    ? searchParams.ws
+    : overview.workspaces[0]?.id;
+
   const model: OverviewViewModel = {
-    workspaces: overview.workspaces.map((w) => ({
-      id: w.id,
-      name: w.name,
-      late: w.spaces.reduce((n, s) => n + s.late, 0),
-      spaces: w.spaces.map((s) => toSpace(s, now)),
-    })),
+    workspaces: overview.workspaces
+      .filter((w) => w.id === selectedId)
+      .map((w) => ({
+        id: w.id,
+        name: w.name,
+        late: w.spaces.reduce((n, s) => n + s.late, 0),
+        spaces: w.spaces.map((s) => toSpace(s, now)),
+      })),
     totals: overview.totals,
     attention: overview.attention.map((a) => toAttention(a, params.orgSlug)),
   };
