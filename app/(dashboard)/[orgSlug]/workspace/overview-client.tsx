@@ -8,10 +8,26 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { can, type Role } from "@/lib/modules/permissions";
 import {
+  addWorkspaceMemberAction,
   createSpaceAction,
   createWorkspaceAction,
+  removeWorkspaceMemberAction,
   reorderSpacesAction,
+  setWorkspaceMemberRoleAction,
 } from "@/lib/modules/workspace/actions";
+import {
+  WorkspaceMembersPanel,
+  type PanelCandidate,
+  type PanelMember,
+  type WorkspaceRoleValue,
+} from "./workspace-members-panel";
+
+/** Painel de pessoas do workspace mostrado (null quando não há workspace). */
+export type MembersPanelData = {
+  canChangeRole: boolean;
+  members: PanelMember[];
+  candidates: PanelCandidate[] | null;
+} | null;
 
 type Filter = "today" | "late" | "ontime";
 
@@ -83,12 +99,14 @@ export function WorkspaceOverviewClient({
   orgSlug,
   role,
   model,
+  panel,
   canCreateWorkspace,
   canCreateSpace,
 }: {
   orgSlug: string;
   role: Role;
   model: OverviewViewModel;
+  panel: MembersPanelData;
   canCreateWorkspace: boolean;
   canCreateSpace: boolean;
 }) {
@@ -174,6 +192,22 @@ export function WorkspaceOverviewClient({
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-6">
+          {panel && model.workspaces[0] && (
+            <WorkspaceMembersPanel
+              members={panel.members}
+              candidates={panel.candidates}
+              canChangeRole={panel.canChangeRole}
+              onAdd={async (userId) =>
+                report(await addWorkspaceMemberAction({ workspaceId: model.workspaces[0].id, userId }))
+              }
+              onRemove={async (userId) =>
+                report(await removeWorkspaceMemberAction({ workspaceId: model.workspaces[0].id, userId }))
+              }
+              onRole={async (userId, r: WorkspaceRoleValue) =>
+                report(await setWorkspaceMemberRoleAction({ workspaceId: model.workspaces[0].id, userId, role: r }))
+              }
+            />
+          )}
           {model.workspaces.map((w) => (
             <WorkspaceSection
               key={w.id}

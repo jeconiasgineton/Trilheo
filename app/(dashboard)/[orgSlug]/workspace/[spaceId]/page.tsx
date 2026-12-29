@@ -15,7 +15,10 @@ export default async function SpacePage({
 
   let space;
   try {
-    space = await getSpaceWithFolders(session.user.organizationId, params.spaceId);
+    space = await getSpaceWithFolders(session.user.organizationId, params.spaceId, {
+      userId: session.user.id,
+      role: session.user.role,
+    });
   } catch (err) {
     if (err instanceof WorkspaceError && err.code === "NOT_FOUND") notFound();
     throw err;

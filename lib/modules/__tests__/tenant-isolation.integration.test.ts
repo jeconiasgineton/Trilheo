@@ -191,8 +191,8 @@ describe("isolamento multi-tenant", () => {
   // ── Workspace / Space / Folder / List ────────────────────────────
 
   it("Org A não lê Workspace/Space/Folder/List da Org B", async () => {
-    await expect(workspace.getWorkspace(orgA.organization.id, bWorkspace.id)).rejects.toThrow(WorkspaceError);
-    const list = await workspace.listWorkspaces(orgA.organization.id);
+    await expect(workspace.getWorkspace(orgA.organization.id, bWorkspace.id, { userId: orgA.user.id, role: "OWNER" })).rejects.toThrow(WorkspaceError);
+    const list = await workspace.listWorkspaces(orgA.organization.id, { userId: orgA.user.id, role: "OWNER" });
     expect(list.map((w) => w.id)).not.toContain(bWorkspace.id);
   });
 
@@ -442,7 +442,7 @@ describe("isolamento multi-tenant", () => {
 
   // sanity check: os dados da própria org continuam acessíveis normalmente
   it("Org A continua lendo/editando os próprios dados normalmente", async () => {
-    expect(await workspace.getWorkspace(orgA.organization.id, aWorkspace.id)).toMatchObject({ name: "WS A" });
+    expect(await workspace.getWorkspace(orgA.organization.id, aWorkspace.id, { userId: orgA.user.id, role: "OWNER" })).toMatchObject({ name: "WS A" });
     expect(await task.getTaskWithDetails(orgA.organization.id, aTask.id)).toMatchObject({ title: "Task A" });
     expect(await innovation.getBoardWithStages(orgA.organization.id, aBoard.id)).toMatchObject({ name: "Board A" });
     expect(await tools.getTool(orgA.organization.id, aTool.id)).toMatchObject({ id: aTool.id });

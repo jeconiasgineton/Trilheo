@@ -41,6 +41,10 @@ export const ACTIONS = {
   "workspace:create": "GESTOR",
   "workspace:update": "GESTOR",
   "workspace:delete": "ADMIN",
+  // Vê todos os workspaces da organização, sem precisar ser adicionado a cada um.
+  "workspace:viewAll": "ADMIN",
+  // Adiciona/remove pessoas de um workspace e define o papel delas nele.
+  "workspace:members": "GESTOR",
 
   "space:create": "GESTOR",
   "space:update": "GESTOR",

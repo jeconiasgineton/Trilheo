@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { listWorkflows, type Viewer } from "@/lib/modules/workflow/service";
+import { visibleWorkspaceIds, workspaceVisibilityWhere } from "@/lib/modules/workspace/access";
 
 const DAY = 86_400_000;
 
@@ -67,17 +68,18 @@ export async function getWorkspaceOverview(
   const role = viewer.role as Viewer["role"];
   const visible = await listWorkflows(organizationId, { userId: viewer.userId, role });
   const visibleIds = visible.map((w) => w.id);
+  const wsIds = await visibleWorkspaceIds(organizationId, { userId: viewer.userId, role });
   const today = startOfUtcDay(0);
   const tomorrow = startOfUtcDay(-1);
 
   const [workspaces, spaces, workflows, tasks] = await Promise.all([
     db.workspace.findMany({
-      where: { organizationId },
+      where: { organizationId, ...workspaceVisibilityWhere(wsIds) },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
     }),
     db.space.findMany({
-      where: { organizationId },
+      where: { organizationId, ...(wsIds === null ? {} : { workspaceId: { in: wsIds } }) },
       orderBy: { order: "asc" },
       select: { id: true, name: true, workspaceId: true },
     }),

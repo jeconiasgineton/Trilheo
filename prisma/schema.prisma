@@ -61,6 +61,8 @@ model Organization {
 
   members        OrganizationMember[]
   workspaces     Workspace[]
+  workspaceMembers WorkspaceMember[]
+  invitations    Invitation[]
   spaces         Space[]
   folders        Folder[]
   tasks          Task[]
@@ -109,10 +111,16 @@ model User {
   email        String   @unique
   name         String?
   passwordHash String
+  // Confirmação de e-mail: null = ainda não confirmado (contas por convite).
+  emailVerifiedAt      DateTime?
+  emailVerifyTokenHash String?   @unique
+  emailVerifyExpiresAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   memberships         OrganizationMember[]
+  workspaceMemberships WorkspaceMember[]
+  invitationsSent     Invitation[]  @relation("InvitationInviter")
   assignedTasks       Task[]               @relation("TaskAssignee")
   comments            Comment[]
   uploadedAttachments Attachment[]
@@ -173,8 +181,47 @@ model Workspace {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   spaces       Space[]
+  members      WorkspaceMember[]
 
   @@index([organizationId])
+}
+
+/// Pessoa adicionada a um workspace. Sem vínculo, o workspace não aparece para ela
+/// (ADMIN e OWNER veem todos). O papel aqui é o acesso dentro do workspace.
+model WorkspaceMember {
+  id             String     @id @default(cuid())
+  organizationId String
+  workspaceId    String
+  userId         String
+  role           MemberRole @default(MEMBRO)
+  createdAt      DateTime   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([organizationId])
+  @@index([userId])
+}
+
+/// Convite por e-mail. O papel é sempre CONVIDADO. O token guardado é o hash (SHA-256).
+model Invitation {
+  id             String    @id @default(cuid())
+  organizationId String
+  email          String
+  tokenHash      String    @unique
+  invitedById    String?
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User?        @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([email])
 }
 
 model Space {

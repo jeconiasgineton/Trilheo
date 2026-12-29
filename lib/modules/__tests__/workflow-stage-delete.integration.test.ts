@@ -2,10 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createOrganizationWithOwner } from "@/lib/modules/auth/service";
 import * as wf from "@/lib/modules/workflow/service";
+import { withWorkspaceAccess } from "./helpers/workspace-access";
+
+// Workflows criados aqui ficam no workspace com acesso dos membros da organização.
+const wfAccess = { createWorkflow: withWorkspaceAccess(wf.createWorkflow) };
 
 /** Workflow sem as fases padrão: cada teste monta as próprias etapas. */
 async function createEmptyWorkflow(...args: Parameters<typeof wf.createWorkflow>) {
-  const created = await wf.createWorkflow(...args);
+  const created = await wfAccess.createWorkflow(...args);
   await db.pipelinePhase.deleteMany({ where: { pipelineId: created.id } });
   return created;
 }

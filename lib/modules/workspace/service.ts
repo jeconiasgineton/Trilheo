@@ -1,6 +1,12 @@
 import { db } from "@/lib/db";
 import { insertWorkflow } from "@/lib/modules/workflow/service";
 import { computeOrderUpdates, isCompleteOrderSet } from "./reorder";
+import {
+  canSeeWorkspace,
+  visibleWorkspaceIds,
+  workspaceVisibilityWhere,
+  type AccessViewer,
+} from "./access";
 import type {
   CreateFolderInput,
   CreateWorkflowInFolderInput,
@@ -25,7 +31,7 @@ import type {
 export class WorkspaceError extends Error {
   constructor(
     message: string,
-    public readonly code: "NOT_FOUND" | "INVALID_ORDER_SET",
+    public readonly code: "NOT_FOUND" | "INVALID_ORDER_SET" | "FORBIDDEN" | "INVALID_MEMBER",
   ) {
     super(message);
     this.name = "WorkspaceError";
@@ -76,17 +82,19 @@ async function assertFolderInOrg(organizationId: string, folderId: string) {
 
 // ── Workspace ──────────────────────────────────────────────────────
 
-export function listWorkspaces(organizationId: string) {
+export async function listWorkspaces(organizationId: string, viewer: AccessViewer) {
+  const ids = await visibleWorkspaceIds(organizationId, viewer);
   return db.workspace.findMany({
-    where: { organizationId },
+    where: { organizationId, ...workspaceVisibilityWhere(ids) },
     orderBy: { createdAt: "asc" },
     include: { _count: { select: { spaces: true } } },
   });
 }
 
-export async function getWorkspace(organizationId: string, id: string) {
+export async function getWorkspace(organizationId: string, id: string, viewer: AccessViewer) {
+  const ids = await visibleWorkspaceIds(organizationId, viewer);
   const workspace = await db.workspace.findFirst({ where: { id, organizationId } });
-  if (!workspace) notFound("Workspace");
+  if (!workspace || !canSeeWorkspace(ids, id)) notFound("Workspace");
   return workspace;
 }
 
@@ -114,14 +122,16 @@ export async function deleteWorkspace(organizationId: string, id: string) {
 
 // ── Space ──────────────────────────────────────────────────────────
 
-export function listSpaces(organizationId: string, workspaceId: string) {
+export async function listSpaces(organizationId: string, workspaceId: string, viewer: AccessViewer) {
+  const ids = await visibleWorkspaceIds(organizationId, viewer);
+  if (!canSeeWorkspace(ids, workspaceId)) return [];
   return db.space.findMany({
     where: { organizationId, workspaceId },
     orderBy: { order: "asc" },
   });
 }
 
-export async function getSpaceWithFolders(organizationId: string, id: string) {
+export async function getSpaceWithFolders(organizationId: string, id: string, viewer: AccessViewer) {
   const space = await db.space.findFirst({
     where: { id, organizationId },
     include: {
@@ -133,6 +143,8 @@ export async function getSpaceWithFolders(organizationId: string, id: string) {
     },
   });
   if (!space) notFound("Space");
+  const ids = await visibleWorkspaceIds(organizationId, viewer);
+  if (!canSeeWorkspace(ids, space.workspaceId)) notFound("Space");
   return space;
 }
 

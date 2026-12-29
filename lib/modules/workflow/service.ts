@@ -3,6 +3,7 @@ import { DEFAULT_TASK_PHASES, statusForPhase } from "@/lib/modules/phase/task-ph
 import { db } from "@/lib/db";
 import type { PhaseDeleteSummary } from "@/lib/modules/phase/delete-confirmation";
 import { assertAreaInOrg, getViewerGroups } from "@/lib/modules/access/service";
+import { canSeeWorkspace, visibleWorkspaceIds } from "@/lib/modules/workspace/access";
 import {
   idleTriggerKey,
   isCompareOp,
@@ -112,38 +113,68 @@ function isWorkflowVisibleTo(
   return groupAreas.includes(workflow.areaId);
 }
 
+/**
+ * Workspace do workflow precisa estar visível para a pessoa (ver workspace/access.ts):
+ * sem vínculo com o workspace, o workflow não aparece nem abre por link direto.
+ */
+async function workspaceVisibleForWorkflow(
+  organizationId: string,
+  viewer: Viewer,
+  workspaceId: string,
+): Promise<boolean> {
+  return canSeeWorkspace(await visibleWorkspaceIds(organizationId, viewer), workspaceId);
+}
+
 async function loadVisibleWorkflow(organizationId: string, viewer: Viewer, workflowId: string) {
-  const workflow = await db.workflow.findFirst({ where: { id: workflowId, organizationId } });
+  const workflow = await db.workflow.findFirst({
+    where: { id: workflowId, organizationId },
+    include: { folder: { select: { space: { select: { workspaceId: true } } } } },
+  });
   if (!workflow) notFound("Workflow");
   const areas = await viewerGroupAreas(organizationId, viewer.userId);
   if (!isWorkflowVisibleTo(workflow, viewer, areas)) notFound("Workflow");
+  if (!(await workspaceVisibleForWorkflow(organizationId, viewer, workflow.folder.space.workspaceId))) {
+    notFound("Workflow");
+  }
   return workflow;
 }
 
 // ── Workflow (configuração) ──────────────────────────────────────────
 
 export async function listWorkflows(organizationId: string, viewer: Viewer) {
-  const rows = await db.workflow.findMany({
-    where: { organizationId },
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      areaId: true,
-      isActive: true,
-      _count: { select: { stages: true } },
-    },
-  });
+  const [rows, wsIds] = await Promise.all([
+    db.workflow.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        areaId: true,
+        isActive: true,
+        _count: { select: { stages: true } },
+        folder: { select: { space: { select: { workspaceId: true } } } },
+      },
+    }),
+    visibleWorkspaceIds(organizationId, viewer),
+  ]);
   const areas = await viewerGroupAreas(organizationId, viewer.userId);
-  return rows.filter((w) => isWorkflowVisibleTo(w, viewer, areas));
+  return rows
+    .filter((w) => isWorkflowVisibleTo(w, viewer, areas) && canSeeWorkspace(wsIds, w.folder.space.workspaceId))
+    .map(({ folder: _folder, ...w }) => w);
 }
 
 /** Tela de configuração (só gestor). Inclui formulários de cada etapa e campos da primeira. */
 export async function getWorkflowConfig(organizationId: string, viewer: Viewer, workflowId: string) {
   requireCan(viewer.role, "workflow:manage");
-  const workflow = await db.workflow.findFirst({ where: { id: workflowId, organizationId } });
+  const workflow = await db.workflow.findFirst({
+    where: { id: workflowId, organizationId },
+    include: { folder: { select: { space: { select: { workspaceId: true } } } } },
+  });
   if (!workflow) notFound("Workflow");
+  if (!(await workspaceVisibleForWorkflow(organizationId, viewer, workflow.folder.space.workspaceId))) {
+    notFound("Workflow");
+  }
   const [rows, automations] = await Promise.all([
     db.pipelinePhase.findMany({
       where: { pipelineId: workflowId, organizationId },

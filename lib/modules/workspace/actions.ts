@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/modules/auth";
 import { requirePermission, type Action, type Role } from "@/lib/modules/permissions";
 import * as service from "./service";
+import * as members from "./members";
 import { WorkspaceError } from "./service";
 import {
   createFolderSchema,
@@ -15,6 +16,8 @@ import {
   updateWorkflowInSpaceSchema,
   updateSpaceSchema,
   updateWorkspaceSchema,
+  setWorkspaceMemberRoleSchema,
+  workspaceMemberSchema,
 } from "./schemas";
 
 export type ActionResult<T> =
@@ -233,4 +236,42 @@ export async function reorderWorkflowsAction(formData: unknown) {
     assertCan(role, "list:update");
     return service.reorderWorkflows(organizationId, parsed.data.parentId, parsed.data.orderedIds);
   });
+}
+
+// ── Pessoas de um workspace ───────────────────────────────────────
+
+export async function addWorkspaceMemberAction(formData: unknown) {
+  const parsed = workspaceMemberSchema.safeParse(formData);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  }
+  return withSession(({ organizationId, id, role }) =>
+    members.addWorkspaceMember(organizationId, { userId: id, role }, parsed.data.workspaceId, parsed.data.userId),
+  );
+}
+
+export async function removeWorkspaceMemberAction(formData: unknown) {
+  const parsed = workspaceMemberSchema.safeParse(formData);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  }
+  return withSession(({ organizationId, id, role }) =>
+    members.removeWorkspaceMember(organizationId, { userId: id, role }, parsed.data.workspaceId, parsed.data.userId),
+  );
+}
+
+export async function setWorkspaceMemberRoleAction(formData: unknown) {
+  const parsed = setWorkspaceMemberRoleSchema.safeParse(formData);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  }
+  return withSession(({ organizationId, id, role }) =>
+    members.setWorkspaceMemberRole(
+      organizationId,
+      { userId: id, role },
+      parsed.data.workspaceId,
+      parsed.data.userId,
+      parsed.data.role,
+    ),
+  );
 }

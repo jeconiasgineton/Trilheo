@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { listWorkflows, type Viewer } from "@/lib/modules/workflow/service";
+import { visibleWorkspaceIds, workspaceVisibilityWhere } from "@/lib/modules/workspace/access";
 
 export type NavWorkflow = { id: string; name: string };
 export type NavSpace = { id: string; name: string; workflows: NavWorkflow[] };
@@ -17,15 +18,16 @@ export async function getNavTree(
   const role = viewer.role as Viewer["role"];
   const visible = await listWorkflows(organizationId, { userId: viewer.userId, role });
   const visibleIds = visible.map((w) => w.id);
+  const wsIds = await visibleWorkspaceIds(organizationId, { userId: viewer.userId, role });
 
   const [workspaces, spaces, workflows] = await Promise.all([
     db.workspace.findMany({
-      where: { organizationId },
+      where: { organizationId, ...workspaceVisibilityWhere(wsIds) },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
     }),
     db.space.findMany({
-      where: { organizationId },
+      where: { organizationId, ...(wsIds === null ? {} : { workspaceId: { in: wsIds } }) },
       orderBy: { order: "asc" },
       select: { id: true, name: true, workspaceId: true },
     }),

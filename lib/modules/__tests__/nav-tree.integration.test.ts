@@ -45,6 +45,7 @@ describe("Árvore de navegação lateral (integração)", () => {
     const otherArea = await db.area.create({ data: { organizationId: orgId, name: "Outra área" } });
     const group = await db.group.create({ data: { organizationId: orgId, areaId: otherArea.id, name: "Grupo" } });
     await db.groupMember.create({ data: { organizationId: orgId, groupId: group.id, userId: memberId } });
+    await db.workspaceMember.create({ data: { organizationId: orgId, workspaceId: ws.id, userId: memberId, role: "MEMBRO" } });
   });
 
   afterAll(async () => {

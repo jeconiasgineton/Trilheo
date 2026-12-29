@@ -44,3 +44,17 @@ export const reorderSchema = z.object({
   orderedIds: z.array(idSchema).min(1),
 });
 export type ReorderInput = z.infer<typeof reorderSchema>;
+
+/** Papéis dentro de um workspace. ADMIN e OWNER não entram: já veem todos. */
+export const WORKSPACE_ROLE_VALUES = ["CONVIDADO", "MEMBRO", "LIDER", "GESTOR"] as const;
+
+export const workspaceMemberSchema = z.object({
+  workspaceId: idSchema,
+  userId: idSchema,
+});
+export type WorkspaceMemberInput = z.infer<typeof workspaceMemberSchema>;
+
+export const setWorkspaceMemberRoleSchema = workspaceMemberSchema.extend({
+  role: z.enum(WORKSPACE_ROLE_VALUES),
+});
+export type SetWorkspaceMemberRoleInput = z.infer<typeof setWorkspaceMemberRoleSchema>;

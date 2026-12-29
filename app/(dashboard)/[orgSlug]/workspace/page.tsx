@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/modules/auth";
 import { getWorkspaceOverview, type OverviewAttention, type OverviewSpace } from "@/lib/modules/workspace/overview";
+import { getWorkspaceMembersPanel } from "@/lib/modules/workspace/members";
 import { can } from "@/lib/modules/permissions";
 import { WorkspaceOverviewClient, type OverviewViewModel } from "./overview-client";
 
@@ -77,11 +78,19 @@ export default async function WorkspacePage({
     attention: overview.attention.map((a) => toAttention(a, params.orgSlug)),
   };
 
+  const panel = selectedId
+    ? await getWorkspaceMembersPanel(session.user.organizationId, selectedId, {
+        userId: session.user.id,
+        role: session.user.role,
+      })
+    : null;
+
   return (
     <WorkspaceOverviewClient
       orgSlug={params.orgSlug}
       role={session.user.role}
       model={model}
+      panel={panel}
       canCreateWorkspace={can(session.user.role, "workspace:create")}
       canCreateSpace={can(session.user.role, "space:create")}
     />
