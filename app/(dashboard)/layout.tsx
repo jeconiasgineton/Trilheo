@@ -8,14 +8,19 @@ import { getTranslator } from "@/lib/i18n/translate";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { can } from "@/lib/modules/permissions";
 import { countUnreadNotifications } from "@/lib/modules/notification/service";
+import { getNavTree } from "@/lib/modules/workspace/nav";
 import { SignOutButton } from "./sign-out-button";
+import { NavRail, type RailItem, type RailMoreItem } from "./nav-rail";
+import { NavTree } from "./nav-tree";
 
 /**
  * `middleware.ts` já bloqueia requisições sem sessão para tudo fora
  * de /login, /signup e /api/auth, mas repetimos a checagem aqui
- * (defesa em profundidade, mesmo padrão usado nas server actions) e
- * é o único lugar com acesso direto à sessão para montar o header
- * com a navegação principal.
+ * (defesa em profundidade, mesmo padrão usado nas server actions).
+ *
+ * Layout: trilho de ícones à esquerda, árvore workspace → espaço → workflow
+ * ao lado (desktop) e barra superior com busca e conta. No celular, o
+ * trilho vira barra inferior e a árvore some (o Workspace ainda lista tudo).
  *
  * Os links usam `session.user.organizationSlug` (nunca um slug vindo
  * da URL) — consistente com o isolamento multi-tenant da camada de
@@ -32,6 +37,7 @@ export default async function DashboardLayout({
   }
 
   const orgSlug = session.user.organizationSlug;
+  const role = session.user.role;
   const t = getTranslator(getLocale());
   const displayName = session.user.name ?? session.user.email ?? "";
   const initials =
@@ -41,71 +47,38 @@ export default async function DashboardLayout({
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase() ?? "")
       .join("") || "?";
-  const unreadCount = await countUnreadNotifications(session.user.organizationId, session.user.id);
+  const [unreadCount, tree] = await Promise.all([
+    countUnreadNotifications(session.user.organizationId, session.user.id),
+    getNavTree(session.user.organizationId, { userId: session.user.id, role }),
+  ]);
+
+  const items: RailItem[] = [
+    { href: `/${orgSlug}`, label: "Início", icon: "home", exact: true },
+    { href: `/${orgSlug}/workspace`, label: t("nav.workspace"), icon: "workspace" },
+    { href: `/${orgSlug}/innovation`, label: t("nav.innovation"), icon: "innovation" },
+    { href: `/${orgSlug}/forms`, label: t("nav.forms"), icon: "forms" },
+    { href: `/${orgSlug}/knowledge`, label: "Conhecimento", icon: "knowledge" },
+    { href: `/${orgSlug}/avisos`, label: "Avisos", icon: "bell", badge: unreadCount },
+  ];
+
+  const moreItems: RailMoreItem[] = [
+    { href: `/${orgSlug}/settings/members`, label: t("nav.members") },
+    ...(can(role, "group:manage") ? [{ href: `/${orgSlug}/settings/access`, label: "Áreas e grupos" }] : []),
+    ...(can(role, "apikey:manage") ? [{ href: `/${orgSlug}/settings/integracoes`, label: "Integrações" }] : []),
+    ...(can(role, "billing:manage") ? [{ href: `/${orgSlug}/settings/billing`, label: "Billing" }] : []),
+  ];
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 flex flex-wrap items-center gap-3 border-b border-border bg-card/95 px-4 py-3 shadow-sm backdrop-blur lg:flex-nowrap lg:gap-6 lg:px-6">
-        <Link href={`/${orgSlug}`} className="shrink-0 text-lg font-bold tracking-tight text-foreground">
-          Trilheo
-        </Link>
-        <nav
-          aria-label="Principal"
-          className="trilheo-nav order-3 flex w-full min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap text-sm font-medium text-muted-foreground lg:order-none lg:w-auto"
-        >
-          <Link href={`/${orgSlug}`} className="shrink-0 rounded-md px-2.5 py-1.5 transition-colors duration-fast hover:bg-muted hover:text-foreground">
-            Início
+      <NavRail items={items} moreItems={moreItems} />
+      <NavTree orgSlug={orgSlug} workspaces={tree} />
+
+      <div className="min-w-0 pb-20 lg:pb-0 lg:pl-[336px]">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur lg:px-8">
+          <Link href={`/${orgSlug}`} className="shrink-0 text-base font-bold tracking-tight text-foreground lg:hidden">
+            Trilheo
           </Link>
-          <Link href={`/${orgSlug}/workspace`} className="shrink-0 rounded-md px-2.5 py-1.5 transition-colors duration-fast hover:bg-muted hover:text-foreground">
-            {t("nav.workspace")}
-          </Link>
-          <Link href={`/${orgSlug}/innovation`} className="shrink-0 rounded-md px-2.5 py-1.5 transition-colors duration-fast hover:bg-muted hover:text-foreground">
-            {t("nav.innovation")}
-          </Link>
-          <Link href={`/${orgSlug}/forms`} className="shrink-0 rounded-md px-2.5 py-1.5 transition-colors duration-fast hover:bg-muted hover:text-foreground">
-            {t("nav.forms")}
-          </Link>
-          <Link href={`/${orgSlug}/knowledge`} className="shrink-0 rounded-md px-2.5 py-1.5 transition-colors duration-fast hover:bg-muted hover:text-foreground">
-            Conhecimento
-          </Link>
-          <Link href={`/${orgSlug}/avisos`} className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors duration-fast hover:bg-muted hover:text-foreground">
-            Avisos
-            {unreadCount > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
-          </Link>
-        </nav>
-        <div className="relative shrink-0 text-sm font-medium text-muted-foreground">
-        <details className="group relative">
-          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-2.5 py-1.5 transition-colors duration-fast hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
-            Mais <span aria-hidden="true" className="text-xs">▾</span>
-          </summary>
-          <div className="absolute left-0 top-full z-50 mt-2 w-56 rounded-lg border border-border bg-card p-1.5 shadow-raised">
-            <Link href={`/${orgSlug}/settings/members`} className="block rounded-md px-3 py-2 hover:bg-muted hover:text-foreground">
-              {t("nav.members")}
-            </Link>
-            {can(session.user.role, "group:manage") && (
-              <Link href={`/${orgSlug}/settings/access`} className="block rounded-md px-3 py-2 hover:bg-muted hover:text-foreground">
-                Áreas e grupos
-              </Link>
-            )}
-            {can(session.user.role, "apikey:manage") && (
-              <Link href={`/${orgSlug}/settings/integracoes`} className="block rounded-md px-3 py-2 hover:bg-muted hover:text-foreground">
-                Integrações
-              </Link>
-            )}
-            {can(session.user.role, "billing:manage") && (
-              <Link href={`/${orgSlug}/settings/billing`} className="block rounded-md px-3 py-2 hover:bg-muted hover:text-foreground">
-                Billing
-              </Link>
-            )}
-          </div>
-        </details>
-        </div>
-        <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
-          <form action={`/${orgSlug}/busca`} method="GET" role="search">
+          <form action={`/${orgSlug}/busca`} method="GET" role="search" className="ml-auto flex min-w-0 flex-1 justify-end lg:flex-none">
             <label htmlFor="busca-header" className="sr-only">
               Buscar no Trilheo
             </label>
@@ -115,17 +88,17 @@ export default async function DashboardLayout({
               type="search"
               placeholder="Buscar"
               maxLength={100}
-              className="w-28 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm sm:w-40 lg:w-56"
+              className="w-full max-w-xs rounded-lg border border-input bg-card px-3 py-1.5 text-sm shadow-sm lg:w-72"
             />
           </form>
-          <details className="group relative">
+          <details className="group relative shrink-0">
             <summary
               aria-label={`Conta de ${displayName}`}
-              className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary ring-offset-background transition-shadow hover:ring-2 hover:ring-primary/30 [&::-webkit-details-marker]:hidden"
+              className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary transition-shadow hover:ring-2 hover:ring-primary/30 [&::-webkit-details-marker]:hidden"
             >
               {initials}
             </summary>
-            <div className="absolute right-0 top-full z-50 mt-2 w-64 space-y-3 rounded-lg border border-border bg-card p-3 shadow-raised">
+            <div className="absolute right-0 top-full z-50 mt-2 w-64 space-y-3 rounded-xl border border-border bg-card p-3 shadow-raised">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
                 {session.user.email && <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>}
@@ -138,9 +111,9 @@ export default async function DashboardLayout({
               </div>
             </div>
           </details>
-        </div>
-      </header>
-      <main className="min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
+        </header>
+        <main className="min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
+      </div>
     </div>
   );
 }
