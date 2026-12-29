@@ -53,7 +53,7 @@ export function NavRail({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex w-full flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium leading-tight transition-colors duration-fast hover:bg-muted hover:text-foreground lg:text-[11px]",
+                    "relative flex w-full flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium leading-tight transition-colors duration-fast hover:bg-muted hover:text-foreground lg:text-[10px]",
                     active ? "text-primary" : "text-muted-foreground",
                   )}
                 >
@@ -74,7 +74,7 @@ export function NavRail({
 
         {moreItems.length > 0 && (
           <details className="group relative flex w-[84px] shrink-0 items-stretch px-1 py-1 lg:mt-auto lg:w-auto lg:px-2 lg:py-2">
-            <summary className="flex w-full cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 whitespace-nowrap text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:text-[11px] [&::-webkit-details-marker]:hidden">
+            <summary className="flex w-full cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 whitespace-nowrap text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:text-[10px] [&::-webkit-details-marker]:hidden">
               <span className="flex h-8 w-10 items-center justify-center rounded-xl">
                 <NavIcon name="more" />
               </span>

@@ -8,18 +8,18 @@
   :root {
     color-scheme: light;
     --background: 210 25% 98%;
-    --foreground: 222 32% 15%;
+    --foreground: 222 20% 24%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 32% 15%;
+    --popover-foreground: 222 20% 24%;
     --gantt-shade: 222 40% 8%;
     --card: 0 0% 100%;
-    --card-foreground: 222 32% 15%;
+    --card-foreground: 222 20% 24%;
     --primary: 215 78% 42%;
     --primary-foreground: 0 0% 100%;
     --secondary: 214 25% 94%;
     --secondary-foreground: 222 28% 24%;
     --muted: 214 25% 94%;
-    --muted-foreground: 215 18% 40%;
+    --muted-foreground: 215 14% 44%;
     --accent: 213 55% 94%;
     --accent-foreground: 215 78% 34%;
     --destructive: 0 72% 43%;

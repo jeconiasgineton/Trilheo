@@ -56,6 +56,16 @@ const config: Config = {
         raised: "var(--shadow-raised)",
         dialog: "var(--shadow-dialog)",
       },
+      // Escala um pouco menor que a padrão do Tailwind (cerca de 1px a menos em cada tamanho).
+      fontSize: {
+        xs: ["0.6875rem", { lineHeight: "1rem" }],
+        sm: ["0.8125rem", { lineHeight: "1.125rem" }],
+        base: ["0.9375rem", { lineHeight: "1.375rem" }],
+        lg: ["1.0625rem", { lineHeight: "1.5rem" }],
+        xl: ["1.1875rem", { lineHeight: "1.625rem" }],
+        "2xl": ["1.375rem", { lineHeight: "1.875rem" }],
+        "3xl": ["1.625rem", { lineHeight: "2.125rem" }],
+      },
       transitionDuration: { fast: "160ms" },
       keyframes: {
         "surface-in": { from: { opacity: "0" }, to: { opacity: "1" } },
